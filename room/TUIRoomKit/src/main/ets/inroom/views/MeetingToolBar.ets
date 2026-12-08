@@ -1,5 +1,5 @@
 import { RoomChatButton } from '../features/chat/chatbutton/RoomChatButton'
-import { ParticipantRole, RoomParticipantState, RoomParticipantStore } from '@tencentcloud/atomicxcore'
+import { AITranscriberStore, ParticipantRole, RoomParticipantState, RoomParticipantStore } from '@tencentcloud/atomicxcore'
 import { RoomMicButton } from '../features/device/micbutton/RoomMicButton'
 import { RoomCameraButton } from '../features/device/camerabutton/RoomCameraButton'
 import { RoomSpeakerButton } from '../features/device/speakerbutton/RoomSpeakerButton'
@@ -8,10 +8,12 @@ import { RoomSettingsButton } from '../features/settings/RoomSettingsButton'
 import { RoomSettingsPage } from '../features/settings/RoomSettingsPage'
 import { RoomScreenShareButton } from '../features/screenshare/screensharebutton/RoomScreenShareButton'
 import { RoomRecordingButton } from '../features/recording/cloudrecordingbutton/RoomRecordingButton'
+import { CaptionButton } from '../features/transcription/CaptionButton'
 import { CloudRecordingConfirm, CloudRecordingConfirmMode } from '../features/recording/CloudRecordingConfirm'
 import { RoomPopup, RoomPopupContentHeight } from '../../base/popup/RoomPopup'
 import { RoomResources } from '../../base/util/RoomResources'
 import { RoomSafeArea } from '../../base/util/RoomSafeArea'
+import { RoomToast } from '../../base/toast/RoomToast'
 
 @Component
 export struct MeetingToolBar {
@@ -20,7 +22,9 @@ export struct MeetingToolBar {
   @State private isMorePresented: boolean = false
   @State private isSettingsVisible: boolean = false
   @State private isRecordingConfirmPresented: boolean = false
+  @State private isCaptionActionsPresented: boolean = false
   @State private recordingConfirmMode: CloudRecordingConfirmMode = CloudRecordingConfirmMode.START
+  onShowTranscriptList?: () => void
 
   aboutToAppear(): void {
     this.bindRoom()
@@ -60,7 +64,19 @@ export struct MeetingToolBar {
           Column() {
             RoomScreenShareButton({
               roomID: this.roomID,
+              showsTitle: true,
               onConfirmDismiss: () => this.isMorePresented = false,
+            })
+          }
+          .layoutWeight(1)
+          .alignItems(HorizontalAlign.Start)
+          .padding({ left: 2, right: 2, top: 10, bottom: 10 })
+          Column() {
+            CaptionButton({
+              roomID: this.roomID,
+              showsTitle: true,
+              onRequestDismiss: () => this.isMorePresented = false,
+              onShowActions: () => this.isCaptionActionsPresented = true,
             })
           }
           .layoutWeight(1)
@@ -92,7 +108,6 @@ export struct MeetingToolBar {
           .layoutWeight(1)
           .alignItems(HorizontalAlign.Start)
           .padding({ left: 2, right: 2, top: 10, bottom: 10 })
-          Blank().layoutWeight(1)
           if (!this.hasRecording()) {
             Blank().layoutWeight(1)
           }
@@ -100,6 +115,55 @@ export struct MeetingToolBar {
         .width('100%')
         .alignItems(VerticalAlign.Center)
         .padding({ left: 30, right: 30, top: 6, bottom: 14 })
+      }
+      RoomPopup({
+        isPresented: this.isCaptionActionsPresented,
+        contentHeight: RoomPopupContentHeight.AUTO,
+        panelBackgroundColor: Color.Transparent,
+        panelBorderWidth: 0,
+        showsHandleBar: false,
+        onDismiss: () => this.isCaptionActionsPresented = false,
+      }) {
+        Column({ space: 6 }) {
+          Column() {
+            Button(RoomResources.string('roomkit_caption_view_full'))
+              .width('100%')
+              .height(52)
+              .fontSize(15)
+              .fontColor($r('app.color.roomkit_fg_primary'))
+              .backgroundColor(Color.Transparent)
+              .onClick(() => {
+                this.isCaptionActionsPresented = false
+                this.onShowTranscriptList?.()
+              })
+            Divider().height(1).color($r('app.color.roomkit_border'))
+            Button(RoomResources.string('roomkit_caption_close'))
+              .width('100%')
+              .height(52)
+              .fontSize(15)
+              .fontColor($r('app.color.roomkit_danger'))
+              .backgroundColor(Color.Transparent)
+              .onClick(() => {
+                this.isCaptionActionsPresented = false
+                AITranscriberStore.create(this.roomID).stopTranscription()
+                  .catch((error: Error) => RoomToast.show(error.message))
+              })
+          }
+          .width('100%')
+          .backgroundColor($r('app.color.roomkit_bg_surface'))
+          .borderRadius(16)
+          .clip(true)
+          Button(RoomResources.string('roomkit_room_common_cancel'))
+            .width('100%')
+            .height(52)
+            .fontSize(15)
+            .fontColor($r('app.color.roomkit_fg_primary'))
+            .backgroundColor($r('app.color.roomkit_bg_surface'))
+            .borderRadius(16)
+            .onClick(() => this.isCaptionActionsPresented = false)
+        }
+        .width('100%')
+        .padding({ left: 8, right: 8 })
       }
       CloudRecordingConfirm({
         roomID: this.roomID,

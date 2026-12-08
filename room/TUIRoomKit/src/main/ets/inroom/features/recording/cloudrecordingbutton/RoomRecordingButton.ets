@@ -44,6 +44,7 @@ export struct RoomRecordingButton {
             .fontSize(11)
             .fontColor($r('app.color.roomkit_fg_secondary'))
             .textAlign(TextAlign.Center)
+            .width('100%')
         }
       }
       .onClick(() => {

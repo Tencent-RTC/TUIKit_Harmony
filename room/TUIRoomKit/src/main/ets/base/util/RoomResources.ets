@@ -12,4 +12,8 @@ export class RoomResources {
       return key
     }
   }
+
+  static isChinese(): boolean {
+    return getContext().resourceManager.getConfigurationSync().locale.startsWith('zh')
+  }
 }

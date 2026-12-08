@@ -61,10 +61,6 @@
       "value": "More"
     },
     {
-      "name": "roomkit_calendar_owner",
-      "value": "Host"
-    },
-    {
       "name": "roomkit_calendar_sat",
       "value": "Sat"
     },
@@ -111,10 +107,6 @@
     {
       "name": "roomkit_calendar_wed",
       "value": "Wed"
-    },
-    {
-      "name": "roomkit_caption_close",
-      "value": "Hide live captions"
     },
     {
       "name": "roomkit_caption_drag_hint",
@@ -333,8 +325,16 @@
       "value": "Recording stopped"
     },
     {
+      "name": "roomkit_common_back",
+      "value": "Back"
+    },
+    {
       "name": "roomkit_common_cancel",
       "value": "Cancel"
+    },
+    {
+      "name": "roomkit_common_confirm",
+      "value": "Confirm"
     },
     {
       "name": "roomkit_common_copied",
@@ -343,6 +343,14 @@
     {
       "name": "roomkit_common_developing",
       "value": "This feature is in development"
+    },
+    {
+      "name": "roomkit_common_host",
+      "value": "Host"
+    },
+    {
+      "name": "roomkit_common_participants",
+      "value": "Participants"
     },
     {
       "name": "roomkit_device_ai_noise_reduction",
@@ -693,10 +701,6 @@
       "value": "Running"
     },
     {
-      "name": "roomkit_invitation_link",
-      "value": "Link"
-    },
-    {
       "name": "roomkit_invitation_room_id",
       "value": "Meeting ID"
     },
@@ -985,10 +989,6 @@
       "value": "Clear search"
     },
     {
-      "name": "roomkit_participants_confirm",
-      "value": "Confirm"
-    },
-    {
       "name": "roomkit_participants_contact_empty",
       "value": "No data"
     },
@@ -1095,10 +1095,6 @@
     {
       "name": "roomkit_participants_not_joined_count",
       "value": "Not joined (%s)"
-    },
-    {
-      "name": "roomkit_participants_owner",
-      "value": "Host"
     },
     {
       "name": "roomkit_participants_owner_mark",
@@ -1249,10 +1245,6 @@
       "value": "Schedule"
     },
     {
-      "name": "roomkit_pre_room_back",
-      "value": "Back"
-    },
-    {
       "name": "roomkit_pre_room_camera_off",
       "value": "Camera is off"
     },
@@ -1306,7 +1298,7 @@
     },
     {
       "name": "roomkit_pre_room_join",
-      "value": "Join the meeting"
+      "value": "Join"
     },
     {
       "name": "roomkit_pre_room_join_sub",
@@ -1342,7 +1334,7 @@
     },
     {
       "name": "roomkit_pre_room_quick_meeting",
-      "value": "Quick meeting"
+      "value": "Start"
     },
     {
       "name": "roomkit_pre_room_recent_meetings",
@@ -1483,6 +1475,74 @@
     {
       "name": "roomkit_room_chat_you_recalled",
       "value": "You recalled a message"
+    },
+    {
+      "name": "roomkit_caption_entry",
+      "value": "Captions"
+    },
+    {
+      "name": "roomkit_caption_full_title",
+      "value": "Full transcript"
+    },
+    {
+      "name": "roomkit_caption_empty",
+      "value": "No captions yet"
+    },
+    {
+      "name": "roomkit_caption_search",
+      "value": "Search content or speaker"
+    },
+    {
+      "name": "roomkit_caption_search_native",
+      "value": "Search captions"
+    },
+    {
+      "name": "roomkit_caption_copied",
+      "value": "Transcript copied"
+    },
+    {
+      "name": "roomkit_caption_view_full",
+      "value": "View full transcript"
+    },
+    {
+      "name": "roomkit_caption_close",
+      "value": "Turn off captions"
+    },
+    {
+      "name": "roomkit_caption_settings_native",
+      "value": "Captions"
+    },
+    {
+      "name": "roomkit_caption_bilingual",
+      "value": "Bilingual captions"
+    },
+    {
+      "name": "roomkit_caption_language_zh",
+      "value": "中文(Chinese)"
+    },
+    {
+      "name": "roomkit_contact_us",
+      "value": "Contact us"
+    },
+    {
+      "name": "roomkit_room_chat_failure_mark",
+      "value": "!"
+    },
+    {
+      "name": "roomkit_schedule_topic",
+      "value": "Topic"
+    },
+    {
+      "name": "roomkit_tips",
+      "value": "Friendly reminder"
+    },
+    {
+      "name": "roomkit_transcription_jump_latest",
+      "value": "Back to latest"
+    },
+    {
+      "name": "roomkit_unable_to_shared_screen",
+      "value": "Please contact us to experience this feature"
     },
     {
       "name": "roomkit_room_common_back",
@@ -1921,92 +1981,12 @@
       "value": "Sharing screen"
     },
     {
-      "name": "roomkit_schedule_attendee_count",
-      "value": "%s"
-    },
-    {
-      "name": "roomkit_schedule_attendee_empty",
+      "name": "roomkit_user_picker_search_empty",
       "value": "No matching contacts"
     },
     {
-      "name": "roomkit_schedule_attendee_search",
-      "value": "Searching…"
-    },
-    {
-      "name": "roomkit_schedule_cal_fri",
-      "value": "Fr"
-    },
-    {
-      "name": "roomkit_schedule_cal_mon",
-      "value": "Mo"
-    },
-    {
-      "name": "roomkit_schedule_cal_sat",
-      "value": "Sa"
-    },
-    {
-      "name": "roomkit_schedule_cal_sun",
-      "value": "Su"
-    },
-    {
-      "name": "roomkit_schedule_cal_thu",
-      "value": "Th"
-    },
-    {
-      "name": "roomkit_schedule_cal_tue",
-      "value": "Tu"
-    },
-    {
-      "name": "roomkit_schedule_cal_wed",
-      "value": "We"
-    },
-    {
-      "name": "roomkit_schedule_cancel",
-      "value": "Cancel"
-    },
-    {
-      "name": "roomkit_schedule_cancel_confirm",
-      "value": "Cancel room"
-    },
-    {
-      "name": "roomkit_schedule_cancel_room",
-      "value": "Cancel room"
-    },
-    {
-      "name": "roomkit_schedule_cancel_room_desc",
-      "value": "This reservation will be removed from the calendar, and participants will no longer be able to join."
-    },
-    {
-      "name": "roomkit_schedule_cancel_think",
-      "value": "Keep it"
-    },
-    {
-      "name": "roomkit_schedule_cancelled",
-      "value": "Cancel room successfully"
-    },
-    {
-      "name": "roomkit_schedule_clear_input",
-      "value": "Clear"
-    },
-    {
-      "name": "roomkit_schedule_confirm",
-      "value": "Schedule"
-    },
-    {
-      "name": "roomkit_schedule_copy_link",
-      "value": "Copy link"
-    },
-    {
-      "name": "roomkit_schedule_copy_password",
-      "value": "Copy password"
-    },
-    {
-      "name": "roomkit_schedule_copy_room_id",
-      "value": "Copy room ID"
-    },
-    {
       "name": "roomkit_schedule_default_topic",
-      "value": "%s's temporary room"
+      "value": "%1$s\\'s temporary room"
     },
     {
       "name": "roomkit_schedule_duration",
@@ -2014,39 +1994,19 @@
     },
     {
       "name": "roomkit_schedule_duration_hour",
-      "value": "%s hour"
+      "value": "%1$s hour"
     },
     {
       "name": "roomkit_schedule_duration_hours",
-      "value": "%s hours"
+      "value": "%1$s hours"
     },
     {
       "name": "roomkit_schedule_duration_minutes",
-      "value": "%s min"
-    },
-    {
-      "name": "roomkit_schedule_edit_room",
-      "value": "Edit room"
-    },
-    {
-      "name": "roomkit_schedule_edit_title",
-      "value": "Edit room"
-    },
-    {
-      "name": "roomkit_schedule_error_password",
-      "value": "The password must be %s digits."
+      "value": "%1$s min"
     },
     {
       "name": "roomkit_schedule_error_topic",
-      "value": "The topic must be %s–%s characters."
-    },
-    {
-      "name": "roomkit_schedule_failure_create",
-      "value": "Couldn't schedule the meeting"
-    },
-    {
-      "name": "roomkit_schedule_failure_update",
-      "value": "Couldn't update the meeting"
+      "value": "The topic must be %1$s–%2$s characters."
     },
     {
       "name": "roomkit_schedule_hour_unit",
@@ -2057,16 +2017,12 @@
       "value": "Meeting cancelled successfully"
     },
     {
-      "name": "roomkit_schedule_members",
-      "value": "Member management"
-    },
-    {
       "name": "roomkit_schedule_members_count",
-      "value": "%s people"
+      "value": "%1$s people"
     },
     {
       "name": "roomkit_schedule_members_more",
-      "value": "%s people"
+      "value": "%1$s people"
     },
     {
       "name": "roomkit_schedule_minute_unit",
@@ -2077,24 +2033,12 @@
       "value": "Stop all video"
     },
     {
-      "name": "roomkit_schedule_name_sep",
-      "value": ", "
-    },
-    {
       "name": "roomkit_schedule_option_mute_all",
       "value": "Mute all"
     },
     {
-      "name": "roomkit_schedule_participants",
-      "value": "Participants"
-    },
-    {
-      "name": "roomkit_schedule_participants_placeholder",
-      "value": "Enter a member name"
-    },
-    {
-      "name": "roomkit_schedule_participants_title",
-      "value": "Participants (%s)"
+      "name": "roomkit_selected_user_list_title",
+      "value": "Participants (%1$s)"
     },
     {
       "name": "roomkit_schedule_password",
@@ -2105,60 +2049,20 @@
       "value": "Enter a 6-digit password"
     },
     {
-      "name": "roomkit_schedule_pick_contacts",
-      "value": "Choose contacts"
+      "name": "roomkit_user_picker_pick_contacts",
+      "value": "Select contacts"
     },
     {
       "name": "roomkit_schedule_room_password",
       "value": "Room password"
     },
     {
-      "name": "roomkit_schedule_save",
-      "value": "Save"
-    },
-    {
-      "name": "roomkit_schedule_security",
-      "value": "Security"
-    },
-    {
-      "name": "roomkit_schedule_share_attendees",
-      "value": "Participants"
-    },
-    {
-      "name": "roomkit_schedule_share_copy_all",
-      "value": "Copy invitation"
-    },
-    {
-      "name": "roomkit_schedule_share_room_id",
-      "value": "Room ID"
-    },
-    {
-      "name": "roomkit_schedule_share_room_name",
-      "value": "Room name"
-    },
-    {
       "name": "roomkit_schedule_share_title_detail",
       "value": "Meeting details"
     },
     {
-      "name": "roomkit_schedule_share_title_invite",
-      "value": "%s invites you to a meeting"
-    },
-    {
-      "name": "roomkit_schedule_share_title_invite_plain",
-      "value": "You are invited to a meeting"
-    },
-    {
-      "name": "roomkit_schedule_share_title_success",
-      "value": "Scheduled"
-    },
-    {
       "name": "roomkit_schedule_show_password",
       "value": "Show or hide password"
-    },
-    {
-      "name": "roomkit_schedule_start",
-      "value": "Start"
     },
     {
       "name": "roomkit_schedule_start_time",
@@ -2170,11 +2074,7 @@
     },
     {
       "name": "roomkit_schedule_title",
-      "value": "Schedule meeting"
-    },
-    {
-      "name": "roomkit_schedule_topic",
-      "value": "Topic"
+      "value": "Schedule"
     },
     {
       "name": "roomkit_schedule_topic_placeholder",
@@ -2285,20 +2185,12 @@
       "value": "UTC+12:00 (Auckland)"
     },
     {
-      "name": "roomkit_schedule_updated",
-      "value": "Room updated successfully"
-    },
-    {
-      "name": "roomkit_schedule_view_detail",
-      "value": "View details"
-    },
-    {
       "name": "roomkit_screen_share_all",
       "value": "All"
     },
     {
       "name": "roomkit_screen_share_continue",
-      "value": "Continue sharing"
+      "value": "Share"
     },
     {
       "name": "roomkit_screen_share_failure_failed",
@@ -2705,44 +2597,8 @@
       "value": "Available after the host starts transcription"
     },
     {
-      "name": "roomkit_user_picker_back",
-      "value": "Back"
-    },
-    {
-      "name": "roomkit_user_picker_clear",
-      "value": "Clear"
-    },
-    {
-      "name": "roomkit_user_picker_confirm_count",
-      "value": "Confirm (%s)"
-    },
-    {
-      "name": "roomkit_user_picker_invite",
-      "value": "Invite"
-    },
-    {
-      "name": "roomkit_user_picker_invite_count",
-      "value": "Invite (%s)"
-    },
-    {
-      "name": "roomkit_user_picker_people_unit",
-      "value": "people"
-    },
-    {
-      "name": "roomkit_user_picker_picked_empty",
-      "value": "Select contacts on the left"
-    },
-    {
-      "name": "roomkit_user_picker_remove",
-      "value": "Remove"
-    },
-    {
       "name": "roomkit_user_picker_selected_count",
-      "value": "%s selected"
-    },
-    {
-      "name": "roomkit_user_picker_title",
-      "value": "Select contacts"
+      "value": "%1$s selected"
     },
     {
       "name": "roomkit_virtual_background_blurred",
@@ -2895,6 +2751,50 @@
     {
       "name": "roomkit_whiteboard_undo",
       "value": "Undo"
+    },
+    {
+      "name": "roomkit_user_picker_confirm_with_count",
+      "value": "Confirm (%1$s)"
+    },
+    {
+      "name": "roomkit_schedule_date_time_pattern",
+      "value": "MMM d, yyyy HH:mm"
+    },
+    {
+      "name": "roomkit_schedule_date_group_pattern",
+      "value": "M/d EEE"
+    },
+    {
+      "name": "roomkit_schedule_picker_date_pattern",
+      "value": "M/d EEE"
+    },
+    {
+      "name": "roomkit_schedule_time_pattern",
+      "value": "HH:mm"
+    },
+    {
+      "name": "roomkit_schedule_copy_failed",
+      "value": "Copy failed"
+    },
+    {
+      "name": "roomkit_user_picker_remove",
+      "value": "Remove"
+    },
+    {
+      "name": "roomkit_user_picker_no_contacts",
+      "value": "No data"
+    },
+    {
+      "name": "roomkit_selected_user_list_empty",
+      "value": "No matching members"
+    },
+    {
+      "name": "roomkit_schedule_start_before_now",
+      "value": "The start time must be later than the current time"
+    },
+    {
+      "name": "roomkit_schedule_label_separator",
+      "value": ": "
     }
   ]
 }

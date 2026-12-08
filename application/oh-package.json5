@@ -3,7 +3,7 @@
   "description": "App-UIKit HarmonyOS",
   "dependencies": {},
   "overrides": {
-    "@tencentcloud/atomicxcore": "5.3.0",
+    "@tencentcloud/atomicxcore": "5.3.6",
     "@tencentcloud/imsdk": "9.1.7818"
   }
 }

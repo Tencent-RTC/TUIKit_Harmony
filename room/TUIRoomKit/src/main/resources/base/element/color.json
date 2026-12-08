@@ -61,6 +61,10 @@
       "value": "#FFFFFFFF"
     },
     {
+      "name": "roomkit_bg_surface_2",
+      "value": "#FFEFEEEF"
+    },
+    {
       "name": "roomkit_border",
       "value": "#171C1B1C"
     },

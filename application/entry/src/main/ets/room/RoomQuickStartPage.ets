@@ -1,7 +1,7 @@
 import { inputMethod } from '@kit.IMEKit'
 import { LoginState, LoginStore, RoomStore } from '@tencentcloud/atomicxcore'
-import { MeetingLoadingView } from 'tuiroomkit'
-import { RoomMediaDevice, RoomMediaOptions, RoomPageHeader, RoomPageTheme, roomText } from './RoomPageComponents'
+import { MeetingLoadingView, RoomNavigationBar } from 'tuiroomkit'
+import { RoomMediaDevice, RoomMediaOptions, RoomPageTheme, roomText } from './RoomPageComponents'
 
 const roomNotFoundCode: number = 100004
 
@@ -67,7 +67,7 @@ export struct RoomQuickStartPage {
   build() {
     Stack() {
       Column() {
-        RoomPageHeader({ title: roomText('app_room_quick_title'), onBack: () => this.onBack?.() })
+        RoomNavigationBar({ title: roomText('app_room_quick_title'), onBack: () => this.onBack?.() })
         Scroll() {
           Column() {
             Row() {

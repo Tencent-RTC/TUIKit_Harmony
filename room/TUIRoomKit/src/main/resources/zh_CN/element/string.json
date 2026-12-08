@@ -61,10 +61,6 @@
       "value": "更多"
     },
     {
-      "name": "roomkit_calendar_owner",
-      "value": "主持人"
-    },
-    {
       "name": "roomkit_calendar_sat",
       "value": "周六"
     },
@@ -111,10 +107,6 @@
     {
       "name": "roomkit_calendar_wed",
       "value": "周三"
-    },
-    {
-      "name": "roomkit_caption_close",
-      "value": "关闭实时字幕"
     },
     {
       "name": "roomkit_caption_drag_hint",
@@ -333,8 +325,16 @@
       "value": "录制已停止"
     },
     {
+      "name": "roomkit_common_back",
+      "value": "返回"
+    },
+    {
       "name": "roomkit_common_cancel",
       "value": "取消"
+    },
+    {
+      "name": "roomkit_common_confirm",
+      "value": "确定"
     },
     {
       "name": "roomkit_common_copied",
@@ -343,6 +343,14 @@
     {
       "name": "roomkit_common_developing",
       "value": "功能开发中"
+    },
+    {
+      "name": "roomkit_common_host",
+      "value": "主持人"
+    },
+    {
+      "name": "roomkit_common_participants",
+      "value": "参与成员"
     },
     {
       "name": "roomkit_device_ai_noise_reduction",
@@ -693,10 +701,6 @@
       "value": "运行中"
     },
     {
-      "name": "roomkit_invitation_link",
-      "value": "会议链接"
-    },
-    {
       "name": "roomkit_invitation_room_id",
       "value": "会议号"
     },
@@ -985,10 +989,6 @@
       "value": "清空搜索"
     },
     {
-      "name": "roomkit_participants_confirm",
-      "value": "确定"
-    },
-    {
       "name": "roomkit_participants_contact_empty",
       "value": "暂无数据"
     },
@@ -1095,10 +1095,6 @@
     {
       "name": "roomkit_participants_not_joined_count",
       "value": "未入会 (%s)"
-    },
-    {
-      "name": "roomkit_participants_owner",
-      "value": "主持人"
     },
     {
       "name": "roomkit_participants_owner_mark",
@@ -1247,10 +1243,6 @@
     {
       "name": "roomkit_pre_room_agenda",
       "value": "日程"
-    },
-    {
-      "name": "roomkit_pre_room_back",
-      "value": "返回"
     },
     {
       "name": "roomkit_pre_room_camera_off",
@@ -1483,6 +1475,74 @@
     {
       "name": "roomkit_room_chat_you_recalled",
       "value": "你撤回了一条消息"
+    },
+    {
+      "name": "roomkit_caption_entry",
+      "value": "字幕"
+    },
+    {
+      "name": "roomkit_caption_full_title",
+      "value": "完整字幕"
+    },
+    {
+      "name": "roomkit_caption_empty",
+      "value": "暂无字幕"
+    },
+    {
+      "name": "roomkit_caption_search",
+      "value": "搜索内容或发言人"
+    },
+    {
+      "name": "roomkit_caption_search_native",
+      "value": "搜索字幕"
+    },
+    {
+      "name": "roomkit_caption_copied",
+      "value": "已复制全部字幕"
+    },
+    {
+      "name": "roomkit_caption_view_full",
+      "value": "查看完整字幕"
+    },
+    {
+      "name": "roomkit_caption_close",
+      "value": "关闭字幕"
+    },
+    {
+      "name": "roomkit_caption_settings_native",
+      "value": "字幕设置"
+    },
+    {
+      "name": "roomkit_caption_bilingual",
+      "value": "双语字幕"
+    },
+    {
+      "name": "roomkit_caption_language_zh",
+      "value": "中文"
+    },
+    {
+      "name": "roomkit_contact_us",
+      "value": "联系我们"
+    },
+    {
+      "name": "roomkit_room_chat_failure_mark",
+      "value": "!"
+    },
+    {
+      "name": "roomkit_schedule_topic",
+      "value": "Topic"
+    },
+    {
+      "name": "roomkit_tips",
+      "value": "温馨提示"
+    },
+    {
+      "name": "roomkit_transcription_jump_latest",
+      "value": "回到最新"
+    },
+    {
+      "name": "roomkit_unable_to_shared_screen",
+      "value": "如需体验该功能请联系我们"
     },
     {
       "name": "roomkit_room_common_back",
@@ -1921,92 +1981,12 @@
       "value": "正在屏幕共享"
     },
     {
-      "name": "roomkit_schedule_attendee_count",
-      "value": "%s人"
-    },
-    {
-      "name": "roomkit_schedule_attendee_empty",
+      "name": "roomkit_user_picker_search_empty",
       "value": "未找到相关联系人"
     },
     {
-      "name": "roomkit_schedule_attendee_search",
-      "value": "正在搜索中…"
-    },
-    {
-      "name": "roomkit_schedule_cal_fri",
-      "value": "五"
-    },
-    {
-      "name": "roomkit_schedule_cal_mon",
-      "value": "一"
-    },
-    {
-      "name": "roomkit_schedule_cal_sat",
-      "value": "六"
-    },
-    {
-      "name": "roomkit_schedule_cal_sun",
-      "value": "日"
-    },
-    {
-      "name": "roomkit_schedule_cal_thu",
-      "value": "四"
-    },
-    {
-      "name": "roomkit_schedule_cal_tue",
-      "value": "二"
-    },
-    {
-      "name": "roomkit_schedule_cal_wed",
-      "value": "三"
-    },
-    {
-      "name": "roomkit_schedule_cancel",
-      "value": "取消"
-    },
-    {
-      "name": "roomkit_schedule_cancel_confirm",
-      "value": "确定取消"
-    },
-    {
-      "name": "roomkit_schedule_cancel_room",
-      "value": "取消房间"
-    },
-    {
-      "name": "roomkit_schedule_cancel_room_desc",
-      "value": "取消后该预约会从日程里删掉，参会人也不能再加入。"
-    },
-    {
-      "name": "roomkit_schedule_cancel_think",
-      "value": "再想想"
-    },
-    {
-      "name": "roomkit_schedule_cancelled",
-      "value": "取消房间成功"
-    },
-    {
-      "name": "roomkit_schedule_clear_input",
-      "value": "清空"
-    },
-    {
-      "name": "roomkit_schedule_confirm",
-      "value": "预约"
-    },
-    {
-      "name": "roomkit_schedule_copy_link",
-      "value": "复制房间链接"
-    },
-    {
-      "name": "roomkit_schedule_copy_password",
-      "value": "复制房间密码"
-    },
-    {
-      "name": "roomkit_schedule_copy_room_id",
-      "value": "复制房间号"
-    },
-    {
       "name": "roomkit_schedule_default_topic",
-      "value": "%s的临时房间"
+      "value": "%1$s的临时房间"
     },
     {
       "name": "roomkit_schedule_duration",
@@ -2014,39 +1994,19 @@
     },
     {
       "name": "roomkit_schedule_duration_hour",
-      "value": "%s 小时"
+      "value": "%1$s 小时"
     },
     {
       "name": "roomkit_schedule_duration_hours",
-      "value": "%s 小时"
+      "value": "%1$s 小时"
     },
     {
       "name": "roomkit_schedule_duration_minutes",
-      "value": "%s 分钟"
-    },
-    {
-      "name": "roomkit_schedule_edit_room",
-      "value": "修改房间"
-    },
-    {
-      "name": "roomkit_schedule_edit_title",
-      "value": "修改房间"
-    },
-    {
-      "name": "roomkit_schedule_error_password",
-      "value": "会议密码须为 %s 位数字"
+      "value": "%1$s 分钟"
     },
     {
       "name": "roomkit_schedule_error_topic",
-      "value": "会议主题须为 %s–%s 个字符"
-    },
-    {
-      "name": "roomkit_schedule_failure_create",
-      "value": "预约会议失败"
-    },
-    {
-      "name": "roomkit_schedule_failure_update",
-      "value": "修改会议失败"
+      "value": "会议主题须为 %1$s–%2$s 个字符"
     },
     {
       "name": "roomkit_schedule_hour_unit",
@@ -2057,16 +2017,12 @@
       "value": "取消会议成功"
     },
     {
-      "name": "roomkit_schedule_members",
-      "value": "成员管理"
-    },
-    {
       "name": "roomkit_schedule_members_count",
-      "value": "%s 人"
+      "value": "%1$s 人"
     },
     {
       "name": "roomkit_schedule_members_more",
-      "value": "等 %s 人"
+      "value": "等 %1$s 人"
     },
     {
       "name": "roomkit_schedule_minute_unit",
@@ -2077,24 +2033,12 @@
       "value": "全体禁画"
     },
     {
-      "name": "roomkit_schedule_name_sep",
-      "value": "、"
-    },
-    {
       "name": "roomkit_schedule_option_mute_all",
       "value": "全体静音"
     },
     {
-      "name": "roomkit_schedule_participants",
-      "value": "参与成员"
-    },
-    {
-      "name": "roomkit_schedule_participants_placeholder",
-      "value": "请输入成员名称"
-    },
-    {
-      "name": "roomkit_schedule_participants_title",
-      "value": "参与成员（%s）"
+      "name": "roomkit_selected_user_list_title",
+      "value": "参与成员（%1$s）"
     },
     {
       "name": "roomkit_schedule_password",
@@ -2105,7 +2049,7 @@
       "value": "请输入6位数字密码"
     },
     {
-      "name": "roomkit_schedule_pick_contacts",
+      "name": "roomkit_user_picker_pick_contacts",
       "value": "选择联系人"
     },
     {
@@ -2113,52 +2057,12 @@
       "value": "房间密码"
     },
     {
-      "name": "roomkit_schedule_save",
-      "value": "保存"
-    },
-    {
-      "name": "roomkit_schedule_security",
-      "value": "安全设置"
-    },
-    {
-      "name": "roomkit_schedule_share_attendees",
-      "value": "参会人"
-    },
-    {
-      "name": "roomkit_schedule_share_copy_all",
-      "value": "复制邀请信息"
-    },
-    {
-      "name": "roomkit_schedule_share_room_id",
-      "value": "房间号"
-    },
-    {
-      "name": "roomkit_schedule_share_room_name",
-      "value": "房间名称"
-    },
-    {
       "name": "roomkit_schedule_share_title_detail",
       "value": "会议详情"
     },
     {
-      "name": "roomkit_schedule_share_title_invite",
-      "value": "%s邀请您加入会议"
-    },
-    {
-      "name": "roomkit_schedule_share_title_invite_plain",
-      "value": "邀请您加入会议"
-    },
-    {
-      "name": "roomkit_schedule_share_title_success",
-      "value": "预定成功"
-    },
-    {
       "name": "roomkit_schedule_show_password",
       "value": "显示/隐藏密码"
-    },
-    {
-      "name": "roomkit_schedule_start",
-      "value": "开始"
     },
     {
       "name": "roomkit_schedule_start_time",
@@ -2171,10 +2075,6 @@
     {
       "name": "roomkit_schedule_title",
       "value": "预约会议"
-    },
-    {
-      "name": "roomkit_schedule_topic",
-      "value": "主题"
     },
     {
       "name": "roomkit_schedule_topic_placeholder",
@@ -2283,14 +2183,6 @@
     {
       "name": "roomkit_schedule_tz_utcp12_00",
       "value": "UTC+12:00 (奥克兰)"
-    },
-    {
-      "name": "roomkit_schedule_updated",
-      "value": "房间更新成功"
-    },
-    {
-      "name": "roomkit_schedule_view_detail",
-      "value": "查看详情"
     },
     {
       "name": "roomkit_screen_share_all",
@@ -2705,44 +2597,8 @@
       "value": "主持人开启转录后可用"
     },
     {
-      "name": "roomkit_user_picker_back",
-      "value": "返回"
-    },
-    {
-      "name": "roomkit_user_picker_clear",
-      "value": "清空"
-    },
-    {
-      "name": "roomkit_user_picker_confirm_count",
-      "value": "确定 (%s)"
-    },
-    {
-      "name": "roomkit_user_picker_invite",
-      "value": "邀请"
-    },
-    {
-      "name": "roomkit_user_picker_invite_count",
-      "value": "邀请 (%s)"
-    },
-    {
-      "name": "roomkit_user_picker_people_unit",
-      "value": "人"
-    },
-    {
-      "name": "roomkit_user_picker_picked_empty",
-      "value": "从左侧选择联系人"
-    },
-    {
-      "name": "roomkit_user_picker_remove",
-      "value": "移除"
-    },
-    {
       "name": "roomkit_user_picker_selected_count",
-      "value": "已选 %s 人"
-    },
-    {
-      "name": "roomkit_user_picker_title",
-      "value": "选择联系人"
+      "value": "已选 %1$s 人"
     },
     {
       "name": "roomkit_virtual_background_blurred",
@@ -2895,6 +2751,50 @@
     {
       "name": "roomkit_whiteboard_undo",
       "value": "撤销"
+    },
+    {
+      "name": "roomkit_user_picker_confirm_with_count",
+      "value": "确定 (%1$s)"
+    },
+    {
+      "name": "roomkit_schedule_date_time_pattern",
+      "value": "yyyy年M月d日 HH:mm"
+    },
+    {
+      "name": "roomkit_schedule_date_group_pattern",
+      "value": "M月d日 EEE"
+    },
+    {
+      "name": "roomkit_schedule_picker_date_pattern",
+      "value": "M月d日 EEE"
+    },
+    {
+      "name": "roomkit_schedule_time_pattern",
+      "value": "HH:mm"
+    },
+    {
+      "name": "roomkit_schedule_copy_failed",
+      "value": "复制失败"
+    },
+    {
+      "name": "roomkit_user_picker_remove",
+      "value": "移除"
+    },
+    {
+      "name": "roomkit_user_picker_no_contacts",
+      "value": "暂无数据"
+    },
+    {
+      "name": "roomkit_selected_user_list_empty",
+      "value": "未找到相关成员"
+    },
+    {
+      "name": "roomkit_schedule_start_before_now",
+      "value": "开始时间需晚于当前时间"
+    },
+    {
+      "name": "roomkit_schedule_label_separator",
+      "value": "："
     }
   ]
 }

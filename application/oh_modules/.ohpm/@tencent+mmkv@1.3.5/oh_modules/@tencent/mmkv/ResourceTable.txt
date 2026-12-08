@@ -1,3 +1,0 @@
-string shared_desc 0x01000002
-color white 0x01000003
-profile main_pages 0x01000004

@@ -1,5 +1,8 @@
 import { CreateRoomOptions } from '@tencentcloud/atomicxcore'
-import { EnterRoomParams, MeetingView, RoomBehavior, RoomConnectConfig, RoomSettingsPage } from 'tuiroomkit'
+import {
+  EnterRoomParams, MeetingView, RoomBehavior, RoomConnectConfig, RoomScheduleDetailPage, RoomSchedulePage,
+  RoomSettingsPage,
+} from 'tuiroomkit'
 import { RoomHomePage } from './RoomHomePage'
 import { RoomJoinPage } from './RoomJoinPage'
 import { RoomPageTheme } from './RoomPageComponents'
@@ -13,6 +16,7 @@ export struct RoomRootPage {
   @State private quickActive: boolean = false
   @State private joinActive: boolean = false
   @State private settingsVisible: boolean = false
+  @State private routeName: string = ''
   private stack: NavPathStack = new NavPathStack()
 
   aboutToAppear(): void {
@@ -29,20 +33,34 @@ export struct RoomRootPage {
     this.onFullscreen(false)
   }
 
-  private back(): void {
-    this.stack.pop()
-    this.onFullscreen(false)
+  private isFullScreenPage(name: string): boolean {
+    return name === 'meeting' || name === 'schedule' || name === 'detail'
   }
 
-  private openMeeting(request: EnterRoomParams): void {
-    this.stack.pushPath({ name: 'meeting', param: request })
-    this.onFullscreen(true)
+  private back(): void {
+    const names: string[] = this.stack.getAllPathName()
+    this.onFullscreen(this.isFullScreenPage(names.length >= 2 ? names[names.length - 2] : ''))
+    this.stack.pop()
+  }
+
+  private open(name: string, param: Object = '', replace: boolean = false): void {
+    if (this.isFullScreenPage(name)) { this.onFullscreen(true) }
+    if (replace) {
+      this.stack.replacePath({ name, param })
+    } else {
+      this.stack.pushPath({ name, param })
+    }
+  }
+
+  private openMeeting(request: EnterRoomParams, replace: boolean = false): void {
+    this.open('meeting', request, replace)
   }
 
   private closeMeeting(): void {
     this.stack.clear()
     this.quickActive = false
     this.joinActive = false
+    this.routeName = ''
     this.onFullscreen(false)
   }
 
@@ -62,6 +80,16 @@ export struct RoomRootPage {
             this.openMeeting(new EnterRoomParams(roomID, RoomBehavior.join,
               new RoomConnectConfig(microphoneOn, cameraOn, speakerOn)))
           } })
+      } else if (name === 'schedule') {
+        RoomSchedulePage({ active: this.active && this.routeName === 'schedule', roomID: parameter as string,
+          onBack: () => this.back(),
+          onCreated: (roomID: string) => this.open('detail', roomID, true),
+          onUpdated: () => this.back(), onRemoved: () => this.back() })
+      } else if (name === 'detail') {
+        RoomScheduleDetailPage({ active: this.active && this.routeName === 'detail', roomID: parameter as string,
+          onBack: () => this.back(), onEdit: (roomID: string) => this.open('schedule', roomID),
+          onEnter: (roomID: string) => this.openMeeting(new EnterRoomParams(roomID, RoomBehavior.join,
+            new RoomConnectConfig(true, false, true)), true), onCancelled: () => this.back() })
       } else {
         MeetingView({ roomID: (parameter as EnterRoomParams).roomID,
           behavior: (parameter as EnterRoomParams).behavior, config: (parameter as EnterRoomParams).config,
@@ -71,11 +99,13 @@ export struct RoomRootPage {
     .hideTitleBar(true)
     .backgroundColor(name === 'meeting' ? Color.Black : RoomPageTheme.canvas)
     .onShown(() => {
+      this.routeName = name
       this.quickActive = name === 'quick'
       this.joinActive = name === 'join'
-      this.onFullscreen(name === 'meeting')
+      this.onFullscreen(this.isFullScreenPage(name))
     })
     .onHidden(() => {
+      if (this.routeName === name) { this.routeName = '' }
       if (name === 'quick') { this.quickActive = false }
       if (name === 'join') { this.joinActive = false }
     })
@@ -89,9 +119,13 @@ export struct RoomRootPage {
 
   build() {
     Navigation(this.stack) {
-      RoomHomePage({
-        onQuickMeeting: () => this.stack.pushPath({ name: 'quick' }),
-        onJoinMeeting: () => this.stack.pushPath({ name: 'join' }),
+      RoomHomePage({ active: this.active && this.routeName.length === 0,
+        onQuickMeeting: () => this.open('quick'),
+        onJoinMeeting: () => this.open('join'),
+        onSchedule: () => this.open('schedule'),
+        onOpenScheduleDetail: (roomID: string) => this.open('detail', roomID),
+        onEnterScheduledRoom: (roomID: string) => this.openMeeting(new EnterRoomParams(roomID, RoomBehavior.join,
+          new RoomConnectConfig(true, false, true))),
         onSettings: () => this.settingsVisible = true,
       })
     }

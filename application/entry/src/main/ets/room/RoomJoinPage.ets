@@ -1,6 +1,6 @@
 import { inputMethod } from '@kit.IMEKit'
-import { RoomToast } from 'tuiroomkit'
-import { RoomMediaDevice, RoomMediaOptions, RoomPageHeader, RoomPageTheme, roomText } from './RoomPageComponents'
+import { RoomNavigationBar, RoomToast } from 'tuiroomkit'
+import { RoomMediaDevice, RoomMediaOptions, RoomPageTheme, roomText } from './RoomPageComponents'
 
 @Component
 export struct RoomJoinPage {
@@ -31,7 +31,7 @@ export struct RoomJoinPage {
 
   build() {
     Column() {
-      RoomPageHeader({ title: roomText('app_room_join_title'), onBack: () => this.onBack?.() })
+      RoomNavigationBar({ title: roomText('app_room_join_title'), onBack: () => this.onBack?.() })
       Scroll() {
         Column() {
           Row() {

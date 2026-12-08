@@ -1,5 +1,6 @@
 export { MeetingView, EnterRoomParams, RoomBehavior, RoomConnectConfig } from './src/main/ets/inroom/views/MeetingView'
 export { RoomAvatar } from './src/main/ets/base/avatar/RoomAvatar'
+export { RoomLoadingDotsView } from './src/main/ets/base/theme/RoomLoadingDotsView'
 export { RoomDialog, RoomDialogVariant } from './src/main/ets/base/dialog/RoomDialog'
 export { ErrorLocalized, ErrorLevel, ErrorRule } from './src/main/ets/base/error/ErrorLocalized'
 export { RoomLeavePopoverView, RoomLeavePopoverAlign }
@@ -36,3 +37,7 @@ export { MeetingLoadingView } from './src/main/ets/inroom/views/MeetingLoadingVi
 export { MeetingPasswordDialog } from './src/main/ets/inroom/views/MeetingPasswordDialog'
 export { MeetingToolBar } from './src/main/ets/inroom/views/MeetingToolBar'
 export { MeetingTopBar } from './src/main/ets/inroom/views/MeetingTopBar'
+export { RoomNavigationBar } from './src/main/ets/base/theme/RoomNavigationBar'
+export { RoomScheduleDetailPage } from './src/main/ets/preroom/schedule/RoomScheduleDetailPage'
+export { RoomScheduleList } from './src/main/ets/preroom/schedule/RoomScheduleList'
+export { RoomSchedulePage } from './src/main/ets/preroom/schedule/RoomSchedulePage'

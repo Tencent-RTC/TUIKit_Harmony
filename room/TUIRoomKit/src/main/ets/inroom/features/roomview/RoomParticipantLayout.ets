@@ -34,7 +34,7 @@ export class RoomParticipantLayout {
   static readonly itemAspectRatio: number = 9.0 / 16.0
 
   static contentInset(size: RoomStageSize): number {
-    return Math.min(8, Math.min(size.width, size.height) / 8)
+    return Math.min(13, Math.min(size.width, size.height) / 8)
   }
 
   static gridMetrics(count: number, multiplePages: boolean, size: RoomStageSize): RoomGridMetrics {

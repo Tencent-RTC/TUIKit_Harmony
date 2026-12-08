@@ -35,7 +35,7 @@ export struct RoomParticipantListCell {
           this.tag(RoomResources.string('roomkit_participants_me'), $r('app.color.roomkit_fg_secondary'), '#FFE8E8E8')
         }
         if (this.participant.role === ParticipantRole.owner) {
-          this.tag(RoomResources.string('roomkit_participants_owner'), $r('app.color.roomkit_role_owner_fg'),
+          this.tag(RoomResources.string('roomkit_common_host'), $r('app.color.roomkit_role_owner_fg'),
             $r('app.color.roomkit_role_owner_bg'))
         } else if (this.participant.role === ParticipantRole.admin) {
           this.tag(RoomResources.string('roomkit_participants_admin'), $r('app.color.roomkit_role_admin_fg'),

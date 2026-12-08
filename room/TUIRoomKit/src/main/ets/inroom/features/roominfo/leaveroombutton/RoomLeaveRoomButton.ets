@@ -1,4 +1,10 @@
-import { ParticipantRole, RoomParticipantState, RoomParticipantStore, RoomStore } from '@tencentcloud/atomicxcore'
+import {
+  AITranscriberStore,
+  ParticipantRole,
+  RoomParticipantState,
+  RoomParticipantStore,
+  RoomStore,
+} from '@tencentcloud/atomicxcore'
 import { RoomLeavePopoverView, RoomLeavePopoverAlign } from './RoomLeavePopoverView'
 import { RoomResources } from '../../../../base/util/RoomResources'
 import { RoomToast } from '../../../../base/toast/RoomToast'
@@ -40,6 +46,7 @@ export struct RoomLeaveRoomButton {
   }
 
   private leave(kind: RoomLeaveKind): void {
+    AITranscriberStore.create(this.roomID).stopTranscription().catch(() => {})
     const request = kind === RoomLeaveKind.ALL ? RoomStore.shared().endRoom() : RoomStore.shared().leaveRoom()
     const complete = () => {
       RoomToast.show(RoomResources.string(kind === RoomLeaveKind.ALL ? 'roomkit_main_ended' : 'roomkit_main_left'))

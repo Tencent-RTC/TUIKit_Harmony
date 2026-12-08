@@ -1,10 +1,10 @@
-/node_modules
-/oh_modules
-/.preview
-/build
-/.cxx
-/.test
-/.hvigor
+node_modules/
+oh_modules/
+.preview/
+build/
+.cxx/
+.test/
+.hvigor/
 .DS_Store
 .idea
 .codebuddy

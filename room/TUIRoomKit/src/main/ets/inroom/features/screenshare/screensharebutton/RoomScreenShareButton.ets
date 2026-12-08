@@ -13,6 +13,7 @@ import { RoomScreenShareConfirm, RoomScreenShareConfirmMode } from '../RoomScree
 @Component
 export struct RoomScreenShareButton {
   @Prop @Watch('bindRoom') roomID: string = ''
+  @Prop showsTitle: boolean = false
   @State private participantState?: RoomParticipantState = undefined
   @State private roomState: RoomState = RoomStore.shared().state
   @State private isPressed: boolean = false
@@ -63,10 +64,25 @@ export struct RoomScreenShareButton {
 
   build() {
     Stack() {
-      Image(RoomResources.image(this.isSharing() ? 'roomkit_icon_screen_share_stop' :
-        'roomkit_icon_screen_share_start'))
-        .width(20)
-        .height(20)
+      Column({ space: this.showsTitle ? 7 : 0 }) {
+        Stack() {
+          Image(RoomResources.image(this.isSharing() ? 'roomkit_icon_screen_share_stop' :
+            'roomkit_icon_screen_share_start'))
+            .width(this.showsTitle ? 21 : 20)
+            .height(this.showsTitle ? 21 : 20)
+        }
+        .width(this.showsTitle ? 46 : 44)
+        .height(this.showsTitle ? 46 : 44)
+        .backgroundColor($r('app.color.roomkit_bg_hover'))
+        .borderRadius(this.showsTitle ? 23 : 22)
+        if (this.showsTitle) {
+          Text(RoomResources.string(this.isSharing() ? 'roomkit_screen_share_stop' : 'roomkit_more_screen_share'))
+            .fontSize(11)
+            .fontColor($r('app.color.roomkit_fg_secondary'))
+            .textAlign(TextAlign.Center)
+            .width('100%')
+        }
+      }
       RoomScreenShareConfirm({
         mode: this.confirmMode,
         isPresented: this.isConfirmPresented,
@@ -76,10 +92,6 @@ export struct RoomScreenShareButton {
         },
       })
     }
-    .width(44)
-    .height(44)
-    .backgroundColor($r('app.color.roomkit_bg_hover'))
-    .borderRadius(22)
     .opacity(this.isRestricted() ? 0.45 : 1)
     .scale({ x: this.isPressed ? 0.92 : 1, y: this.isPressed ? 0.92 : 1 })
     .animation({ duration: 80 })

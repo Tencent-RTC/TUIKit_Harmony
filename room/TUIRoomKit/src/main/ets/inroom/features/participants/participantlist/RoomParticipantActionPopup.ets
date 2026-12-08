@@ -366,7 +366,7 @@ export struct RoomParticipantActionPopup {
       isPresented: this.isRenamePresented,
       title: RoomResources.string('roomkit_participants_rename'),
       message: RoomResources.string('roomkit_participants_rename_desc'),
-      primaryText: RoomResources.string('roomkit_participants_confirm'),
+      primaryText: RoomResources.string('roomkit_common_confirm'),
       secondaryText: RoomResources.string('roomkit_room_common_cancel'),
       inputFocusID: renameInputID,
       onPrimary: () => this.submitRename(),

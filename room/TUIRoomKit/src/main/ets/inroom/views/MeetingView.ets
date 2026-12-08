@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit'
 import { window } from '@kit.ArkUI'
 import {
+  AITranscriberStore,
   AudioRoute,
   CreateRoomOptions,
   DeviceRequestInfo,
@@ -21,6 +22,7 @@ import {
   RoomUser,
 } from '@tencentcloud/atomicxcore'
 import { RoomDialog } from '../../base/dialog/RoomDialog'
+import { RoomPopup, RoomPopupContentHeight } from '../../base/popup/RoomPopup'
 import { ErrorLocalized, ErrorRule } from '../../base/error/ErrorLocalized'
 import { RoomAVSessionManager } from '../../base/service/RoomAVSessionManager'
 import { RoomToast } from '../../base/toast/RoomToast'
@@ -35,6 +37,8 @@ import { MeetingTopBar } from './MeetingTopBar'
 import { MeetingToolBar } from './MeetingToolBar'
 import { MeetingLoadingView } from './MeetingLoadingView'
 import { MeetingPasswordDialog } from './MeetingPasswordDialog'
+import { CaptionOverlay } from '../features/transcription/CaptionOverlay'
+import { TranscriptListView } from '../features/transcription/TranscriptListView'
 
 export class RoomBehavior {
   static readonly join: RoomBehavior = new RoomBehavior()
@@ -85,6 +89,7 @@ export struct MeetingView {
   @State private isPasswordPresented: boolean = false
   @State private wrongPassword: boolean = false
   @State private isRecordingNotificationPresented: boolean = false
+  @State private isTranscriptPresented: boolean = false
   @State private microphoneInvitation?: DeviceRequestInfo = undefined
   @State private cameraInvitation?: DeviceRequestInfo = undefined
   @State private latestInvitationDevice?: DeviceType = undefined
@@ -465,15 +470,37 @@ export struct MeetingView {
     Stack() {
       Column() {
         MeetingTopBar({ roomID: this.roomID, onLeaveOrEnd: () => this.closeMeeting() })
-        Stack() {
+        Stack({ alignContent: Alignment.Bottom }) {
           RoomView({ roomID: this.roomID })
           RoomScreenSharingPlaceholderView({ roomID: this.roomID })
+          CaptionOverlay({
+            roomID: this.roomID,
+            onShowTranscriptList: () => this.isTranscriptPresented = true,
+            onClose: () => {
+              AITranscriberStore.create(this.roomID).stopTranscription()
+                .catch((error: Error) => RoomToast.show(error.message))
+            },
+          })
+            .width('100%')
         }
         .layoutWeight(1)
-        MeetingToolBar({ roomID: this.roomID })
+        MeetingToolBar({
+          roomID: this.roomID,
+          onShowTranscriptList: () => this.isTranscriptPresented = true,
+        })
       }
       .width('100%')
       .height('100%')
+      RoomPopup({
+        isPresented: this.isTranscriptPresented,
+        contentHeight: RoomPopupContentHeight.FILL,
+        onDismiss: () => this.isTranscriptPresented = false,
+      }) {
+        TranscriptListView({
+          roomID: this.roomID,
+          onRequestDismiss: () => this.isTranscriptPresented = false,
+        })
+      }
       RoomDialog({
         isPresented: this.activeInvitation() !== undefined,
         title: RoomResources.string('roomkit_room_common_notification'),
@@ -494,6 +521,7 @@ export struct MeetingView {
         onPrimary: () => this.isRecordingNotificationPresented = false,
         onSecondary: () => {
           this.isRecordingNotificationPresented = false
+          AITranscriberStore.create(this.roomID).stopTranscription().catch(() => {})
           RoomStore.shared().leaveRoom().then(() => {
             this.closeMeeting()
           }).catch((error: Error) => {

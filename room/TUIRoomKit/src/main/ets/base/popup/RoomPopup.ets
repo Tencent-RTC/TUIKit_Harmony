@@ -21,6 +21,8 @@ export struct RoomPopup {
   @Prop panelBorderColor: ResourceColor = $r('app.color.roomkit_popup_border')
   @Prop showsHandleBar: boolean = true
   @Prop dismissKeyboardOnTouch: boolean = true
+  @Prop closeOnMask: boolean = true
+  @Prop dragDismiss: boolean = true
   onDismiss?: (reason: RoomPopupDismissReason) => void
   @BuilderParam content: () => void
   @State private isShowing: boolean = false
@@ -103,7 +105,7 @@ export struct RoomPopup {
   }
 
   private dragEnd(): void {
-    if (this.offsetY > 80) {
+    if (this.offsetY > 80 && this.dragDismiss) {
       this.onDismiss?.(RoomPopupDismissReason.DRAG)
       return
     }
@@ -131,7 +133,9 @@ export struct RoomPopup {
           .height('100%')
           .backgroundColor($r('app.color.roomkit_scrim'))
           .opacity(this.dimmingOpacity)
-          .onClick(() => this.onDismiss?.(RoomPopupDismissReason.MASK))
+          .onClick(() => {
+            if (this.closeOnMask) { this.onDismiss?.(RoomPopupDismissReason.MASK) }
+          })
         Column() {
           if (this.showsHandleBar) {
             Column() {
@@ -154,14 +158,14 @@ export struct RoomPopup {
         }
         .width('100%')
         .height(this.panelHeight())
-        .constraintSize({ maxHeight: this.rootHeight * 0.9 })
-        .padding({ bottom: RoomSafeArea.bottomClearance() })
+        .constraintSize({ maxHeight: this.rootHeight * Math.min(this.heightFraction, 1) })
+        .padding({ bottom: this.heightFraction >= 1 ? 0 : RoomSafeArea.bottomClearance() })
         .backgroundColor(this.panelBackgroundColor)
         .border({
           width: { top: this.panelBorderWidth, left: this.panelBorderWidth, right: this.panelBorderWidth },
           color: this.panelBorderColor,
         })
-        .borderRadius({ topLeft: 16, topRight: 16 })
+        .borderRadius({ topLeft: this.heightFraction >= 1 ? 0 : 16, topRight: this.heightFraction >= 1 ? 0 : 16 })
         .translate({ y: this.offsetY })
         .onTouch((event: TouchEvent) => {
           if (this.dismissKeyboardOnTouch && event.type === TouchType.Down) {

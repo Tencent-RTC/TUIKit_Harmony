@@ -2,6 +2,34 @@
   "string": [
     { "name": "new_contacts", "value": "新的聯絡人" },
     { "name": "group_chat_notifications", "value": "群聊通知" },
+    {
+      "name": "group_count_footer",
+      "value": "%d個群聊"
+    },
+    {
+      "name": "not_friend_yet",
+      "value": "你們還不是好友"
+    },
+    {
+      "name": "friend_apply_title",
+      "value": "申請添加好友"
+    },
+    {
+      "name": "user_id_detail",
+      "value": "用戶 ID：%s"
+    },
+    {
+      "name": "group_id_detail",
+      "value": "群 ID：%s"
+    },
+    {
+      "name": "personal_signature_detail",
+      "value": "個性簽名：%s"
+    },
+    {
+      "name": "apply_join_group",
+      "value": "申請加入群聊"
+    },
     { "name": "my_group", "value": "我的群聊" },
     { "name": "the_blacklist", "value": "黑名單" },
     { "name": "no_results_found", "value": "沒有找到結果" },
@@ -48,6 +76,7 @@
     { "name": "no_groups_title", "value": "暫無群組" },
     { "name": "no_groups_desc", "value": "目前沒有好友群組" },
     { "name": "add_contacts_title", "value": "新增聯絡人" },
+    { "name": "already_is_friend", "value": "對方已經是您的好友" },
     { "name": "contacts", "value": "聯絡人" },
     { "name": "info", "value": "詳情" },
     { "name": "searching", "value": "搜尋中..." },
@@ -107,6 +136,10 @@
     { "name": "group_request_info", "value": "詳情" },
     { "name": "loading_group_applications", "value": "載入中..." },
     { "name": "new_group_requests", "value": "群聊通知" },
+    {
+      "name": "group_application_handled_by_others",
+      "value": "已被其他人處理"
+    },
     { "name": "group_application_refused", "value": "已拒絕" },
     { "name": "group_application_accepted", "value": "已同意" },
     { "name": "enter_verification_info", "value": "請輸入驗證訊息" },
@@ -120,6 +153,16 @@
     { "name": "want_to_join_group", "value": "想要加入群組：%s" },
     { "name": "no_group_applications_desc", "value": "暫無群組申請資訊" },
     { "name": "create_group_failed", "value": "建立群聊失敗，錯誤碼：%s" },
-    { "name": "add_contacts", "value": "新增聯絡人" }
+    { "name": "add_contacts", "value": "新增聯絡人" },
+    { "name": "group_name_label", "value": "群名稱" },
+    { "name": "group_id_field_label", "value": "群 ID" },
+    { "name": "group_id_optional_placeholder", "value": "群ID (選填)" },
+    { "name": "group_id_prefix_invalid", "value": "群ID 前綴不能為 @TGS#" },
+    { "name": "community_id_prefix_invalid", "value": "社群 ID 前綴必須為 @TGS#_" },
+    { "name": "group_type_label", "value": "群類型" },
+    { "name": "select_group_type_title", "value": "選擇群類型" },
+    { "name": "group_type_doc_prefix", "value": "詳見" },
+    { "name": "group_type_doc_link", "value": "產品文件" },
+    { "name": "create_button", "value": "建立" }
   ]
 }

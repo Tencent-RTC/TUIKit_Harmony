@@ -1,13 +1,12 @@
 import { MessageInfo, MessageStatus, FileMessagePayload, MessageListStore } from '@tencentcloud/atomicxcore';
 import { MessageActionStore, MediaQuality } from '@tencentcloud/atomicxcore';
 import { ThemeState, Toast } from '../../basecomponent/Index';
-import { AppBuilderConfig } from '../../basecomponent/utils/AppBuilderHelper';
 import { CompletionHandlerAdapter } from '../../basecomponent/utils/CompletionHandlers';
 import { MessageListStyleProtocol } from '../config/MessageListConfig';
-import { MessageUtils } from '../utils/MessageUtils';
 import { filePreview } from '@kit.PreviewKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { fileUri } from '@kit.CoreFileKit';
+import { LengthMetrics } from '@kit.ArkUI';
 import { MessageRenderContext } from '../context/MessageRenderContext';
 
 @Component
@@ -22,47 +21,33 @@ export struct FileMessageViewContent {
   build() {
     Column() {
       Row() {
-        Image($rawfile('messagelist/icon_message_file.svg'))
-          .width(22)
-          .height(22)
-          .margin({ right: 10 })
         Column() {
           Text(this.messagePayload?.fileName || $r('app.string.messagelist_unknown_file'))
-            .fontSize(16)
+            .fontSize(this.themeState.fonts.fontSubBody.size)
             .fontColor(this.themeState.colors.textColorPrimary)
-            .fontWeight(FontWeight.Medium)
-            .maxLines(1)
+            .maxLines(2)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .width('80%')
-
         }
         .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+
+        Image($rawfile('messagelist/icon_message_file.svg'))
+          .width(40)
+          .height(40)
+          .margin({ start: LengthMetrics.vp(12) })
       }
-      .padding(10)
-      .backgroundColor(this.themeState.colors.bgColorOperate)
-      .borderRadius(8)
-      .margin({ left: 5, right: 5, top: 8 })
-      .width('90%')
+      .padding({ left: 12, right: 12, top: 12 })
+      .alignItems(VerticalAlign.Top)
+      .width('100%')
       .onClick(() => {
         this.handleFileClick();
       })
 
       Row() {
         Text(this.formatFileSize(this.messagePayload?.fileSize))
-          .fontSize(12)
-          .fontColor(this.message?.isSentBySelf ? this.themeState.colors.textColorAntiSecondary :
-          this.themeState.colors.textColorPrimary)
-          .margin({ left: 1, top: 4 })
+          .fontSize(this.themeState.fonts.fontCaption.size)
+          .fontColor(this.themeState.colors.textColorTertiary)
         Row() {
-          if (this.message && MessageUtils.shouldShowReadReceipt(this.message,
-            this.config?.enableReadReceipt ?? AppBuilderConfig.getInstance().enableReadReceipt,
-            this.isInMergedDetailView)) {
-            Image(MessageUtils.getReadReceiptIconResource(this.message))
-              .width(14)
-              .height(14)
-              .margin({ right: 4 })
-          }
-
           if (this.message?.status === MessageStatus.SENDING) {
             LoadingProgress()
               .width(12)
@@ -74,13 +59,13 @@ export struct FileMessageViewContent {
       .width('100%')
       .justifyContent(FlexAlign.SpaceBetween)
       .padding({
-        top: 10,
-        bottom: 8,
-        left: 16,
-        right: 16
+        top: 4,
+        bottom: 10,
+        left: 12,
+        right: 12
       })
     }
-    .width(240)
+    .width(236)
   }
 
   private handleFileClick() {
@@ -237,20 +222,27 @@ export struct FileMessageViewContent {
   }
 
   private formatFileSize(bytes?: number): string | Resource {
-    if (!bytes) {
-      return $r('app.string.messagelist_unknown_size');
-    }
-    const units = ['B', 'KB', 'MB', 'GB'];
-    let size = bytes;
-    let unitIndex = 0;
-
-    while (size >= 1024 && unitIndex < units.length - 1) {
-      size /= 1024;
-      unitIndex++;
-    }
-
-    return `${size.toFixed(1)} ${units[unitIndex]}`;
+    return formatMessageFileSize(bytes);
   }
+}
+
+/**
+ * File size label shared by the file bubble and the 02-13 read receipt preview.
+ */
+export function formatMessageFileSize(bytes?: number): string | Resource {
+  if (!bytes) {
+    return $r('app.string.messagelist_unknown_size');
+  }
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let size = bytes;
+  let unitIndex = 0;
+
+  while (size >= 1024 && unitIndex < units.length - 1) {
+    size /= 1024;
+    unitIndex++;
+  }
+
+  return `${size.toFixed(1)} ${units[unitIndex]}`;
 }
 
 @Builder

@@ -22,6 +22,8 @@
     { "name": "search_view_more_contacts", "value": "عرض المزيد من جهات الاتصال" },
     { "name": "search_view_more_groups", "value": "عرض المزيد من المجموعات" },
     { "name": "search_view_more_messages", "value": "عرض المزيد من الرسائل" },
-    { "name": "search_related_messages_count", "value": "%s رسائل ذات صلة" }
+    { "name": "search_related_messages_count", "value": "%s رسائل ذات صلة" },
+    { "name": "search_user_id_label", "value": "معرّف المستخدم: " },
+    { "name": "search_keyword_related_records", "value": "“%s” سجلات ذات صلة: %s" }
   ]
 }

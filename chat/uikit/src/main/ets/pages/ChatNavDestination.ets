@@ -65,6 +65,12 @@ export struct ChatNavDestination {
       })
     }
     .hideTitleBar(true)
+    .onShown(() => {
+      AppStorage.setOrCreate('ActiveConversationID', this.params.conversationID);
+    })
+    .onHidden(() => {
+      AppStorage.setOrCreate('ActiveConversationID', '');
+    })
     .onBackPressed(() => {
       if (this.backHandler && this.backHandler()) {
         return true;

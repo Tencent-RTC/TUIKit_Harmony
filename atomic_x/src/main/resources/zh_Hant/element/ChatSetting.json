@@ -294,7 +294,7 @@
     },
     {
       "name": "chatsetting_require_admin_approval",
-      "value": "需要管理員审批"
+      "value": "管理員審批"
     },
     {
       "name": "chatsetting_auto_approve",
@@ -442,7 +442,7 @@
     },
     {
       "name": "chatsetting_select_new_owner",
-      "value": "選擇新群主"
+      "value": "轉讓群主"
     },
     {
       "name": "chatsetting_transfer_ownership_button",
@@ -614,7 +614,7 @@
     },
     {
       "name": "chatsetting_confirm_clear",
-      "value": "確定"
+      "value": "清空"
     },
     {
       "name": "chatsetting_clearing_chat_history",
@@ -638,7 +638,7 @@
     },
     {
       "name": "chatsetting_confirm_leave",
-      "value": "確定退出"
+      "value": "退出群聊"
     },
     {
       "name": "chatsetting_leaving_group_progress",
@@ -910,7 +910,7 @@
     },
     {
       "name": "chatsetting_join_method_need_admin_approval",
-      "value": "管理員审批"
+      "value": "管理員審批"
     },
     {
       "name": "chatsetting_join_method_anyone_can_join",
@@ -939,6 +939,62 @@
     {
       "name": "chatsetting_admin_operation_failed",
       "value": "管理員變更失敗：%s"
+    },
+    {
+      "name": "chatsetting_chat_info_title_count",
+      "value": "聊天資訊(%s)"
+    },
+    {
+      "name": "chatsetting_group_name_label",
+      "value": "群聊名稱"
+    },
+    {
+      "name": "chatsetting_group_id_row",
+      "value": "群 ID"
+    },
+    {
+      "name": "chatsetting_group_id_label",
+      "value": "群 ID："
+    },
+    {
+      "name": "chatsetting_view_more_members",
+      "value": "查看更多群成員"
+    },
+    {
+      "name": "chatsetting_leave_group_sheet_message",
+      "value": "退出後不會再接收到此群聊消息"
+    },
+    {
+      "name": "chatsetting_set_admins",
+      "value": "設置管理員"
+    },
+    {
+      "name": "chatsetting_admin_count_format",
+      "value": "管理員(%s/%s)"
+    },
+    {
+      "name": "chatsetting_muted_members_section",
+      "value": "禁言成員"
+    },
+    {
+      "name": "chatsetting_add_members_to_mute",
+      "value": "添加需要禁言的群成員"
+    },
+    {
+      "name": "chatsetting_group_name_notify_hint",
+      "value": "修改群名稱後，將在群內通知其他成員"
+    },
+    {
+      "name": "chatsetting_default_background",
+      "value": "預設背景"
+    },
+    {
+      "name": "chatsetting_background_name",
+      "value": "背景 %s"
+    },
+    {
+      "name": "chatsetting_choose_from_album",
+      "value": "從相簿選擇"
     }
   ]
 }

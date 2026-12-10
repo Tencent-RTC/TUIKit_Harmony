@@ -8,22 +8,20 @@ export struct MultiSelectBottomBar {
   onMergedForward?: () => void;
   onDelete?: () => void;
 
-  private readonly ICON_SIZE: number = 40;
-  private readonly ITEM_TEXT_SIZE: number = 12;
+  private readonly ICON_SIZE: number = 28;
+  private readonly ITEM_TEXT_SIZE: number = 11;
 
   build() {
     Row() {
       this.ActionItemBuilder(
         $r('app.string.forward_separately'),
         'messagelist/icon_multiselect_forward_separate.svg',
-        this.onSeparateForward,
-        true
+        this.onSeparateForward
       )
       this.ActionItemBuilder(
         $r('app.string.forward_merged'),
         'messagelist/icon_multiselect_forward_merged.svg',
-        this.onMergedForward,
-        true
+        this.onMergedForward
       )
       this.ActionItemBuilder(
         $r('app.string.multiselect_delete'),
@@ -32,25 +30,19 @@ export struct MultiSelectBottomBar {
       )
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+    .padding({ left: 16, right: 16, top: 10, bottom: 10 })
     .backgroundColor(this.themeState.colors.bgColorBottomBar)
     .alignItems(VerticalAlign.Center)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 
   @Builder
-  private ActionItemBuilder(title: string | Resource, icon: string, action?: () => void,
-    useIntrinsicIconColor: boolean = false) {
+  private ActionItemBuilder(title: string | Resource, icon: string, action?: () => void) {
     Column({ space: 6 }) {
-      if (useIntrinsicIconColor) {
-        Image($rawfile(icon))
-          .width(this.ICON_SIZE)
-          .height(this.ICON_SIZE)
-      } else {
-        Image($rawfile(icon))
-          .width(this.ICON_SIZE)
-          .height(this.ICON_SIZE)
-          .fillColor(this.themeState.colors.textColorSecondary)
-      }
+      Image($rawfile(icon))
+        .width(this.ICON_SIZE)
+        .height(this.ICON_SIZE)
+        .fillColor(this.themeState.colors.textColorPrimary)
 
       Text(title)
         .fontSize(this.ITEM_TEXT_SIZE)

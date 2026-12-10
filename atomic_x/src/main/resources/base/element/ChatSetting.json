@@ -294,7 +294,7 @@
     },
     {
       "name": "chatsetting_require_admin_approval",
-      "value": "Require Admin Approval"
+      "value": "Admin Approval"
     },
     {
       "name": "chatsetting_auto_approve",
@@ -910,7 +910,7 @@
     },
     {
       "name": "chatsetting_join_method_need_admin_approval",
-      "value": "Need Admin Approval"
+      "value": "Admin Approval"
     },
     {
       "name": "chatsetting_join_method_anyone_can_join",
@@ -939,6 +939,62 @@
     {
       "name": "chatsetting_admin_operation_failed",
       "value": "Admin change failed: %s"
+    },
+    {
+      "name": "chatsetting_chat_info_title_count",
+      "value": "Chat Info (%s)"
+    },
+    {
+      "name": "chatsetting_group_name_label",
+      "value": "Group Name"
+    },
+    {
+      "name": "chatsetting_group_id_row",
+      "value": "Group ID"
+    },
+    {
+      "name": "chatsetting_group_id_label",
+      "value": "Group ID: "
+    },
+    {
+      "name": "chatsetting_view_more_members",
+      "value": "View more members"
+    },
+    {
+      "name": "chatsetting_leave_group_sheet_message",
+      "value": "You will no longer receive messages from this group after leaving"
+    },
+    {
+      "name": "chatsetting_set_admins",
+      "value": "Set admins"
+    },
+    {
+      "name": "chatsetting_admin_count_format",
+      "value": "Admins (%s/%s)"
+    },
+    {
+      "name": "chatsetting_muted_members_section",
+      "value": "Muted members"
+    },
+    {
+      "name": "chatsetting_add_members_to_mute",
+      "value": "Add members to mute"
+    },
+    {
+      "name": "chatsetting_group_name_notify_hint",
+      "value": "Group members will be notified after the name is changed"
+    },
+    {
+      "name": "chatsetting_default_background",
+      "value": "Default"
+    },
+    {
+      "name": "chatsetting_background_name",
+      "value": "Background %s"
+    },
+    {
+      "name": "chatsetting_choose_from_album",
+      "value": "Choose from album"
     }
   ]
 }

@@ -91,6 +91,8 @@
     {
       "name": "search_related_messages_count",
       "value": "%s條相關訊息"
-    }
+    },
+    { "name": "search_user_id_label", "value": "用戶 ID：" },
+    { "name": "search_keyword_related_records", "value": "“%s”的 %s條相關記錄" }
   ]
 }

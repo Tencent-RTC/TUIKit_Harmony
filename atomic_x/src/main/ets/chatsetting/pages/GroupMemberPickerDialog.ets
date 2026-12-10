@@ -147,17 +147,17 @@ export struct GroupMemberPickerDialog {
     }
     .width('100%')
     .height('70%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius({ topLeft: 16, topRight: 16 })
+    .backgroundColor(this.themeState.colors.bgColorDefault)
+    .borderRadius({ topLeft: this.themeState.metrics.sheetRadius, topRight: this.themeState.metrics.sheetRadius })
   }
 
   @Builder
   TitleBarBuilder() {
     Row() {
       Text($r('app.string.cancel_button'))
-        .fontSize(16)
+        .fontSize(this.themeState.fonts.fontBody.size)
         .fontWeight(400)
-        .fontColor(this.themeState.colors.textColorLink)
+        .fontColor(this.themeState.colors.textColorPrimary)
         .onClick(() => {
           this.handleCancelClick();
         })
@@ -165,26 +165,30 @@ export struct GroupMemberPickerDialog {
       Blank()
 
       Text($r('app.string.chatsetting_group_members_title'))
-        .fontSize(18)
-        .fontWeight(600)
+        .fontSize(this.themeState.fonts.fontNavTitle.size)
+        .fontWeight(this.themeState.fonts.fontNavTitle.weight)
         .fontColor(this.themeState.colors.textColorPrimary)
 
       Blank()
 
       Text($r('app.string.confirm'))
-        .fontSize(16)
-        .fontWeight(400)
-        .fontColor(this.selectedKeysOrder.length > 0 ?
-          this.themeState.colors.textColorLink :
-        this.themeState.colors.textColorSecondary)
+        .fontSize(this.themeState.fonts.fontAction.size)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.themeState.colors.textColorButton)
+        .height(this.themeState.metrics.smallButtonH)
+        .padding({ left: 12, right: 12 })
+        .borderRadius(this.themeState.metrics.smallButtonRadius)
+        .backgroundColor(this.selectedKeysOrder.length > 0 ?
+          this.themeState.colors.buttonColorPrimaryDefault :
+        this.themeState.colors.buttonColorPrimaryDisabled)
         .enabled(this.selectedKeysOrder.length > 0)
         .onClick(() => {
           this.handleConfirmClick();
         })
     }
     .width('100%')
-    .height(56)
+    .height(this.themeState.metrics.navBarH + 12)
     .padding({ left: 16, right: 16 })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .backgroundColor(this.themeState.colors.bgColorDefault)
   }
 }

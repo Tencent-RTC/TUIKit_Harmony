@@ -1,6 +1,6 @@
 import { ThemeState } from '../theme/ThemeState'
 import { BusinessError } from '@kit.BasicServicesKit'
-import { ComponentContent, promptAction } from '@kit.ArkUI'
+import { ComponentContent, promptAction, ImmersiveMode, LevelMode } from '@kit.ArkUI'
 import { UIContext } from '@ohos.arkui.UIContext'
 interface SingleButtonAlertDialogParams {
   message?: string | Resource
@@ -31,76 +31,47 @@ struct SingleButtonAlertDialog {
 
   build() {
     Column() {
-      
       Column() {
         if (this.message) {
           Text(this.message)
-            .fontSize(18)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.themeState.colors.textColorPrimary)
+            .fontSize(16)
+            .fontColor(this.themeState.colors.textColorSecondary)
             .textAlign(TextAlign.Center)
             .lineHeight(24)
             .width('100%')
         }
       }
       .width('100%')
-      .constraintSize({
-        minHeight: 88,
-        maxHeight: 424
-      })
-      .padding({
-        left: 24,
-        right: 24,
-        top: 32,
-        bottom: 20
-      })
+      .constraintSize({ minHeight: 88, maxHeight: 424 })
+      .padding({ left: 24, right: 24, top: 32, bottom: 32 })
       .justifyContent(FlexAlign.Center)
-      .alignItems(HorizontalAlign.Center)
-      .layoutWeight(1)
 
-      
-      Column() {
-        // Divider
-        Row()
-          .width('100%')
-          .height(0.5)
-          .backgroundColor(this.themeState.colors.strokeColorModule)
+      Divider()
+        .height(0.5)
+        .color(this.themeState.colors.strokeColorPrimary)
 
-        
-        Text(this.confirmText)
-          .fontSize(16)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.themeState.colors.textColorLink)
-          .textAlign(TextAlign.Center)
-          .lineHeight(24)
-          .width('100%')
-          .height(56)
-          .padding({
-            top: 16,
-            bottom: 16,
-            left: 20,
-            right: 20
-          })
-          .onClick(() => {
-            if (this.onConfirm) {
-              this.onConfirm()
-            }
-            if (this.onDismiss) {
-              this.onDismiss()
-            }
-            AlertDialog.closeDialog(this.dialogId)
-          })
-      }
-      .width('100%')
+      Text(this.confirmText)
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.themeState.colors.textColorLink)
+        .textAlign(TextAlign.Center)
+        .width('100%')
+        .height(56)
+        .onClick(() => {
+          if (this.onConfirm) {
+            this.onConfirm()
+          }
+          if (this.onDismiss) {
+            this.onDismiss()
+          }
+          AlertDialog.closeDialog(this.dialogId)
+        })
     }
-    .width(327)
-    .constraintSize({
-      minHeight: 134,
-      maxHeight: 480
-    })
+    .width(300)
+    .constraintSize({ maxHeight: 480 })
     .backgroundColor(this.themeState.colors.bgColorDialog)
-    .borderRadius(20)
-    .alignItems(HorizontalAlign.Center)
+    .borderRadius(12)
+    .clip(true)
   }
 }
 @Component
@@ -118,126 +89,86 @@ struct DoubleButtonAlertDialog {
 
   build() {
     Column() {
-      
       Column() {
         if (this.title) {
           Text(this.title)
-            .fontSize(18)
-            .fontWeight(FontWeight.Bold)
+            .fontSize(17)
+            .fontWeight(FontWeight.Medium)
             .fontColor(this.themeState.colors.textColorPrimary)
             .textAlign(TextAlign.Center)
-            .lineHeight(26)
+            .lineHeight(24)
             .width('100%')
 
           if (this.message) {
-            Row().height(12) // Spacer
+            Row().height(8)
           }
         }
 
         if (this.message) {
           Text(this.message)
             .fontSize(16)
-            .fontWeight(FontWeight.Normal)
-            .fontColor(this.themeState.colors.textColorPrimary)
+            .fontColor(this.themeState.colors.textColorSecondary)
             .textAlign(TextAlign.Center)
             .lineHeight(24)
             .width('100%')
         }
       }
       .width('100%')
-      .constraintSize({
-        minHeight: 134,
-        maxHeight: 424
-      })
-      .padding({
-        left: 24,
-        right: 24,
-        top: 32,
-        bottom: 20
-      })
+      .constraintSize({ minHeight: 88, maxHeight: 424 })
+      .padding({ left: 24, right: 24, top: 32, bottom: 32 })
       .justifyContent(FlexAlign.Center)
-      .alignItems(HorizontalAlign.Center)
 
-      
-      Column() {
-        // Divider
+      Divider()
+        .height(0.5)
+        .color(this.themeState.colors.strokeColorPrimary)
+
+      Row() {
+        Text(this.cancelText)
+          .fontSize(17)
+          .fontColor(this.themeState.colors.textColorPrimary)
+          .textAlign(TextAlign.Center)
+          .layoutWeight(1)
+          .height(56)
+          .onClick(() => {
+            if (this.onCancel) {
+              this.onCancel()
+            }
+            if (this.onDismiss) {
+              this.onDismiss()
+            }
+            AlertDialog.closeDialog(this.dialogId)
+          })
+
         Row()
-          .width('100%')
-          .height(0.5)
-          .backgroundColor(this.themeState.colors.strokeColorModule)
+          .width(0.5)
+          .height(56)
+          .backgroundColor(this.themeState.colors.strokeColorPrimary)
 
-        
-        Row() {
-          
-          Text(this.cancelText)
-            .fontSize(16)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .textAlign(TextAlign.Center)
-            .lineHeight(24)
-            .width('50%')
-            .height(56)
-            .padding({
-              top: 16,
-              bottom: 16,
-              left: 20,
-              right: 20
-            })
-            .onClick(() => {
-              if (this.onCancel) {
-                this.onCancel()
-              }
-              if (this.onDismiss) {
-                this.onDismiss()
-              }
-              AlertDialog.closeDialog(this.dialogId)
-            })
-
-          
-          Row()
-            .width(0.5)
-            .height(56)
-            .backgroundColor(this.themeState.colors.strokeColorModule)
-
-          
-          Text(this.confirmText)
-            .fontSize(16)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(this.confirmDangerous ? this.themeState.colors.textColorError : this.themeState.colors.textColorLink)
-            .textAlign(TextAlign.Center)
-            .lineHeight(24)
-            .width('50%')
-            .height(56)
-            .padding({
-              top: 16,
-              bottom: 16,
-              left: 20,
-              right: 20
-            })
-            .onClick(() => {
-              if (this.onConfirm) {
-                this.onConfirm()
-              }
-              if (this.onDismiss) {
-                this.onDismiss()
-              }
-              AlertDialog.closeDialog(this.dialogId)
-            })
-        }
-        .width('100%')
-        .justifyContent(FlexAlign.Center)
+        Text(this.confirmText)
+          .fontSize(17)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.confirmDangerous ? this.themeState.colors.textColorError : this.themeState.colors.textColorLink)
+          .textAlign(TextAlign.Center)
+          .layoutWeight(1)
+          .height(56)
+          .onClick(() => {
+            if (this.onConfirm) {
+              this.onConfirm()
+            }
+            if (this.onDismiss) {
+              this.onDismiss()
+            }
+            AlertDialog.closeDialog(this.dialogId)
+          })
       }
       .width('100%')
       .height(56)
     }
-    .width(327)
-    .constraintSize({
-      minHeight: 190,
-      maxHeight: 480
-    })
+    .width(300)
+    .constraintSize({ maxHeight: 480 })
     .backgroundColor(this.themeState.colors.bgColorDialog)
-    .borderRadius(20)
-    .alignItems(HorizontalAlign.Center)
+    .borderRadius(12)
+    .clip(true)
   }
 }
 @Component
@@ -417,7 +348,9 @@ export class AlertDialog {
     const options: promptAction.BaseDialogOptions = {
       alignment: DialogAlignment.Center,
       autoCancel: false,
-      maskColor: 'rgba(0, 0, 0, 0.6)'
+      maskColor: 'rgba(0, 0, 0, 0.5)',
+      levelMode: LevelMode.EMBEDDED,
+      immersiveMode: ImmersiveMode.EXTEND
     }
 
     AlertDialog.ctx.getPromptAction()
@@ -482,7 +415,9 @@ export class AlertDialog {
     const options: promptAction.BaseDialogOptions = {
       alignment: DialogAlignment.Center,
       autoCancel: false,
-      maskColor: 'rgba(0, 0, 0, 0.6)'
+      maskColor: 'rgba(0, 0, 0, 0.5)',
+      levelMode: LevelMode.EMBEDDED,
+      immersiveMode: ImmersiveMode.EXTEND
     }
 
     AlertDialog.ctx.getPromptAction()

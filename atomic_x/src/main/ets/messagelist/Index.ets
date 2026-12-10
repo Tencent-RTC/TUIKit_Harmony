@@ -69,3 +69,4 @@ export {
   CallParticipantRole,
   CallMessageDirection
 } from './utils/CallingMessageDataProvider';
+export { CustomMessageRendererRegistry } from './config/CustomMessageRendererRegistry';

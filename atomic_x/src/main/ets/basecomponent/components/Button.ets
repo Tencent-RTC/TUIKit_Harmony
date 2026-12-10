@@ -388,8 +388,9 @@ function fontForButtonSize(buttonSize: ButtonSize): number {
     case ButtonSize.s:
       return 14; // caption2Medium
     case ButtonSize.m:
-    case ButtonSize.l:
       return 16; // caption1Medium
+    case ButtonSize.l:
+      return ThemeState.getInstance().fonts.fontBody.size;
     default:
       return 16;
   }
@@ -511,7 +512,8 @@ export struct ButtonControl {
       right: this.getHorizontalPadding()
     })
     .backgroundColor(this.getColors().backgroundColor)
-    .borderRadius(ButtonSizeConfig.get(this.buttonSize).height / 2)
+    .borderRadius(this.buttonSize === ButtonSize.l ? this.themeState.metrics.buttonRadius :
+      this.themeState.metrics.smallButtonRadius)
     .border({
       width: this.ButtonControlType === ButtonControlType.outlined ? 1 : 0,
       color: this.getColors().borderColor

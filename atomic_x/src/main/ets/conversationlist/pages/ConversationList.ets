@@ -13,14 +13,14 @@ import {
   ConversationAction,
   ContextProvider,
   LanguageState,
-  AlertDialog
+  ActionSheet
 } from '../../basecomponent/Index';
 import { ConversationListStore, ConversationInfo, ConversationLoadOption, ConversationType, ReceiveMessageOption, ConversationListState, ConversationMarkType, GroupAtType, GroupAtInfo } from '@tencentcloud/atomicxcore';
 import { ErrorInfo } from '@tencentcloud/atomicxcore';
 import { LoginStore } from '@tencentcloud/atomicxcore';
 import { GroupType } from '@tencentcloud/atomicxcore';
 import { ConversationDialogAction, ConversationDialogAction as DialogAction } from './ConversationMoreDialog';
-import { router } from '@kit.ArkUI';
+import { router, ImmersiveMode, LevelMode } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
 import { MessageUtils } from '../../messagelist/utils/MessageUtils';
 import { EmojiDataManager, EmojiTextSegment } from '../../emojipicker/Index';
@@ -178,17 +178,16 @@ struct ConversationListRow {
               name: this.conversation.title,
               url: this.conversation.avatarURL
             },
-            avatarSize: AvatarSize.M,
+            avatarSize: AvatarSize.L,
             badge: this.getAvatarBadge()
           })
         }
-        .margin({ right: 8 })
+        .margin({ right: 12 })
 
         Column() {
           Row() {
             Text(this.conversation.title || $r('app.string.conversationlist_title_placeholder'))
-              .fontSize(14)
-              .fontWeight(FontWeight.Bold)
+              .fontSize(17)
               .fontColor(this.themeState.colors.textColorPrimary)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -197,7 +196,7 @@ struct ConversationListRow {
 
             Text(this.formatTimeFromTs(this.conversation.lastMessage?.timestamp ?? 0))
               .fontSize(12)
-              .fontColor(this.themeState.colors.textColorSecondary)
+              .fontColor(this.themeState.colors.textColorDisable)
               .margin({ left: 8 })
           }
           .width('100%')
@@ -229,7 +228,7 @@ struct ConversationListRow {
             }
           }
           .width('100%')
-          .margin({ top: 4 })
+          .margin({ top: 3 })
           .alignItems(VerticalAlign.Center)
         }
         .layoutWeight(1)
@@ -237,7 +236,7 @@ struct ConversationListRow {
         .justifyContent(FlexAlign.Center)
       }
       .width('100%')
-      .height(64)
+      .height(72)
       .padding({ left: 16, right: 16 })
       .onClick(() => {
         this.onConversationClick?.(this.conversation);
@@ -259,16 +258,16 @@ struct ConversationListRow {
           .backgroundColor(this.themeState.colors.strokeColorSecondary)
       }
       .width('100%')
-      .padding({ left: 64 })
+      .padding({ left: 76 })
       }
       .width('100%')
-      .height(64.5)
-      .backgroundColor(this.conversation.isPinned ? this.themeState.colors.bgColorInput : this.themeState.colors.bgColorOperate)
+      .height(72.5)
+      .backgroundColor(this.conversation.isPinned ? this.themeState.colors.listColorFocused : this.themeState.colors.listColorDefault)
 
       if (this.isHighlighted) {
         Column()
           .width('100%')
-          .height(64.5)
+          .height(72.5)
           .backgroundColor('rgba(0, 0, 0, 0.08)')
           .onClick(() => {
           })
@@ -410,7 +409,7 @@ struct ConversationListRow {
         Text() {
           if (this.conversation.receiveOption !== ReceiveMessageOption.RECEIVE && (this.conversation.unreadCount ?? 0) > 0) {
             Span(`[${this.conversation.unreadCount}${getContext().resourceManager.getStringSync($r('app.string.conversation_list_message_count_unit').id)}]`)
-              .fontColor(this.themeState.colors.textColorSecondary)
+              .fontColor(this.themeState.colors.textColorSummary)
           }
           if (this.buildAtTagText().length > 0) {
             Span(this.buildAtTagText())
@@ -423,7 +422,7 @@ struct ConversationListRow {
           ForEach(EmojiDataManager.parseEmojiText(this.getDisplaySubTitle() as string), (segment: EmojiTextSegment, index: number) => {
             if (segment.type === 'text') {
               Span(segment.content)
-                .fontColor(this.themeState.colors.textColorSecondary)
+                .fontColor(this.themeState.colors.textColorSummary)
             } else if (segment.type === 'emoji' && segment.imageFile) {
               ImageSpan(EmojiDataManager.getEmojiImageResource(segment.imageFile))
                 .width(16)
@@ -433,7 +432,7 @@ struct ConversationListRow {
             }
           }, (segment: EmojiTextSegment, index: number) => `draft_${segment.type}_${index}_${segment.content}`)
         }
-        .fontSize(12)
+        .fontSize(14)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
@@ -457,8 +456,8 @@ struct ConversationListRow {
             }
           }, (segment: EmojiTextSegment, index: number) => `${segment.type}_${index}_${segment.content}`)
         }
-        .fontSize(12)
-        .fontColor(this.themeState.colors.textColorSecondary)
+        .fontSize(14)
+        .fontColor(this.themeState.colors.textColorSummary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
@@ -473,8 +472,8 @@ struct ConversationListRow {
         }
         Span(this.getDisplaySubTitle())
       }
-      .fontSize(12)
-      .fontColor(this.themeState.colors.textColorSecondary)
+      .fontSize(14)
+      .fontColor(this.themeState.colors.textColorSummary)
       .maxLines(1)
       .textOverflow({ overflow: TextOverflow.Ellipsis })
       .layoutWeight(1)
@@ -489,7 +488,9 @@ export struct ConversationList {
   private static readonly AVATAR_SIZE: number = 40;
   private static readonly EDIT_ICON_SIZE: number = 24;
   private static readonly DIVIDER_HEIGHT: number = 0.5;
-  private static readonly ITEM_HEIGHT: number = 64;
+  private static readonly ITEM_HEIGHT: number = 72;
+  private static readonly MENU_ITEM_HEIGHT: number = 48;
+  private static readonly MENU_WIDTH: number = 200;
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
   @StorageLink('LanguageState') languageState: LanguageState = LanguageState.getInstance();
   @State isLoading: boolean = false;
@@ -505,6 +506,10 @@ export struct ConversationList {
   @State private menuShowBelow: boolean = true;
   @State private overlayHeight: number = 0;
   private stableDataSource: StableConversationListDataSource = new StableConversationListDataSource();
+  private listScroller: ListScroller = new ListScroller();
+  private deleteConfirmController?: CustomDialogController;
+  private rowGlobalYMap: Map<string, number> = new Map();
+  private menuStatusBarOverlayId: number = -1;
   private syncConversationCount = (): void => {
     this.conversationCount = this.stableDataSource.totalCount();
   };
@@ -547,26 +552,29 @@ export struct ConversationList {
   }
 
   aboutToDisappear() {
+    this.releaseMenuStatusBarOverlay();
     this.conversationListState.conversationList.unregisterDataChangeListener(this.dataChangeListener);
   }
 
   @Builder
   EmptyStateBuilder() {
     Column() {
-      Image($rawfile('search/empty_chat_icon.svg'))
-        .width(100)
-        .height(100)
-        .fillColor(this.themeState.colors.textColorPrimary)
-        .margin({ bottom: 16 })
+      Column() {
+        Image($rawfile('conversationlist/empty_message.svg'))
+          .width(48)
+          .height(48)
+          .fillColor(this.themeState.colors.textColorDisable)
+      }
+      .width(96)
+      .height(96)
+      .borderRadius(48)
+      .backgroundColor(this.themeState.colors.bgColorDialogModule)
+      .justifyContent(FlexAlign.Center)
 
-      Text($r('app.string.no_messages_title'))
-        .fontSize(16)
+      Text($r('app.string.no_content_title'))
+        .fontSize(15)
         .fontColor(this.themeState.colors.textColorTertiary)
-
-      Text($r('app.string.no_messages_desc'))
-        .fontSize(14)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .margin({ top: 8 })
+        .margin({ top: 16 })
     }
     .width('100%')
     .height('100%')
@@ -612,7 +620,7 @@ export struct ConversationList {
   @Builder
   ConversationListBuilder() {
     Stack() {
-      List({ space: 0 }) {
+      List({ space: 0, scroller: this.listScroller }) {
 
         LazyForEach(this.stableDataSource, (item: ConversationInfo) => {
           ListItem() {
@@ -628,9 +636,12 @@ export struct ConversationList {
               }
             })
           }
+          .onAreaChange((_oldValue: Area, newValue: Area) => {
+            this.rowGlobalYMap.set(item.conversationID, Number(newValue.globalPosition.y));
+          })
         }, (item: ConversationInfo) => item.conversationID)
       }
-      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .backgroundColor(this.themeState.colors.listColorDefault)
       .onReachEnd(() => {
 
         this.loadMoreConversations();
@@ -668,7 +679,10 @@ export struct ConversationList {
     })
     .bindContentCover(this.menuConversation !== undefined, this.MenuOverlayBuilder, {
       backgroundColor: Color.Transparent,
-      modalTransition: ModalTransition.NONE
+      modalTransition: ModalTransition.NONE,
+      onDisappear: () => {
+        this.closeMenu();
+      }
     })
   }
 
@@ -788,25 +802,37 @@ export struct ConversationList {
   private handleConversationAction(action: DialogAction, conversationId: string, conversation: ConversationInfo) {
     switch (action) {
       case DialogAction.DELETE:
-        AlertDialog.show(
-          undefined,
-          $r('app.string.delete_conversation_confirm'),
-          $r('app.string.cancel'),
-          $r('app.string.confirm'),
-          undefined,
-          undefined,
-          () => {
-            console.log('Deleting conversation:', conversationId);
-            this.deleteConversation(conversation);
-          },
-          this.getUIContext(),
-          true
-        );
+        this.deleteConfirmController = new CustomDialogController({
+          builder: ActionSheet({
+            title: $r('app.string.delete_conversation_sheet_title'),
+            controller: this.deleteConfirmController,
+            options: [{
+              text: $r('app.string.delete_button'),
+              value: 'delete',
+              isDestructive: true
+            }],
+            showCancel: true,
+            cancelText: $r('app.string.cancel_button'),
+            onActionSelected: () => {
+              this.deleteConversation(conversation);
+            }
+          }),
+          alignment: DialogAlignment.Bottom,
+          customStyle: true,
+          maskColor: 'rgba(0, 0, 0, 0.5)',
+          levelMode: LevelMode.EMBEDDED,
+          immersiveMode: ImmersiveMode.EXTEND
+        });
+        this.deleteConfirmController?.open();
         break;
 
       case DialogAction.CLEAR:
         console.log('Clearing conversation messages:', conversationId);
-        this.conversationListStore.clearConversationMessages(conversationId, new CompletionHandlerAdapter(undefined, (_code: number, desc: string) => {
+        this.conversationListStore.clearConversationMessages(conversationId, new CompletionHandlerAdapter(() => {
+          this.conversationListStore.markConversation([conversationId], ConversationMarkType.unread, false,
+            new CompletionHandlerAdapter());
+          this.conversationListStore.clearConversationUnreadCount(conversationId, new CompletionHandlerAdapter());
+        }, (_code: number, desc: string) => {
           console.error('Failed to clear conversation messages:', desc);
         }));
         break;
@@ -864,14 +890,34 @@ export struct ConversationList {
       item.conversationMarkList.some((m: ConversationMarkType) => m.contains(ConversationMarkType.unread));
   }
 
+  private dimColor(color: string): string {
+    const hex = color.replace('#', '');
+    const rgb = hex.length === 8 ? hex.substring(2) : hex;
+    const factor = 1 - 0.04;
+    const channel = (offset: number): string =>
+      Math.round(parseInt(rgb.substring(offset, offset + 2), 16) * factor).toString(16).padStart(2, '0');
+    return `#${channel(0)}${channel(2)}${channel(4)}`;
+  }
+
+  private releaseMenuStatusBarOverlay(): void {
+    if (this.menuStatusBarOverlayId >= 0) {
+      this.themeState.popStatusBarOverlay(this.menuStatusBarOverlayId);
+      this.menuStatusBarOverlayId = -1;
+    }
+  }
+
   private openMenu(conversation: ConversationInfo, rowGlobalY: number): void {
     this.menuConversation = conversation;
+    this.releaseMenuStatusBarOverlay();
+    this.menuStatusBarOverlayId = this.themeState.pushStatusBarOverlay(
+      () => this.dimColor(this.themeState.colors.bgColorTopBar),
+      () => this.dimColor(this.themeState.colors.bgColorBottomBar));
     const margin = 4;
     const aboveOverlap = 8;
-    const belowOverlap = Math.max(64 * 3 / 5, 24);
+    const belowOverlap = Math.max(ConversationList.ITEM_HEIGHT * 3 / 5, 24);
     const itemCount = this.getMenuItems().length;
-    const popupHeight = itemCount * 44 + (itemCount - 1) * 0.5;
-    const belowY = rowGlobalY + 64 - belowOverlap;
+    const popupHeight = itemCount * ConversationList.MENU_ITEM_HEIGHT + (itemCount - 1) * 0.5;
+    const belowY = rowGlobalY + ConversationList.ITEM_HEIGHT - belowOverlap;
     const aboveY = rowGlobalY - popupHeight + aboveOverlap;
     this.menuShowBelow = belowY + popupHeight <= this.overlayHeight - margin || aboveY < margin;
     this.menuY = this.menuShowBelow
@@ -881,6 +927,7 @@ export struct ConversationList {
 
   private closeMenu(): void {
     this.menuConversation = undefined;
+    this.releaseMenuStatusBarOverlay();
   }
 
   @Builder
@@ -889,7 +936,8 @@ export struct ConversationList {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(Color.Transparent)
+        .backgroundColor('#0A000000')
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
         .onClick(() => {
           this.closeMenu();
         })
@@ -902,12 +950,13 @@ export struct ConversationList {
         y: this.menuY
       })
       .markAnchor({
-        x: this.languageState.getLayoutDirection() === LayoutDirection.RTL ? -16 : 140 + 16,
+        x: this.languageState.getLayoutDirection() === LayoutDirection.RTL ? -25 : ConversationList.MENU_WIDTH + 25,
         y: 0
       })
     }
     .width('100%')
     .height('100%')
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .onAreaChange((_oldValue: Area, newValue: Area) => {
       this.overlayHeight = Number(newValue.height);
     })
@@ -918,29 +967,59 @@ export struct ConversationList {
     Column() {
       ForEach(this.getMenuItems(), (item: ConversationMenuActionItem, index: number) => {
         Column() {
-          this.MenuItemBuilder(item.text, item.dangerous, () => this.emitMenuItem(item.value))
-          if (index < this.getMenuItems().length - 1) {
+          if (index > 0) {
             this.MenuDividerBuilder()
           }
+          this.MenuItemBuilder(item.text, item.dangerous, item.value, () => this.emitMenuItem(item.value))
         }
       }, (item: ConversationMenuActionItem, index: number) => `${item.value}_${index}`)
     }
-    .width(140)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius(8)
-    .shadow({ radius: 8, color: 'rgba(0,0,0,0.1)', offsetX: 0, offsetY: 4 })
+    .width(ConversationList.MENU_WIDTH)
+    .backgroundColor(this.themeState.colors.bgColorDialog)
+    .borderRadius(10)
+    .clip(true)
+    .shadow({ radius: 16, color: this.themeState.colors.shadowColor, offsetX: 0, offsetY: 4 })
   }
 
   @Builder
-  private MenuItemBuilder(text: string | Resource, dangerous: boolean, onTap: () => void) {
-    Text(text)
-      .fontSize(16)
-      .fontColor(dangerous ? this.themeState.colors.textColorError : this.themeState.colors.textColorPrimary)
-      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-      .width('100%')
-      .maxLines(1)
-      .textOverflow({ overflow: TextOverflow.Ellipsis })
-      .onClick(onTap)
+  private MenuItemBuilder(text: string | Resource, dangerous: boolean, value: string, onTap: () => void) {
+    Row() {
+      Text(text)
+        .fontSize(16)
+        .fontColor(dangerous ? this.themeState.colors.textColorError : this.themeState.colors.textColorPrimary)
+        .layoutWeight(1)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      if (this.getMenuIcon(value) !== '') {
+        Image($rawfile(this.getMenuIcon(value)))
+          .width(20)
+          .height(20)
+          .fillColor(dangerous ? this.themeState.colors.textColorError : this.themeState.colors.textColorPrimary)
+          .margin({ left: 12 })
+      }
+    }
+    .width('100%')
+    .height(ConversationList.MENU_ITEM_HEIGHT)
+    .padding({ left: 16, right: 16 })
+    .alignItems(VerticalAlign.Center)
+    .onClick(onTap)
+  }
+
+  private getMenuIcon(value: string): string {
+    switch (value) {
+      case ConversationDialogAction.MARK_UNREAD:
+        return 'conversationlist/menu_mark_read.svg';
+      case ConversationDialogAction.MUTE:
+        return 'conversationlist/menu_mute.svg';
+      case ConversationDialogAction.PIN:
+        return 'conversationlist/menu_pin.svg';
+      case ConversationDialogAction.CLEAR:
+        return 'conversationlist/menu_clear.svg';
+      case ConversationDialogAction.DELETE:
+        return 'conversationlist/menu_delete.svg';
+      default:
+        return '';
+    }
   }
 
   @Builder
@@ -949,7 +1028,6 @@ export struct ConversationList {
       .width('100%')
       .height(0.5)
       .color(this.themeState.colors.strokeColorSecondary)
-      .margin({ left: 16, right: 16 })
   }
 
   private getMenuItems(): ConversationMenuActionItem[] {

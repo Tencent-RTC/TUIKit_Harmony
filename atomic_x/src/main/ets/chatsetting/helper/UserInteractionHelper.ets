@@ -287,55 +287,16 @@ struct ContactDetailDialogComponent {
 
   build() {
     Column() {
-      Row() {
-        BackButton({
-          leadingInset: 0,
-          onBack: () => {
-            if (this.showSendForm) {
-              this.showSendForm = false;
-            } else {
-              this.close();
-            }
-          }
-        })
-
-        Text($r('app.string.add_contacts_title'))
-          .fontSize(17)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.themeState.colors.textColorPrimary)
-          .fontFamily('PingFang SC')
-          .layoutWeight(1)
-          .textAlign(TextAlign.Center)
-
-        Row()
-          .width(44)
-          .height(44)
-      }
-      .width('100%')
-      .height(56)
-      .padding({ left: 16, right: 16 })
-      .alignItems(VerticalAlign.Center)
-      .backgroundColor(this.themeState.colors.bgColorOperate)
-
-      Divider()
-        .color(this.themeState.colors.strokeColorSecondary)
-        .strokeWidth(0.5)
-        .width('100%')
-
-      Column() {
-        ContactDetailPage({
-          userInfo: this.userInfo,
-          onClose: () => {
-            this.close();
-          }
-        })
-      }
-      .layoutWeight(1)
-      .width('100%')
+      ContactDetailPage({
+        userInfo: this.userInfo,
+        onClose: () => {
+          this.close();
+        }
+      })
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorDialogModule)
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }

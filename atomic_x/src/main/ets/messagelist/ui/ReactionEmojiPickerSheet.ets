@@ -8,9 +8,18 @@ export struct ReactionEmojiPickerSheet {
   controller: CustomDialogController;
   onEmojiSelect?: (emoji: EmojiItem) => void;
   @State private allEmojis: EmojiItem[] = [];
+  @State private recentEmojis: EmojiItem[] = [];
 
   aboutToAppear() {
     this.allEmojis = EmojiDataManager.getAllEmojis();
+    const recent: EmojiItem[] = [];
+    RecentEmojiManager.getInstance().getRecentEmojis().forEach((id: string) => {
+      const emoji = EmojiDataManager.getEmojiById(id);
+      if (emoji && recent.length < 7) {
+        recent.push(emoji);
+      }
+    });
+    this.recentEmojis = recent;
   }
 
   build() {
@@ -27,29 +36,43 @@ export struct ReactionEmojiPickerSheet {
       .height(28)
       .justifyContent(FlexAlign.Center)
 
-      // Emoji grid with scroll
       Scroll() {
-        Grid() {
-          ForEach(this.allEmojis, (emoji: EmojiItem) => {
-            GridItem() {
-              this.EmojiGridItem(emoji)
-            }
-          }, (emoji: EmojiItem) => emoji.id)
+        Column() {
+          if (this.recentEmojis.length > 0) {
+            Text($r('app.string.emoji_category_recent'))
+              .fontSize(13)
+              .fontColor(this.themeState.colors.textColorSecondary)
+              .margin({ left: 4, bottom: 8 })
+            this.EmojiGrid(this.recentEmojis)
+          }
+          Text($r('app.string.reaction_all_emojis'))
+            .fontSize(13)
+            .fontColor(this.themeState.colors.textColorSecondary)
+            .margin({ left: 4, top: 16, bottom: 8 })
+          this.EmojiGrid(this.allEmojis)
         }
-        .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
-        .columnsGap(8)
-        .rowsGap(8)
         .width('100%')
-        .padding(16)
+        .alignItems(HorizontalAlign.Start)
+        .padding({ left: 16, right: 16, bottom: 24 })
       }
-      .scrollBar(BarState.Auto)
+      .scrollBar(BarState.Off)
       .width('100%')
       .layoutWeight(1)
     }
     .width('100%')
-    .height('50%')
+    .height('58%')
     .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius({ topLeft: 16, topRight: 16 })
+    .borderRadius({ topLeft: 12, topRight: 12 })
+  }
+
+  @Builder
+  EmojiGrid(list: EmojiItem[]) {
+    Flex({ wrap: FlexWrap.Wrap }) {
+      ForEach(list, (emoji: EmojiItem) => {
+        this.EmojiGridItem(emoji)
+      }, (emoji: EmojiItem, index: number) => `${emoji.id}_${index}`)
+    }
+    .width('100%')
   }
 
   @Builder
@@ -60,8 +83,8 @@ export struct ReactionEmojiPickerSheet {
         .height(32)
         .objectFit(ImageFit.Contain)
     }
-    .width(40)
-    .height(40)
+    .width('14.28%')
+    .height(48)
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
       console.log(`[ReactionEmoji] 👆 User clicked emoji in FullPage - ID: ${emoji.id}, Name: ${emoji.name}, Image: ${emoji.imageFile}`);

@@ -181,6 +181,14 @@
       "value": "اختر من جهات الاتصال"
     },
     {
+      "name": "forward_send_to",
+      "value": "إرسال إلى:"
+    },
+    {
+      "name": "reaction_all_emojis",
+      "value": "الكل"
+    },
+    {
       "name": "forward_recent_chats",
       "value": "المحادثات الأخيرة"
     },

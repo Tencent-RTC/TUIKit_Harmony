@@ -1,5 +1,7 @@
 import { MessageActionStore } from '@tencentcloud/atomicxcore';
-import { MessageInfo, MessageListStore } from '@tencentcloud/atomicxcore';
+import { MessageInfo, MessageListStore, TextMessagePayload, FileMessagePayload } from '@tencentcloud/atomicxcore';
+import { formatMessageFileSize } from '../cells/FileMessageView';
+import { MessageUtils } from '../utils/MessageUtils';
 import { GroupMember } from '@tencentcloud/atomicxcore';
 import {
   AtomicxNavigator,
@@ -67,13 +69,25 @@ struct MessageReadReceiptDetailContent {
   @State private hasMoreReadMembers: boolean = true;
   @State private hasMoreUnReadMembers: boolean = true;
 
-  private readonly HEADER_HEIGHT: number = 56;
-  private readonly MEMBER_CELL_HEIGHT: number = 52;
+  private readonly HEADER_HEIGHT: number = 44;
+  private readonly MEMBER_CELL_HEIGHT: number = 56;
+  private statusBarOverlayId: number = -1;
 
   aboutToAppear() {
+    // Header is bgColorOperate (same as MergedMessageDetailPage); keep the status bar area the same color.
+    this.statusBarOverlayId = this.themeState.pushStatusBarOverlay(
+      () => this.themeState.colors.bgColorOperate,
+      () => this.themeState.colors.bgColorOperate);
     this.messageActionStore = MessageActionStore.create(this.message);
     this.selectedReadTab = (this.message.readReceiptInfo?.readCount ?? 0) > 0;
     this.loadInitialData();
+  }
+
+  aboutToDisappear() {
+    if (this.statusBarOverlayId >= 0) {
+      this.themeState.popStatusBarOverlay(this.statusBarOverlayId);
+      this.statusBarOverlayId = -1;
+    }
   }
 
   build() {
@@ -82,16 +96,46 @@ struct MessageReadReceiptDetailContent {
 
       Divider()
         .width('100%')
-        .height(1)
-        .color(this.themeState.colors.strokeColorSecondary);
+        .strokeWidth(0.5)
+        .color(this.themeState.colors.strokeColorPrimary)
+
+      Column({ space: 4 }) {
+        Text(this.getPreviewTime())
+          .fontSize(12)
+          .fontColor(this.themeState.colors.textColorSummary)
+        if (this.message.messagePayload instanceof FileMessagePayload) {
+          this.buildFilePreview(this.message.messagePayload as FileMessagePayload);
+        } else {
+          Text(this.getPreviewText())
+            .fontSize(16)
+            .fontColor(this.themeState.colors.textColorPrimary)
+            .maxLines(3)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .padding({ left: 16, right: 16, top: 12, bottom: 16 })
+
+      Divider()
+        .width('100%')
+        .height(8)
+        .color(this.themeState.colors.bgColorDefault)
+        .strokeWidth(8)
 
       Column() {
-        Row({ space: 12 }) {
+        Row() {
           this.buildReceiptTab(true);
           this.buildReceiptTab(false);
         }
         .width('100%')
-        .height(40)
+        .height(48)
+        .padding({ left: 16, right: 16 })
+
+        Divider()
+          .width('100%')
+          .strokeWidth(0.5)
+          .color(this.themeState.colors.strokeColorSecondary)
 
         Scroll() {
           Column() {
@@ -109,14 +153,12 @@ struct MessageReadReceiptDetailContent {
         }
         .layoutWeight(1)
         .width('100%')
-        .margin({ top: 12 })
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.None)
         .align(Alignment.Top)
       }
       .layoutWeight(1)
       .width('100%')
-      .padding({ left: 20, right: 20, top: 16, bottom: 16 })
     }
     .width('100%')
     .height('100%')
@@ -152,6 +194,50 @@ struct MessageReadReceiptDetailContent {
     .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 
+  // File message preview: 40 type icon + file name (single line, middle ellipsis) over its size.
+  // Row height is fixed to the icon so the member list below always keeps the remaining space.
+  @Builder
+  private buildFilePreview(payload: FileMessagePayload) {
+    Row() {
+      Image($rawfile('messagelist/icon_message_file.svg'))
+        .width(40)
+        .height(40)
+
+      Column({ space: 2 }) {
+        Text(payload.fileName || $r('app.string.messagelist_unknown_file'))
+          .fontSize(16)
+          .fontColor(this.themeState.colors.textColorPrimary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Text(formatMessageFileSize(payload.fileSize))
+          .fontSize(13)
+          .fontColor(this.themeState.colors.textColorSecondary)
+          .maxLines(1)
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 12 })
+    }
+    .width('100%')
+    .height(40)
+  }
+
+  private getPreviewText(): string {
+    const payload = this.message.messagePayload as TextMessagePayload | undefined;
+    if (payload && payload.text !== undefined) {
+      return payload.text;
+    }
+    // Non-text types (voice / merged / custom ...) fall back to the shared abstract, e.g. "[Voice]".
+    return MessageUtils.getMessageAbstractString(this.message);
+  }
+
+  private getPreviewTime(): string {
+    const time = new Date((this.message.timestamp ?? 0) * 1000);
+    const hours = time.getHours().toString().padStart(2, '0');
+    const minutes = time.getMinutes().toString().padStart(2, '0');
+    return `${hours}:${minutes}`;
+  }
+
   private getMembers(isRead: boolean): Array<GroupMember> {
     return isRead ? this.readMemberList : this.unReadMemberList;
   }
@@ -166,28 +252,33 @@ struct MessageReadReceiptDetailContent {
 
   @Builder
   private buildReceiptTab(isRead: boolean) {
-    Row({ space: 4 }) {
-      Text(this.getSectionTitle(isRead))
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.selectedReadTab === isRead
-          ? this.themeState.colors.textColorPrimary
-          : this.themeState.colors.textColorSecondary)
+    Column() {
+      Row() {
+        Text(this.getSectionTitle(isRead))
+          .fontSize(15)
+          .fontColor(this.selectedReadTab === isRead
+            ? this.themeState.colors.buttonColorPrimaryDefault
+            : this.themeState.colors.textColorSecondary)
 
-      Text(` (${this.getMembers(isRead).length})`)
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.selectedReadTab === isRead
-          ? this.themeState.colors.textColorPrimary
-          : this.themeState.colors.textColorSecondary)
+        Text(` (${this.getMembers(isRead).length})`)
+          .fontSize(15)
+          .fontColor(this.selectedReadTab === isRead
+            ? this.themeState.colors.buttonColorPrimaryDefault
+            : this.themeState.colors.textColorSecondary)
+      }
+      .layoutWeight(1)
+
+      Row()
+        .width(32)
+        .height(3)
+        .borderRadius(1.5)
+        .backgroundColor(this.selectedReadTab === isRead
+          ? this.themeState.colors.buttonColorPrimaryDefault
+          : Color.Transparent)
     }
     .layoutWeight(1)
-    .height(40)
-    .justifyContent(FlexAlign.Center)
-    .backgroundColor(this.selectedReadTab === isRead
-      ? this.themeState.colors.tabColorSelected
-      : this.themeState.colors.tabColorUnselected)
-    .borderRadius(20)
+    .height(48)
+    .alignItems(HorizontalAlign.Center)
     .onClick(() => {
       this.selectedReadTab = isRead;
     })
@@ -195,48 +286,65 @@ struct MessageReadReceiptDetailContent {
 
   @Builder
   private buildMemberRow(member: GroupMember) {
-    Row() {
-      Avatar({
-        content: {
-          type: AvatarContentType.Image,
-          url: member.avatarURL,
-          name: TextUtils.getAvatarLetter(member.nameCard || member.nickname || member.userID) || '',
-        },
-        avatarSize: AvatarSize.S,
-      })
+    Stack({ alignContent: Alignment.BottomStart }) {
+      Row() {
+        Avatar({
+          content: {
+            type: AvatarContentType.Image,
+            url: member.avatarURL,
+            name: TextUtils.getAvatarLetter(member.nameCard || member.nickname || member.userID) || '',
+          },
+          avatarSize: AvatarSize.M,
+        })
 
-      Text((member.nameCard || member.nickname || member.userID).toString())
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .margin({ left: 12 })
+        Text((member.nameCard || member.nickname || member.userID).toString())
+          .fontSize(16)
+          .fontColor(this.themeState.colors.textColorPrimary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .margin({ left: 12 })
 
-      Blank();
+        Blank();
+      }
+      .width('100%')
+      .height(this.MEMBER_CELL_HEIGHT)
+      .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+
+      Row() {
+        Divider()
+          .layoutWeight(1)
+          .strokeWidth(0.5)
+          .color(this.themeState.colors.strokeColorSecondary)
+      }
+      .width('100%')
+      .height(0.5)
+      .padding({ left: 68 })
     }
     .width('100%')
     .height(this.MEMBER_CELL_HEIGHT)
-    .padding({ left: 4, right: 4, top: 8, bottom: 8 })
   }
 
   @Builder
   private buildLoadMoreButton(isRead: boolean) {
     Row() {
-      Blank();
-      Text($r('app.string.messagelist_loading_more'))
-        .fontSize(14)
-        .fontColor(this.themeState.colors.textColorLink)
-      Blank();
+      Row() {
+        Blank();
+        Text($r('app.string.messagelist_loading_more'))
+          .fontSize(14)
+          .fontColor(this.themeState.colors.textColorLink)
+        Blank();
+      }
+      .width('100%')
+      .padding({ top: 12, bottom: 12 })
+      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .borderRadius(8)
+      .onClick(() => {
+        this.loadMoreMembers(isRead);
+      })
     }
     .width('100%')
-    .padding({ top: 12, bottom: 12 })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius(8)
+    .padding({ left: 16, right: 16 })
     .margin({ top: 8 })
-    .onClick(() => {
-      this.loadMoreMembers(isRead);
-    })
   }
 
   private loadInitialData() {

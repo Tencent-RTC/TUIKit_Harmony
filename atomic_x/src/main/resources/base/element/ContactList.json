@@ -9,6 +9,34 @@
       "value": "Group Chat Notifications"
     },
     {
+      "name": "group_count_footer",
+      "value": "%d groups"
+    },
+    {
+      "name": "not_friend_yet",
+      "value": "You are not friends yet"
+    },
+    {
+      "name": "friend_apply_title",
+      "value": "Add Friend"
+    },
+    {
+      "name": "user_id_detail",
+      "value": "User ID: %s"
+    },
+    {
+      "name": "group_id_detail",
+      "value": "Group ID: %s"
+    },
+    {
+      "name": "personal_signature_detail",
+      "value": "Signature: %s"
+    },
+    {
+      "name": "apply_join_group",
+      "value": "Request to Join"
+    },
+    {
       "name": "my_group",
       "value": "My Groups"
     },
@@ -199,6 +227,10 @@
     {
       "name": "add_contacts_title",
       "value": "Add Contacts"
+    },
+    {
+      "name": "already_is_friend",
+      "value": "Already your friend"
     },
     {
       "name": "my_user_id_label",
@@ -437,6 +469,10 @@
       "value": "New Group Requests"
     },
     {
+      "name": "group_application_handled_by_others",
+      "value": "Handled by others"
+    },
+    {
       "name": "group_application_refused",
       "value": "Refused"
     },
@@ -487,6 +523,46 @@
     {
       "name": "create_group_failed",
       "value": "Failed to create group, error code: %s"
+    },
+    {
+      "name": "group_name_label",
+      "value": "Group Name"
+    },
+    {
+      "name": "group_id_field_label",
+      "value": "Group ID"
+    },
+    {
+      "name": "group_id_optional_placeholder",
+      "value": "Group ID (optional)"
+    },
+    {
+      "name": "group_id_prefix_invalid",
+      "value": "Group ID prefix cannot start with @TGS#"
+    },
+    {
+      "name": "community_id_prefix_invalid",
+      "value": "Community ID prefix must start with @TGS#_"
+    },
+    {
+      "name": "group_type_label",
+      "value": "Group Type"
+    },
+    {
+      "name": "select_group_type_title",
+      "value": "Select Group Type"
+    },
+    {
+      "name": "group_type_doc_prefix",
+      "value": "See "
+    },
+    {
+      "name": "group_type_doc_link",
+      "value": "Product Documentation"
+    },
+    {
+      "name": "create_button",
+      "value": "Create"
     }
   ]
 }

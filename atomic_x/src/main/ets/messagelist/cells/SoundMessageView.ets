@@ -77,6 +77,7 @@ export struct SoundMessageViewContent {
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
   @State isConverting: boolean = false;
   @State isAsrExpanded: boolean = false;
+  @Prop isInMergedDetailView: boolean = false;
   asrDisplayManager?: AsrDisplayManager = undefined;
   onAsrBubbleLongPress?: (message: MessageInfo) => void;
   private audioPlayer: AudioPlayer = AudioPlayer.create();
@@ -111,15 +112,15 @@ export struct SoundMessageViewContent {
   }
 
   build() {
-    Row({ space: 8 }) {
+    Row({ space: 6 }) {
       if (!this.message.isSentBySelf) {
         this.VoiceIcon()
       }
 
       Text(this.formatDuration(this.messagePayload?.audioDuration || 0))
-        .fontSize(14)
-        .fontColor(this.message.isSentBySelf ? this.themeState.colors.textColorAntiPrimary :
-        this.themeState.colors.textColorPrimary)
+        .fontSize(this.themeState.fonts.fontBody.size)
+        .fontColor(this.isInMergedDetailView || !this.message.isSentBySelf ?
+        this.themeState.colors.textColorPrimary : this.themeState.colors.textColorAntiPrimary)
         .fontWeight(FontWeight.Normal)
         .maxLines(1)
 
@@ -128,8 +129,8 @@ export struct SoundMessageViewContent {
       }
     }
     .width(this.getBubbleWidth())
-    .height(44)
-    .padding({ left: 16, right: 16 })
+    .height(42)
+    .padding({ left: this.themeState.metrics.chatBubblePaddingH, right: this.themeState.metrics.chatBubblePaddingH })
     .alignItems(VerticalAlign.Center)
     .justifyContent(this.message.isSentBySelf ? FlexAlign.End : FlexAlign.Start)
     .onClick(() => {
@@ -141,23 +142,23 @@ export struct SoundMessageViewContent {
   VoiceIcon() {
     Stack() {
       Image($rawfile('messagelist/voice_icon_dot.svg'))
-        .width(16)
-        .height(16)
+        .width(22)
+        .height(22)
         .opacity(this.getLayerOpacity(0))
         .fillColor(this.getContentColor())
       Image($rawfile('messagelist/voice_icon_arc_inner.svg'))
-        .width(16)
-        .height(16)
+        .width(22)
+        .height(22)
         .opacity(this.getLayerOpacity(1))
         .fillColor(this.getContentColor())
       Image($rawfile('messagelist/voice_icon_arc_outer.svg'))
-        .width(16)
-        .height(16)
+        .width(22)
+        .height(22)
         .opacity(this.getLayerOpacity(2))
         .fillColor(this.getContentColor())
     }
-    .width(16)
-    .height(16)
+    .width(22)
+    .height(22)
     .scale({ x: this.message.isSentBySelf ? -1 : 1, y: 1 })
   }
 
@@ -191,7 +192,7 @@ export struct SoundMessageViewContent {
         this.asrDisplayManager.collapse(this.message.msgID);
       }
 
-      Toast.info($r('app.string.messagelist_convert_to_text_failed'), this.getUIContext());
+      Toast.error($r('app.string.messagelist_convert_to_text_failed'), this.getUIContext());
     }));
   }
 
@@ -256,9 +257,9 @@ export struct SoundMessageViewContent {
   }
 
   private getContentColor(): string {
-    return this.message.isSentBySelf
-      ? this.themeState.colors.textColorAntiPrimary
-      : this.themeState.colors.textColorPrimary;
+    return this.isInMergedDetailView || !this.message.isSentBySelf
+      ? this.themeState.colors.textColorPrimary
+      : this.themeState.colors.textColorAntiPrimary;
   }
 
   private formatDuration(seconds: number): string {
@@ -274,6 +275,7 @@ export function SoundMessageView(context: MessageRenderContext) {
       message: context.message,
       messagePayload: context.message.messagePayload as AudioMessagePayload,
       messageListStore: context.messageListStore,
+      isInMergedDetailView: context.isInMergedDetailView ?? false,
       asrDisplayManager: context.asrDisplayManager,
       onAsrBubbleLongPress: context.onAsrBubbleLongPress
     })

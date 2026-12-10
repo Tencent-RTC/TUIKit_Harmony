@@ -150,7 +150,7 @@
     },
     {
       "name": "add_group_chat",
-      "value": "添加群聊"
+      "value": "添加群组"
     },
     {
       "name": "add_contacts",
@@ -162,7 +162,7 @@
     },
     {
       "name": "start_conversation",
-      "value": "发起会话"
+      "value": "发起单聊"
     },
     {
       "name": "create_group_chat",
@@ -171,6 +171,202 @@
     {
       "name": "setting_title",
       "value": "设置"
+    },
+    {
+      "name": "demo_meeting_meeting",
+      "value": "会议"
+    },
+    {
+      "name": "demo_meeting_ended",
+      "value": "会议已结束"
+    },
+    {
+      "name": "demo_meeting_join",
+      "value": "进入会议"
+    },
+    {
+      "name": "demo_meeting_joined",
+      "value": "已入会"
+    },
+    {
+      "name": "demo_meeting_quick_start",
+      "value": "快速会议"
+    },
+    {
+      "name": "demo_meeting_waiting",
+      "value": "等待成员入会"
+    },
+    {
+      "name": "demo_meeting_count_format",
+      "value": "%d人在会议中"
+    },
+    {
+      "name": "demo_meeting_checking",
+      "value": "正在获取会议状态…"
+    },
+    {
+      "name": "demo_meeting_invitation_failed",
+      "value": "邀请发送失败"
+    },
+    {
+      "name": "demo_meeting_starting",
+      "value": "正在发起…"
+    },
+    {
+      "name": "demo_meeting_joining",
+      "value": "加入中…"
+    },
+    {
+      "name": "demo_meeting_ended_format",
+      "value": "%s 已结束"
+    },
+    {
+      "name": "demo_meeting_invalid",
+      "value": "无效的会议邀请"
+    },
+    {
+      "name": "demo_meeting_count_unavailable",
+      "value": "参会人数暂不可用"
+    },
+    {
+      "name": "demo_meeting_query_failed",
+      "value": "状态失败请重试"
+    },
+    {
+      "name": "demo_meeting_retry",
+      "value": "重试"
+    },
+    {
+      "name": "demo_meeting_call_incoming",
+      "value": "你收到一个会议邀请"
+    },
+    {
+      "name": "demo_meeting_call_inviter_format",
+      "value": "%s邀请你进入会议"
+    },
+    {
+      "name": "demo_meeting_call_host_format",
+      "value": "主持人：%s"
+    },
+    {
+      "name": "demo_meeting_call_slide",
+      "value": "滑动进入会议"
+    },
+    {
+      "name": "demo_meeting_call_decline",
+      "value": "暂不进入"
+    },
+    {
+      "name": "demo_meeting_invite",
+      "value": "邀请"
+    },
+    {
+      "name": "demo_meeting_return_meeting",
+      "value": "返回会议"
+    },
+    {
+      "name": "demo_meeting_confirm_description",
+      "value": "同时将发送会议邀请至聊天"
+    },
+    {
+      "name": "demo_meeting_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "demo_meeting_start",
+      "value": "发起快速会议"
+    },
+    {
+      "name": "demo_meeting_group_people",
+      "value": "群聊人员"
+    },
+    {
+      "name": "demo_meeting_other_contacts",
+      "value": "其他联系人"
+    },
+    {
+      "name": "demo_meeting_search_loaded",
+      "value": "搜索已加载成员或联系人"
+    },
+    {
+      "name": "demo_meeting_search_participants",
+      "value": "搜索参与人"
+    },
+    {
+      "name": "demo_meeting_recent_contacts",
+      "value": "最近联系人"
+    },
+    {
+      "name": "demo_meeting_select_all_format",
+      "value": "全选(%d)"
+    },
+    {
+      "name": "demo_meeting_select_all_loaded_format",
+      "value": "全选已加载(%d)"
+    },
+    {
+      "name": "demo_meeting_confirm_selection_format",
+      "value": "确定(%d)"
+    },
+    {
+      "name": "demo_meeting_empty_participants",
+      "value": "没有可显示的成员或联系人"
+    },
+    {
+      "name": "demo_meeting_limit_format",
+      "value": "每次最多邀请 %d 人，可分批邀请"
+    },
+    {
+      "name": "demo_meeting_partial_failure_format",
+      "value": "%d 人邀请失败，请重新发送"
+    },
+    {
+      "name": "demo_meeting_sending",
+      "value": "发送中"
+    },
+    {
+      "name": "demo_meeting_title_format",
+      "value": "%s的快速会议"
+    },
+    {
+      "name": "demo_meeting_login_required",
+      "value": "请先登录再使用会议"
+    },
+    {
+      "name": "demo_meeting_login_info_loading",
+      "value": "登录资料正在加载，请稍后重试"
+    },
+    {
+      "name": "demo_meeting_busy",
+      "value": "正在进行通话或会议，请先结束当前会话"
+    },
+    {
+      "name": "demo_meeting_start_failed",
+      "value": "会议创建失败，请重新发起"
+    },
+    {
+      "name": "demo_meeting_still_in_meeting",
+      "value": "尚未成功离会，可返回会议重试"
+    },
+    {
+      "name": "demo_meeting_meeting_created",
+      "value": "会议尚未开始，请重试发送邀请，或取消发起。"
+    },
+    {
+      "name": "demo_meeting_select_participants",
+      "value": "选择会议参与人"
+    },
+    {
+      "name": "demo_meeting_load_more",
+      "value": "加载更多／重试"
+    },
+    {
+      "name": "demo_meeting_running",
+      "value": "进行时"
+    },
+    {
+      "name": "demo_meeting_minimize",
+      "value": "最小化"
     }
   ]
 } 

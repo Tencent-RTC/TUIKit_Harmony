@@ -33,6 +33,13 @@ export class MessageInputActionIDs {
  * Message input configuration protocol
  * Defines which input features are enabled
  */
+export interface MessageInputCustomAction {
+  id: string;
+  text: string | Resource;
+  icon: Resource;
+  onClick: () => void;
+}
+
 export interface MessageInputConfigProtocol {
   /** Input style: 'minimalist' (default) or 'classic' (WeChat-style) */
   inputStyle?: InputStyle;
@@ -67,6 +74,7 @@ export interface MessageInputConfigProtocol {
    * host can persist that the dot has been consumed.
    */
   onMoreActionRedDotTap?: (actionID: string) => void;
+  customActions?: MessageInputCustomAction[];
 }
 
 /**
@@ -90,6 +98,7 @@ export class ChatMessageInputConfig implements MessageInputConfigProtocol {
   private userOnTypingStatusChanged?: (isTyping: boolean) => void;
   private userMoreActionRedDotIDs?: string[];
   private userOnMoreActionRedDotTap?: (actionID: string) => void;
+  private userCustomActions?: MessageInputCustomAction[];
 
   constructor(config?: Partial<MessageInputConfigProtocol>) {
     if (config) {
@@ -109,6 +118,7 @@ export class ChatMessageInputConfig implements MessageInputConfigProtocol {
       this.userOnTypingStatusChanged = config.onTypingStatusChanged;
       this.userMoreActionRedDotIDs = config.moreActionRedDotIDs;
       this.userOnMoreActionRedDotTap = config.onMoreActionRedDotTap;
+      this.userCustomActions = config.customActions;
     }
   }
 
@@ -175,6 +185,10 @@ export class ChatMessageInputConfig implements MessageInputConfigProtocol {
 
   get onTypingStatusChanged(): ((isTyping: boolean) => void) | undefined {
     return this.userOnTypingStatusChanged;
+  }
+
+  get customActions(): MessageInputCustomAction[] {
+    return this.userCustomActions ?? [];
   }
 
   get moreActionRedDotIDs(): string[] {

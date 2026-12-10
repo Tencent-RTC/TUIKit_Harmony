@@ -25,6 +25,7 @@ interface ForwardTarget {
 
 interface ForwardTargetSelectorArgs {
   currentConversationID?: string;
+  previewText?: string;
   onConfirm?: (conversationIDs: string[]) => void;
   onCancel?: () => void;
 }
@@ -33,6 +34,7 @@ interface ForwardTargetSelectorArgs {
 function ForwardTargetSelectorPageBuilder(args: Object) {
   ForwardTargetSelectorContent({
     currentConversationID: (args as ForwardTargetSelectorArgs).currentConversationID,
+    previewText: (args as ForwardTargetSelectorArgs).previewText,
     onConfirm: (args as ForwardTargetSelectorArgs).onConfirm,
     onCancel: (args as ForwardTargetSelectorArgs).onCancel,
     headerTopMargin: 0,
@@ -43,9 +45,10 @@ function ForwardTargetSelectorPageBuilder(args: Object) {
 }
 
 export function pushForwardTargetSelectorPage(currentConversationID: string | undefined,
-  onConfirm: (conversationIDs: string[]) => void, onCancel?: () => void): boolean {
+  onConfirm: (conversationIDs: string[]) => void, onCancel?: () => void, previewText?: string): boolean {
   const args: ForwardTargetSelectorArgs = {
     currentConversationID: currentConversationID,
+    previewText: previewText,
     onConfirm: onConfirm,
     onCancel: onCancel
   };
@@ -89,19 +92,33 @@ struct ForwardTargetSelectorContent {
   @State private isContactLoading: boolean = false;
 
   currentConversationID?: string;
+  previewText?: string;
   onConfirm?: (conversationIDs: string[]) => void;
   onCancel?: () => void;
   onClose?: () => void;
   headerTopMargin: number = 24;
 
-  private readonly HEADER_HEIGHT: number = 56;
+  private readonly HEADER_HEIGHT: number = 44;
   private readonly ITEM_HEIGHT: number = 64;
   private readonly AVATAR_SIZE: number = 40;
-  private readonly BOTTOM_BAR_HEIGHT: number = 60;
   private readonly HORIZONTAL_PADDING: number = 16;
 
+  private statusBarOverlayId: number = -1;
+
   aboutToAppear(): void {
+    if (this.headerTopMargin === 0) {
+      this.statusBarOverlayId = this.themeState.pushStatusBarOverlay(
+        () => this.themeState.colors.bgColorBottomBar,
+        () => this.themeState.colors.bgColorBottomBar);
+    }
     this.loadConversations();
+  }
+
+  aboutToDisappear(): void {
+    if (this.statusBarOverlayId >= 0) {
+      this.themeState.popStatusBarOverlay(this.statusBarOverlayId);
+      this.statusBarOverlayId = -1;
+    }
   }
 
   build() {
@@ -114,7 +131,7 @@ struct ForwardTargetSelectorContent {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .backgroundColor(this.themeState.colors.bgColorBottomBar)
   }
 
   @Builder
@@ -122,9 +139,7 @@ struct ForwardTargetSelectorContent {
     Column() {
       this.HeaderBar();
       this.ConversationListView();
-      if (this.selectedConversationIDs.size > 0) {
-        this.SelectedConversationBar();
-      }
+      this.SelectedConversationBar();
     }
     .width('100%')
     .height('100%')
@@ -152,6 +167,7 @@ struct ForwardTargetSelectorContent {
         confirmButtonText: $r('app.string.confirm'),
         showHeaderConfirm: true,
         showBottomConfirm: false,
+        allowEmptyConfirm: this.getSelectedContactUserIDs().length > 0,
         titleTopMargin: this.headerTopMargin,
         onCancel: (): void => {
           this.page = ForwardTargetSelectorPage.CONVERSATIONS;
@@ -166,32 +182,33 @@ struct ForwardTargetSelectorContent {
 
   @Builder
   private HeaderBar() {
-    Row() {
-      Text($r('app.string.cancel'))
-        .fontSize(16)
-        .fontColor(this.themeState.colors.textColorLink)
-        .onClick((): void => {
-          this.onCancel?.();
-          this.onClose?.();
-        })
+    Stack() {
+      Row() {
+        Text($r('app.string.cancel'))
+          .fontSize(this.themeState.fonts.fontBody.size)
+          .fontColor(this.themeState.colors.textColorPrimary)
+          .onClick((): void => {
+            this.onCancel?.();
+            this.onClose?.();
+          })
+
+        Blank()
+      }
+      .width('100%')
+      .height(this.HEADER_HEIGHT)
+      .alignItems(VerticalAlign.Center)
 
       Text($r('app.string.forward_select_conversation'))
-        .fontSize(17)
-        .fontWeight(FontWeight.Medium)
+        .fontSize(this.themeState.fonts.fontNavTitle.size)
+        .fontWeight(this.themeState.fonts.fontNavTitle.weight)
         .fontColor(this.themeState.colors.textColorPrimary)
-        .layoutWeight(1)
         .textAlign(TextAlign.Center)
-
-      Text('')
-        .width(40)
     }
     .width('100%')
     .height(this.HEADER_HEIGHT)
     .margin({ top: this.headerTopMargin })
     .padding({ left: this.HORIZONTAL_PADDING, right: this.HORIZONTAL_PADDING })
-    .alignItems(VerticalAlign.Center)
-    .borderWidth({ bottom: 0.5 })
-    .borderColor(this.themeState.colors.strokeColorPrimary)
+    .backgroundColor(this.themeState.colors.bgColorBottomBar)
   }
 
   @Builder
@@ -199,34 +216,42 @@ struct ForwardTargetSelectorContent {
     Column() {
       Row() {
         Text($r('app.string.forward_select_from_contacts'))
-          .fontSize(16)
+          .fontSize(this.themeState.fonts.fontBody.size)
           .fontColor(this.themeState.colors.textColorPrimary)
           .layoutWeight(1)
 
-        Image($rawfile('contactlist/contact_arrow.svg'))
-          .width(20)
-          .height(20)
-          .fillColor(this.themeState.colors.textColorSecondary)
+        Image($rawfile('basecomponent/common_forward_icon.svg'))
+          .width(16)
+          .height(16)
+          .fillColor(this.themeState.colors.textColorTertiary)
+          .matchTextDirection(true)
       }
       .width('100%')
-      .height(56)
+      .height(this.themeState.metrics.contactItemH)
       .padding({ left: this.HORIZONTAL_PADDING, right: this.HORIZONTAL_PADDING })
       .alignItems(VerticalAlign.Center)
+      .backgroundColor(this.themeState.colors.listColorDefault)
       .onClick((): void => {
         this.openContactPicker();
       })
 
       Text($r('app.string.forward_recent_chats'))
-        .fontSize(13)
+        .fontSize(this.themeState.fonts.fontSummary.size)
         .fontColor(this.themeState.colors.textColorSecondary)
         .width('100%')
-        .padding({ left: this.HORIZONTAL_PADDING, top: 12, bottom: 8 })
+        .padding({ left: this.HORIZONTAL_PADDING, right: this.HORIZONTAL_PADDING, top: 8, bottom: 8 })
+        .backgroundColor(this.themeState.colors.bgColorBottomBar)
 
       if (this.isLoading) {
-        LoadingProgress()
-          .width(40)
-          .height(40)
-          .margin({ top: 100 })
+        Column() {
+          LoadingProgress()
+            .width(40)
+            .height(40)
+            .margin({ top: 100 })
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .backgroundColor(this.themeState.colors.listColorDefault)
       } else {
         List() {
           LazyForEach(this.conversationListState.conversationList, (conversation: ConversationInfo) => {
@@ -237,11 +262,12 @@ struct ForwardTargetSelectorContent {
         }
         .width('100%')
         .layoutWeight(1)
+        .backgroundColor(this.themeState.colors.listColorDefault)
         .divider({
           strokeWidth: 0.5,
-          color: this.themeState.colors.strokeColorPrimary,
-          startMargin: this.HORIZONTAL_PADDING + this.AVATAR_SIZE + 12,
-          endMargin: this.HORIZONTAL_PADDING
+          color: this.themeState.colors.strokeColorSecondary,
+          startMargin: this.HORIZONTAL_PADDING + 22 + 12 + this.AVATAR_SIZE + 12,
+          endMargin: 0
         })
       }
     }
@@ -273,7 +299,7 @@ struct ForwardTargetSelectorContent {
         .height(this.AVATAR_SIZE)
 
       Text(conversation.title ?? $r('app.string.forward_unnamed_conversation'))
-        .fontSize(16)
+        .fontSize(this.themeState.fonts.fontBody.size)
         .fontColor(this.themeState.colors.textColorPrimary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -284,6 +310,7 @@ struct ForwardTargetSelectorContent {
     .height(this.ITEM_HEIGHT)
     .padding({ left: this.HORIZONTAL_PADDING, right: this.HORIZONTAL_PADDING })
     .alignItems(VerticalAlign.Center)
+    .backgroundColor(this.themeState.colors.listColorDefault)
     .onClick((): void => {
       this.toggleConversation(conversation);
     })
@@ -291,57 +318,53 @@ struct ForwardTargetSelectorContent {
 
   @Builder
   private SelectedConversationBar() {
-    Column() {
-      Divider()
-        .width('100%')
-        .height(0.5)
-        .color(this.themeState.colors.strokeColorPrimary)
+    Row() {
+      Scroll() {
+        Row({ space: 6 }) {
+          ForEach(this.selectedConversations, (conversation: ForwardTarget) => {
+            this.ConversationChip(conversation);
+          }, (conversation: ForwardTarget) => conversation.conversationID)
+        }
+        .justifyContent(FlexAlign.Start)
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .align(Alignment.Start)
+      .height(32)
+      .layoutWeight(1)
 
       Row() {
-        Scroll() {
-          Row({ space: 8 }) {
-            ForEach(this.selectedConversations, (conversation: ForwardTarget) => {
-              this.ConversationChip(conversation);
-            }, (conversation: ForwardTarget) => conversation.conversationID)
-          }
-          .padding({ left: this.HORIZONTAL_PADDING, right: 8 })
-          .justifyContent(FlexAlign.Start)
+        Text() {
+          Span($r('app.string.forward_send'))
+          Span(`(${this.selectedConversationIDs.size})`)
         }
-        .scrollable(ScrollDirection.Horizontal)
-        .scrollBar(BarState.Off)
-        .align(Alignment.Start)
-        .height(40)
-        .layoutWeight(1)
-
-        Button() {
-          Text() {
-            Span($r('app.string.forward_send'))
-            Span(` (${this.selectedConversationIDs.size})`)
-          }
-          .fontSize(14)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
-        }
-        .type(ButtonType.Normal)
-        .backgroundColor(this.themeState.colors.buttonColorPrimaryDefault)
-        .borderRadius(4)
-        .height(36)
-        .padding({ left: 16, right: 16 })
-        .margin({ right: this.HORIZONTAL_PADDING })
-        .onClick((): void => {
-          if (this.selectedConversationIDs.size === 0) {
-            return;
-          }
-          this.onConfirm?.(Array.from(this.selectedConversationIDs));
-          this.onClose?.();
-        })
+        .fontSize(14)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.selectedConversationIDs.size > 0
+          ? this.themeState.colors.textColorButton
+          : this.themeState.colors.textColorButtonDisabled)
       }
-      .width('100%')
-      .height(this.BOTTOM_BAR_HEIGHT)
+      .backgroundColor(this.selectedConversationIDs.size > 0
+        ? this.themeState.colors.buttonColorPrimaryDefault
+        : this.themeState.colors.buttonColorPrimaryDisabled)
+      .borderRadius(this.themeState.metrics.smallButtonRadius)
+      .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+      .margin({ left: 12 })
+      .justifyContent(FlexAlign.Center)
       .alignItems(VerticalAlign.Center)
+      .onClick((): void => {
+        if (this.selectedConversationIDs.size === 0) {
+          return;
+        }
+        this.onConfirm?.(Array.from(this.selectedConversationIDs));
+        this.onClose?.();
+      })
     }
     .width('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+    .alignItems(VerticalAlign.Center)
+    .backgroundColor(this.themeState.colors.bgColorBottomBar)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 
   @Builder
@@ -352,10 +375,10 @@ struct ForwardTargetSelectorContent {
         url: conversation.avatarURL,
         name: conversation.title
       },
-      avatarSize: AvatarSize.M
+      avatarSize: AvatarSize.S
     })
-      .width(40)
-      .height(40)
+      .width(32)
+      .height(32)
       .onClick((): void => {
         this.removeConversation(conversation.conversationID);
       })

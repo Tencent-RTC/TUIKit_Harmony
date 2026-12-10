@@ -5,6 +5,8 @@ import {
   AvatarContentType,
   AvatarSize,
   BackButton,
+  FilterSearchBar,
+  PageNavBar,
   TextUtils,
   ThemeState
 } from '../../../basecomponent/Index';
@@ -220,6 +222,7 @@ export struct FriendApplicationListView {
   @ObjectLink contactStore: ContactStore;
   @State private contactState: ContactState = this.contactStore.state as ContactState;
   @State private isLoading: boolean = true;
+  @State private searchKeyword: string = '';
   private friendRequestInfoDialogController: CustomDialogController | null = null;
   @State private dialogAnimationOffset: number = 100;
 
@@ -242,174 +245,151 @@ export struct FriendApplicationListView {
 
   build() {
     Column() {
-
-      Stack({ alignContent: Alignment.Center }) {
-
-        Text($r('app.string.new_contacts_title'))
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.themeState.colors.textColorPrimary)
-          .textAlign(TextAlign.Center)
-
-        Row() {
-          BackButton({
-            onBack: () => {
-            this.handleBack();
-          }
-          })
+      PageNavBar({
+        title: $r('app.string.new_contacts_title'),
+        onBack: () => {
+          this.handleBack();
         }
-        .width('100%')
-        .justifyContent(FlexAlign.Start)
-      }
-      .width('100%')
-      .height(56)
+      })
 
+      FilterSearchBar({ text: $searchKeyword })
 
       if (this.isLoading) {
-        // Loading state
         Column() {
           LoadingProgress()
             .width(40)
             .height(40)
           Text($r('app.string.loading_applications'))
             .fontSize(14)
-            .fontColor(this.themeState.colors.textColorSecondary)// Figma: #999999
+            .fontColor(this.themeState.colors.textColorSecondary)
             .margin({ top: 10 })
         }
         .width('100%')
-        .height('100%')
+        .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
+        .backgroundColor(this.themeState.colors.bgColorOperate)
       } else if (this.contactState.friendApplicationList.length === 0) {
-
         Column() {
           Text($r('app.string.no_friend_applications_title'))
             .fontSize(16)
-            .fontColor(this.themeState.colors.textColorSecondary)// Figma: #999999
+            .fontColor(this.themeState.colors.textColorSecondary)
             .fontWeight(FontWeight.Medium)
             .margin({ bottom: 8 })
 
           Text($r('app.string.no_friend_applications_desc'))
             .fontSize(14)
-            .fontColor(this.themeState.colors.textColorTertiary)// Figma: #CCCCCC
+            .fontColor(this.themeState.colors.textColorTertiary)
             .textAlign(TextAlign.Center)
         }
         .width('100%')
-        .height('100%')
+        .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
         .padding({ left: 32, right: 32 })
+        .backgroundColor(this.themeState.colors.bgColorOperate)
       } else {
-
-        List() {
-          ForEach(this.contactState.friendApplicationList, (application: FriendApplicationInfo) => {
-            ListItem() {
-              Row() {
-                Avatar({
-                  content: {
-                    type: AvatarContentType.Image,
-                    url: application.avatarURL,
-                    name: application.title || application.userID || '',
-                  },
-                  avatarSize: AvatarSize.L
-                }).onClick(() => this.navigateToFriendRequestInfo(application))
-
-                Row() {
-
-                  Column() {
-                    Text(application.title || application.userID || '')
-                      .fontSize(14)
-                      .fontWeight(FontWeight.Normal)
-                      .fontColor(this.themeState.colors.textColorPrimary)// Figma: rgba(0, 0, 0, 0.9)
-                      .maxLines(1)
-                      .textOverflow({ overflow: TextOverflow.Ellipsis })
-                      .width('100%')
-                      .textAlign(TextAlign.Start)
-
-                    if (application.addWording) {
-                      Text(application.addWording)
-                        .fontSize(12)
-                        .fontColor(this.themeState.colors.textColorSecondary)// Figma: rgba(0, 0, 0, 0.6)
-                        .maxLines(1)
-                        .textOverflow({ overflow: TextOverflow.Ellipsis })
-                        .margin({ top: 4 })
-                        .width('100%')
-                        .textAlign(TextAlign.Start)
-                    }
-                  }
-                  .alignItems(HorizontalAlign.Start)
-                  .justifyContent(FlexAlign.Start)
-                  .layoutWeight(1)
-                  .margin({ left: 13, right: 10 })
-                  .onClick(() => this.navigateToFriendRequestInfo(application))
-
-
-                  Row() {
-                    Button($r('app.string.agree_button'))
-                      .fontSize(14)
-                      .fontColor(this.themeState.colors.textColorButton)// Figma: #FFFFFF
-                      .backgroundColor(this.themeState.colors.textColorLink)// Figma: #147AFF
-                      .borderRadius(10)
-                      .padding({
-                        left: 16,
-                        right: 16,
-                        top: 5,
-                        bottom: 5
-                      })
-                      .margin({ left: 8 })
-                      .onClick(() => this.handleFriendApplication(application, true))
-
-                    Button($r('app.string.refuse_button'))
-                      .fontSize(14)
-                      .fontColor(this.themeState.colors.textColorError)// Figma: #FF584C
-                      .backgroundColor(this.themeState.colors.bgColorDefault)// Figma: #FFFFFF
-                      .borderRadius(5)
-                      .border({ width: 1, color: this.themeState.colors.strokeColorSecondary })// Figma: #DDDDDD
-                      .padding({
-                        left: 16,
-                        right: 16,
-                        top: 5,
-                        bottom: 5
-                      })
-                      .margin({
-                        left: 10
-                      })
-                      .onClick(() => this.handleFriendApplication(application, false))
-                  }
-                }
-                .alignItems(VerticalAlign.Center)
-                .layoutWeight(1)
-                .padding({
-                  left: 0,
-                  right: 16,
-                  top: 8,
-                  bottom: 8
-                })
+        Column() {
+          List() {
+            ForEach(this.filteredApplications(), (application: FriendApplicationInfo) => {
+              ListItem() {
+                this.ApplicationRowBuilder(application)
               }
-              .width('100%')
-              .padding({
-                left: 16,
-                right: 0,
-                top: 0,
-                bottom: 0
-              })
-              .alignItems(VerticalAlign.Center)
-            }
-          }, (application: FriendApplicationInfo) => `${application.userID}_${application.type}`)
+            }, (application: FriendApplicationInfo) => `${application.userID}_${application.type}`)
+          }
+          .width('100%')
+          .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
         }
         .width('100%')
         .layoutWeight(1)
-        .backgroundColor(this.themeState.colors.bgColorOperate) // Figma: #FFFFFF
-        .divider({
-          strokeWidth: 1,
-          color: this.themeState.colors.strokeColorSecondary, // Figma: #F0F0F0
-          startMargin: 87,
-          endMargin: 0
-        })
+        .alignItems(HorizontalAlign.Start)
+        .backgroundColor(this.themeState.colors.bgColorTopBar)
       }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+  }
+
+  private filteredApplications(): FriendApplicationInfo[] {
+    const keyword = this.searchKeyword.trim().toLowerCase();
+    if (!keyword) {
+      return this.contactState.friendApplicationList;
+    }
+    return this.contactState.friendApplicationList.filter((application: FriendApplicationInfo): boolean =>
+    (application.title ?? '').toLowerCase().includes(keyword) ||
+      application.userID.toLowerCase().includes(keyword));
+  }
+
+  @Builder
+  ApplicationRowBuilder(application: FriendApplicationInfo) {
+    Column() {
+      Row() {
+        Avatar({
+          content: {
+            type: AvatarContentType.Image,
+            url: application.avatarURL,
+            name: application.title || application.userID || '',
+          },
+          avatarSize: AvatarSize.L
+        })
+
+        Column() {
+          Text(application.title || application.userID || '')
+            .fontSize(17)
+            .fontColor(this.themeState.colors.textColorPrimary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+          if (application.addWording || application.source) {
+            Text(application.addWording || application.source)
+              .fontSize(14)
+              .fontColor(this.themeState.colors.textColorSecondary)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .margin({ top: 2 })
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        .margin({ left: 12, right: 8 })
+        .onClick(() => this.navigateToFriendRequestInfo(application))
+
+        Text($r('app.string.refuse_button'))
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.themeState.colors.textColorPrimary)
+          .textAlign(TextAlign.Center)
+          .width(52)
+          .height(30)
+          .borderRadius(4)
+          .backgroundColor(this.themeState.colors.buttonColorSecondaryDefault)
+          .onClick(() => this.handleFriendApplication(application, false))
+
+        Text($r('app.string.agree_button'))
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.themeState.colors.textColorButton)
+          .textAlign(TextAlign.Center)
+          .width(52)
+          .height(30)
+          .borderRadius(4)
+          .backgroundColor(this.themeState.colors.buttonColorPrimaryDefault)
+          .margin({ left: 8 })
+          .onClick(() => this.handleFriendApplication(application, true))
+      }
+      .width('100%')
+      .height(72)
+      .padding({ left: 16, right: 16 })
+      .alignItems(VerticalAlign.Center)
+
+      Divider()
+        .strokeWidth(0.5)
+        .color(this.themeState.colors.strokeColorSecondary)
+        .margin({ left: 76 })
+    }
+    .width('100%')
+    .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 
   // no helper needed; directly observe first-level unread count on state

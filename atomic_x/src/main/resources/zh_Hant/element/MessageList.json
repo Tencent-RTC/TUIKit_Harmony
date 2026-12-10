@@ -210,7 +210,15 @@
     },
     {
       "name": "forward_select_from_contacts",
-      "value": "從通訊錄選擇"
+      "value": "從聯繫人中選擇"
+    },
+    {
+      "name": "forward_send_to",
+      "value": "發送給:"
+    },
+    {
+      "name": "reaction_all_emojis",
+      "value": "全部"
     },
     {
       "name": "forward_recent_chats",

@@ -5,6 +5,7 @@ export class SwitchSize {
   static readonly S = new SwitchSize(26, 16, 12, 2, 10);
   static readonly M = new SwitchSize(32, 20, 15, 2.5, 12);
   static readonly L = new SwitchSize(40, 24, 18, 3, 14);
+  static readonly XL = new SwitchSize(51, 31, 27, 2, 16);
   width: number;
   height: number;
   thumbSize: number;
@@ -90,7 +91,7 @@ export function Switch(params: SwitchParams) {
     onCheckedChange: params.onCheckedChange,
     isEnabled: params.enabled ?? true,
     isLoading: params.loading ?? false,
-    switchSize: params.size ?? SwitchSize.L,
+    switchSize: params.size ?? SwitchSize.XL,
     switchType: params.type ?? SwitchType.Basic
   })
 }
@@ -150,9 +151,9 @@ struct SwitchInternal {
         .fill(this.getThumbColor())
         .shadow({
           radius: getShadowRadius(this.switchSize),
-          color: '#19000000',
+          color: '#30000000',
           offsetX: 0,
-          offsetY: 0
+          offsetY: getShadowRadius(this.switchSize) / 2
         })
         .position({
           x: this.checked ? this.getMaxOffset() : this.switchSize.padding,

@@ -3,9 +3,7 @@ import { ThemeState, ContextProvider, LanguageState } from '../../basecomponent/
 import { EmojiDataManager, EmojiTextSegment } from '../../emojipicker/Index';
 import { MergedMessageDetailPage, pushMergedMessageDetailPage } from '../ui/MergedMessageDetailPage';
 import { ImmersiveMode, LevelMode } from '@kit.ArkUI';
-import { AppBuilderConfig } from '../../basecomponent/utils/AppBuilderHelper';
 import { MessageListStyleProtocol } from '../config/MessageListConfig';
-import { MessageUtils } from '../utils/MessageUtils';
 import { MessageRenderContext } from '../context/MessageRenderContext';
 
 @Component
@@ -21,12 +19,6 @@ export struct MergedMessageViewContent {
 
   private readonly BUBBLE_WIDTH: number = 220;
   private detailDialogController?: CustomDialogController;
-
-  private shouldShowReceipt(): boolean {
-    return MessageUtils.shouldShowReadReceipt(this.message,
-      this.config?.enableReadReceipt ?? AppBuilderConfig.getInstance().enableReadReceipt,
-      this.isInMergedDetailView);
-  }
 
   private getMergedTitle(): string {
     return this.messagePayload?.title ?? '';
@@ -92,10 +84,6 @@ export struct MergedMessageViewContent {
             .fontSize(10)
             .fontColor(this.themeState.colors.textColorTertiary)
 
-          if (this.shouldShowReceipt()) {
-            Blank()
-              .width(18)
-          }
         }
         .width('100%')
         .padding({ left: 12, right: 12, top: 6, bottom: 8 })
@@ -106,12 +94,6 @@ export struct MergedMessageViewContent {
         this.openMergedMessageDetail();
       })
 
-      if (this.shouldShowReceipt()) {
-        Image(MessageUtils.getReadReceiptIconResource(this.message))
-          .width(14)
-          .height(14)
-          .margin({ right: 8, bottom: 6 })
-      }
     }
     .width(this.BUBBLE_WIDTH)
   }

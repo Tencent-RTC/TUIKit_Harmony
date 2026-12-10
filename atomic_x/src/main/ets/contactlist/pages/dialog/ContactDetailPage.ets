@@ -1,5 +1,5 @@
 import { Avatar, AvatarContentType, AvatarSize,
-  IMErrorCode,
+  IMErrorCode, PageNavBar,
   ThemeState, Toast, ToastType } from '../../../basecomponent/Index';
 import { ContactInfo, ContactStore } from '@tencentcloud/atomicxcore';
 import { LoginStore } from '@tencentcloud/atomicxcore';
@@ -15,17 +15,41 @@ export struct ContactDetailPage {
   @State remarkName: string = '';
   @State isEditingRemark: boolean = false;
   @State verificationMessage: string = '';
-  @State showSendForm: boolean = false;
+  @State @Watch('onSendFormChanged') showSendForm: boolean = false;
+  initialSendForm: boolean = false;
   @State groupName: string = '';
   @State private internalUserInfo: ContactInfo | null = null;
   private contactStore: ContactStore = ContactStore.shared;
+  private formOverlayId: number = -1;
+
+  onSendFormChanged(): void {
+    this.syncFormOverlay();
+  }
+
+  private syncFormOverlay(): void {
+    if (this.showSendForm && this.formOverlayId < 0) {
+      this.formOverlayId = this.themeState.pushStatusBarOverlay(() => this.themeState.colors.bgColorOperate);
+    } else if (!this.showSendForm && this.formOverlayId >= 0) {
+      this.themeState.popStatusBarOverlay(this.formOverlayId);
+      this.formOverlayId = -1;
+    }
+  }
+
+  aboutToDisappear() {
+    if (this.formOverlayId >= 0) {
+      this.themeState.popStatusBarOverlay(this.formOverlayId);
+      this.formOverlayId = -1;
+    }
+  }
 
   aboutToAppear() {
     if (this.userInfo) {
       this.internalUserInfo = this.userInfo;
     }
+    this.showSendForm = this.initialSendForm;
+    this.syncFormOverlay();
     if (this.internalUserInfo) {
-      this.remarkName = this.internalUserInfo.nickname || '';
+      this.remarkName = '';
       this.verificationMessage = this.getDefaultVerificationMessage();
       this.groupName = getContext(this).resourceManager.getStringSync($r('app.string.my_friend'));
     }
@@ -54,7 +78,7 @@ export struct ContactDetailPage {
     this.isAddingFriend = true;
     this.contactStore.addFriend(
       this.internalUserInfo.userID || '',
-      this.remarkName || this.internalUserInfo.nickname || '',
+      this.remarkName,
       this.verificationMessage ?? ' ',
       new CompletionHandlerAdapter(() => {
         this.isAddingFriend = false;
@@ -68,237 +92,150 @@ export struct ContactDetailPage {
     );
   }
 
+  @Builder
+  ProfileCardBuilder() {
+    if (this.internalUserInfo) {
+      Row() {
+        Avatar({
+          content: {
+            type: AvatarContentType.Image,
+            url: this.internalUserInfo.avatarURL,
+            name: this.internalUserInfo.nickname || this.internalUserInfo.userID || '',
+          },
+          avatarSize: AvatarSize.XL,
+        })
+
+        Column() {
+          Text(this.internalUserInfo.nickname || this.internalUserInfo.userID || '')
+            .fontSize(20)
+            .fontWeight(600)
+            .fontColor(this.themeState.colors.textColorPrimary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+          Text($r('app.string.user_id_detail', this.internalUserInfo.userID || ''))
+            .fontSize(14)
+            .fontColor(this.themeState.colors.textColorSecondary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .margin({ top: 6 })
+
+          if (this.internalUserInfo.aboutMe) {
+            Text($r('app.string.personal_signature_detail', this.internalUserInfo.aboutMe))
+              .fontSize(14)
+              .fontColor(this.themeState.colors.textColorSecondary)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .margin({ top: 6 })
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        .margin({ left: 16 })
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 24, bottom: 24 })
+      .alignItems(VerticalAlign.Top)
+      .backgroundColor(this.themeState.colors.bgColorOperate)
+    }
+  }
+
+  @Builder
+  ProfileBuilder() {
+    PageNavBar({
+      title: '',
+      navBackground: this.themeState.colors.bgColorOperate,
+      onBack: () => {
+        this.handleClose();
+      }
+    })
+
+    this.ProfileCardBuilder()
+
+    Text($r('app.string.add_contacts_title'))
+      .fontSize(17)
+      .fontColor(this.themeState.colors.textColorLink)
+      .width('100%')
+      .height(56)
+      .textAlign(TextAlign.Center)
+      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .margin({ top: 8 })
+      .onClick(() => {
+        this.showSendForm = true;
+      })
+  }
+
+  @Builder
+  SendFormBuilder() {
+    PageNavBar({
+      title: $r('app.string.add_contacts_title'),
+      navBackground: this.themeState.colors.bgColorTopBar,
+      onBack: () => {
+        this.handleClose();
+      }
+    })
+
+    Text($r('app.string.enter_verification_info'))
+      .fontSize(14)
+      .fontColor(this.themeState.colors.textColorSecondary)
+      .width('100%')
+      .padding({ left: 16, top: 12, bottom: 12 })
+
+    TextArea({ text: this.verificationMessage })
+      .fontSize(17)
+      .fontColor(this.themeState.colors.textColorPrimary)
+      .caretColor(this.themeState.colors.buttonColorPrimaryDefault)
+      .width('100%')
+      .height(96)
+      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .borderRadius(0)
+      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+      .onChange((value: string) => {
+        this.verificationMessage = value;
+      })
+
+    TextInput({ text: this.remarkName, placeholder: $r('app.string.remarks') })
+      .fontSize(17)
+      .fontColor(this.themeState.colors.textColorPrimary)
+      .placeholderColor(this.themeState.colors.textColorPrimary)
+      .caretColor(this.themeState.colors.buttonColorPrimaryDefault)
+      .width('100%')
+      .height(56)
+      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .borderRadius(0)
+      .padding({ left: 16, right: 16 })
+      .margin({ top: 8 })
+      .onChange((value: string) => {
+        this.remarkName = value;
+      })
+
+    Text(this.isAddingFriend ? $r('app.string.sending') : $r('app.string.send'))
+      .fontSize(17)
+      .fontColor(this.themeState.colors.textColorLink)
+      .width('100%')
+      .height(56)
+      .textAlign(TextAlign.Center)
+      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .margin({ top: 8 })
+      .onClick(() => {
+        if (!this.isAddingFriend) {
+          this.handleAddFriend();
+        }
+      })
+  }
+
   build() {
     Column() {
       if (!this.showSendForm) {
-        Column() {
-          if (this.internalUserInfo) {
-            Row() {
-              Avatar({
-                content: {
-                  type: AvatarContentType.Image,
-                  url: this.internalUserInfo.avatarURL,
-                  name: this.internalUserInfo.nickname || this.internalUserInfo.userID || '',
-                },
-                avatarSize: AvatarSize.L,
-              })
-
-              Column() {
-                Text(this.internalUserInfo.nickname || this.internalUserInfo.userID || '')
-                  .fontSize(18)
-                  .fontWeight(FontWeight.Regular)
-                  .fontColor(this.themeState.colors.textColorPrimary)
-                  .fontFamily('PingFang SC')
-
-                Text(`ID：${this.internalUserInfo.userID}`)
-                  .fontSize(13)
-                  .fontColor(this.themeState.colors.textColorSecondary)
-                  .fontFamily('PingFang SC')
-                  .margin({ top: 4 })
-
-                if (this.internalUserInfo.aboutMe) {
-                  Text(`个性签名：${this.internalUserInfo.aboutMe}`)
-                    .fontSize(13)
-                    .fontColor(this.themeState.colors.textColorSecondary)
-                    .fontFamily('PingFang SC')
-                    .margin({ top: 2 })
-                }
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1)
-              .margin({ left: 16 })
-            }
-            .width('100%')
-            .padding({ left: 16, right: 16, top: 16, bottom: 16 })
-            .alignItems(VerticalAlign.Top)
-            .backgroundColor(this.themeState.colors.bgColorOperate)
-          }
-        }
-        .width('100%')
-        .backgroundColor(this.themeState.colors.bgColorOperate)
-
-        Divider()
-          .color(this.themeState.colors.bgColorDialogModule)
-          .strokeWidth(8)
-          .width('100%')
-
-        Row() {
-          Text($r('app.string.add_contacts_title'))
-            .fontSize(16)
-            .fontColor('#1C66E5')
-            .fontFamily('PingFang SC')
-        }
-        .width('100%')
-        .height(48)
-        .justifyContent(FlexAlign.Center)
-        .backgroundColor(this.themeState.colors.bgColorOperate)
-        .onClick(() => {
-          this.showSendForm = true;
-        })
-
-        Divider()
-          .color(this.themeState.colors.strokeColorSecondary)
-          .strokeWidth(0.5)
-          .width('100%')
-
-        Column()
-          .layoutWeight(1)
-          .width('100%')
-          .backgroundColor(this.themeState.colors.bgColorDialogModule)
+        this.ProfileBuilder()
       } else {
-        Column() {
-          if (this.internalUserInfo) {
-            Row() {
-              Avatar({
-                content: {
-                  type: AvatarContentType.Image,
-                  url: this.internalUserInfo.avatarURL,
-                  name: this.internalUserInfo.nickname || this.internalUserInfo.userID || '',
-                },
-                avatarSize: AvatarSize.L,
-              })
-
-              Column() {
-                Text(this.internalUserInfo.nickname || this.internalUserInfo.userID || '')
-                  .fontSize(18)
-                  .fontWeight(FontWeight.Regular)
-                  .fontColor(this.themeState.colors.textColorPrimary)
-                  .fontFamily('PingFang SC')
-
-                Text(`ID：${this.internalUserInfo.userID}`)
-                  .fontSize(13)
-                  .fontColor(this.themeState.colors.textColorSecondary)
-                  .fontFamily('PingFang SC')
-                  .margin({ top: 4 })
-
-                if (this.internalUserInfo.aboutMe) {
-                  Text(`个性签名：${this.internalUserInfo.aboutMe}`)
-                    .fontSize(13)
-                    .fontColor(this.themeState.colors.textColorSecondary)
-                    .fontFamily('PingFang SC')
-                    .margin({ top: 2 })
-                }
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1)
-              .margin({ left: 16 })
-            }
-            .width('100%')
-            .padding({ left: 16, right: 16, top: 16, bottom: 16 })
-            .alignItems(VerticalAlign.Top)
-            .backgroundColor(this.themeState.colors.bgColorOperate)
-          }
-        }
-        .width('100%')
-        .backgroundColor(this.themeState.colors.bgColorOperate)
-
-        Column() {
-          Text($r('app.string.fill_verification_info'))
-            .fontSize(14)
-            .fontColor(this.themeState.colors.textColorTertiary)
-            .fontFamily('PingFang SC')
-        }
-        .width('100%')
-        .padding({ left: 16, right: 16, top: 12, bottom: 8 })
-        .backgroundColor(this.themeState.colors.bgColorDialogModule)
-        .alignItems(HorizontalAlign.Start)
-
-        Column() {
-          TextArea({
-            text: this.verificationMessage,
-            placeholder: $r('app.string.enter_verification_info')
-          })
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .placeholderColor(this.themeState.colors.textColorTertiary)
-            .fontFamily('PingFang SC')
-            .width('100%')
-            .height(144)
-            .backgroundColor(Color.Transparent)
-            .border({ width: 0 })
-            .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-            .align(Alignment.TopStart)
-            .onChange((value: string) => {
-              this.verificationMessage = value;
-            })
-        }
-        .width('100%')
-        .backgroundColor(this.themeState.colors.bgColorOperate)
-        .alignItems(HorizontalAlign.Start)
-
-        Column()
-          .width('100%')
-          .height(10)
-          .backgroundColor(this.themeState.colors.bgColorDialogModule)
-
-        Row() {
-          Text($r('app.string.remarks'))
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .fontFamily('PingFang SC')
-
-          Blank()
-
-          if (this.isEditingRemark) {
-            TextInput({ text: this.remarkName })
-              .fontSize(16)
-              .fontColor(this.themeState.colors.textColorPrimary)
-              .backgroundColor(Color.Transparent)
-              .border({ width: 0 })
-              .textAlign(TextAlign.End)
-              .fontFamily('PingFang SC')
-              .layoutWeight(1)
-              .onChange((value: string) => {
-                this.remarkName = value;
-              })
-              .onSubmit(() => {
-                this.isEditingRemark = false;
-              })
-              .defaultFocus(true)
-          } else {
-            Text(this.remarkName || '')
-              .fontSize(16)
-              .fontColor(this.themeState.colors.textColorSecondary)
-              .fontFamily('PingFang SC')
-          }
-        }
-        .width('100%')
-        .height(48)
-        .padding({ left: 16, right: 16 })
-        .backgroundColor(this.themeState.colors.bgColorOperate)
-        .onClick(() => {
-          this.isEditingRemark = true;
-        })
-
-        Column()
-          .width('100%')
-          .height(10)
-          .backgroundColor(this.themeState.colors.bgColorDialogModule)
-
-        Row() {
-          Text(this.isAddingFriend ? $r('app.string.sending') : $r('app.string.send'))
-            .fontSize(16)
-            .fontColor('#1C66E5')
-            .fontFamily('PingFang SC')
-        }
-        .width('100%')
-        .height(48)
-        .justifyContent(FlexAlign.Center)
-        .backgroundColor(this.themeState.colors.bgColorOperate)
-        .onClick(() => {
-          if (!this.isAddingFriend) {
-            this.handleAddFriend();
-          }
-        })
-
-        Column()
-          .layoutWeight(1)
-          .width('100%')
-          .backgroundColor(this.themeState.colors.bgColorDialogModule)
+        this.SendFormBuilder()
       }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorDialogModule)
+    .alignItems(HorizontalAlign.Start)
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 }

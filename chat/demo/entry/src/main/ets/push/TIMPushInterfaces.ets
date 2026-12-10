@@ -1,3 +1,4 @@
+import { ChatRoomModule } from 'chatuikit';
 // Vendor configuration: https://cloud.tencent.com/document/product/269/108856
 // Quick integration: https://cloud.tencent.com/document/product/269/108892
 
@@ -5,6 +6,7 @@ import common from "@ohos.app.ability.common";
 import { TIMPushListener, TIMPushManager, TIMPushMessage, TIMPushResult } from '@tencentcloud/timpush';
 import { Log } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
 import { PushConfig } from '../signature/PushConfig';
+import { LoginSession } from '../utils/LoginSession';
 
 let pushListener: TIMPushListener = {
   onMessageReceived: (data) => {
@@ -23,8 +25,13 @@ let pushListener: TIMPushListener = {
 
 export class TIMPushInterfaces {
   static registerPush(context: common.Context) {
+    const sdkAppId = LoginSession.resolveSdkAppId();
+    if (sdkAppId <= 0 || PushConfig.appKey.length === 0) {
+      Log.w("TIMPush", `registerPush skipped: sdkAppId=${sdkAppId}, appKey=${PushConfig.appKey.length === 0 ? 'empty' : 'configured'}`);
+      return;
+    }
     TIMPushManager.getInstance()
-      .registerPush(context, PushConfig.sdkAppId, PushConfig.appKey, PushConfig.businessID)
+      .registerPush(context, sdkAppId, PushConfig.appKey, PushConfig.businessID)
       .then((result) => {
         Log.i("TIMPush","registerPush success：" + result.message);
       })
@@ -150,7 +157,6 @@ let lastHandledNotificationKey: string = '';
  */
 export function setNotificationClickCallback(callback: NotificationClickCallback): void {
   notificationClickCallback = callback;
-
   // Consume cached cold-start navigation info
   if (pendingNavigation) {
     const nav = pendingNavigation;
@@ -225,6 +231,9 @@ function handleNotificationClick(data: string): void {
   }
   lastHandledNotificationKey = notificationKey;
 
+  if (ChatRoomModule.handleNotificationClick(data)) {
+    return;
+  }
   const entity = parseNotificationEntity(data);
   if (!entity) {
     Log.w("TIMPush", "Cannot handle notification click: failed to parse entity");

@@ -1,4 +1,4 @@
-import { TextUtils, ThemeState, LanguageState } from '../Index';
+import { Avatar, AvatarContentType, AvatarSize, ThemeState, LanguageState } from '../Index';
 import { PinyinUtils } from '../utils/PinyinUtils';
 
 export interface AZOrderedListItem<T> {
@@ -25,6 +25,8 @@ export struct AZOrderedList {
   private static readonly HORIZONTAL_PADDING: number = 16;
   private static readonly INDEX_BAR_WIDTH: number = 24;
   private static readonly HEADER_HEIGHT: number = 32;
+  private static readonly HEADER_BLOCK_HEIGHT: number = 224;
+  private static readonly INDEX_LETTERS: string[] = ['↑', '☆', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '#'];
 
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
   @StorageLink('LanguageState') languageState: LanguageState = LanguageState.getInstance();
@@ -173,14 +175,13 @@ export struct AZOrderedList {
     Row() {
       Text(letter)
         .fontSize(14)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.themeState.colors.textColorPrimary)
+        .fontColor(this.themeState.colors.textColorSecondary)
         .direction(this.languageState.getLayoutDirection() === LayoutDirection.RTL ? Direction.Rtl : Direction.Ltr)
     }
     .width('100%')
     .height(AZOrderedList.HEADER_HEIGHT)
-    .padding({ left: AZOrderedList.HORIZONTAL_PADDING, right: AZOrderedList.HORIZONTAL_PADDING, top: 8, bottom: 8 })
-    .backgroundColor(this.themeState.colors.bgColorInput)
+    .padding({ left: AZOrderedList.HORIZONTAL_PADDING, right: AZOrderedList.HORIZONTAL_PADDING })
+    .backgroundColor(this.themeState.colors.bgColorOperate)
     .justifyContent(FlexAlign.Start)
     .alignItems(VerticalAlign.Center)
   }
@@ -188,36 +189,18 @@ export struct AZOrderedList {
   @Builder
   DefaultItemBuilder(item: AZOrderedListItem<ESObject>) {
     Column() {
-      Row({ space: 13 }) {
-        // Avatar
-        Stack() {
-          if (item.avatarUrl && item.avatarUrl.length > 0) {
-            Image(item.avatarUrl)
-              .width(AZOrderedList.AVATAR_SIZE)
-              .height(AZOrderedList.AVATAR_SIZE)
-              .borderRadius(AZOrderedList.AVATAR_BORDER_RADIUS)
-              .objectFit(ImageFit.Cover)
-          } else {
-            Column()
-              .width(AZOrderedList.AVATAR_SIZE)
-              .height(AZOrderedList.AVATAR_SIZE)
-              .backgroundColor(this.themeState.colors.bgColorAvatar)
-              .borderRadius(AZOrderedList.AVATAR_BORDER_RADIUS)
+      Row({ space: 12 }) {
+        Avatar({
+          content: {
+            type: AvatarContentType.Image,
+            url: item.avatarUrl || '',
+            name: item.label
+          },
+          avatarSize: AvatarSize.M
+        })
 
-            Text(TextUtils.getAvatarLetter(item.label))
-              .fontSize(16)
-              .fontWeight(500)
-              .fontColor(this.themeState.colors.textColorPrimary)
-          }
-        }
-        .width(AZOrderedList.AVATAR_SIZE)
-        .height(AZOrderedList.AVATAR_SIZE)
-        .clip(true)
-
-        // Label
         Text(item.label)
-          .fontSize(14)
-          .fontWeight(400)
+          .fontSize(17)
           .fontColor(this.themeState.colors.textColorPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -246,7 +229,7 @@ export struct AZOrderedList {
           .backgroundColor(this.themeState.colors.strokeColorSecondary)
       }
       .width('100%')
-      .padding({ left: AZOrderedList.HORIZONTAL_PADDING + AZOrderedList.AVATAR_SIZE + 13 })
+      .padding({ left: AZOrderedList.HORIZONTAL_PADDING + AZOrderedList.AVATAR_SIZE + 12 })
     }
     .width('100%')
   }
@@ -254,32 +237,33 @@ export struct AZOrderedList {
   @Builder
   IndexBarBuilder() {
     Column() {
-      ForEach(this.indexLetters, (letter: string) => {
-        // 统一样式，恢复点击事件，但不高亮
+      ForEach(AZOrderedList.INDEX_LETTERS, (letter: string) => {
         Text(letter)
           .fontSize(10)
-          .fontColor(this.themeState.colors.textColorLink)
-          .fontFamily('SF Pro Text')
-          .margin({ bottom: 2 })
+          .fontColor(this.themeState.colors.textColorSecondary)
+          .width(16)
+          .height(15)
+          .textAlign(TextAlign.Center)
           .onClick(() => {
             this.scrollToSection(letter);
-            // 显示中心字母提示
-            this.showCenterLetter = letter;
-            setTimeout(() => {
-              this.showCenterLetter = '';
-            }, 1000);
+            if (letter !== '↑' && letter !== '☆') {
+              this.showCenterLetter = letter;
+              setTimeout(() => {
+                this.showCenterLetter = '';
+              }, 1000);
+            }
           })
       })
     }
-    .width(AZOrderedList.INDEX_BAR_WIDTH)
+    .width(16)
     .justifyContent(FlexAlign.Center)
-    .position({ 
-      x: this.languageState.getLayoutDirection() === LayoutDirection.RTL ? '0%' : '100%', 
-      y: '50%' 
+    .position({
+      x: this.languageState.getLayoutDirection() === LayoutDirection.RTL ? '0%' : '100%',
+      y: '50%'
     })
-    .translate({ 
-      x: this.languageState.getLayoutDirection() === LayoutDirection.RTL ? 32 : -32, 
-      y: '-50%' 
+    .translate({
+      x: this.languageState.getLayoutDirection() === LayoutDirection.RTL ? 2 : -18,
+      y: '-50%'
     })
   }
 
@@ -304,35 +288,32 @@ export struct AZOrderedList {
 
   // Index bar helper methods
   private scrollToSection(letter: string): void {
-    
-    // Find the group index
-    const groupIndex = this.groups.findIndex((group: AZGroup<ESObject>) => group.letter === letter);
+    if (letter === '↑' || letter === '☆') {
+      this.listScroller.scrollTo({ xOffset: 0, yOffset: 0, animation: { duration: 300, curve: Curve.EaseInOut } });
+      return;
+    }
+    let groupIndex = this.groups.findIndex((group: AZGroup<ESObject>) => group.letter === letter);
+    if (groupIndex < 0) {
+      groupIndex = this.groups.findIndex((group: AZGroup<ESObject>) =>
+        group.letter !== '#' && (letter === '#' || group.letter.localeCompare(letter) > 0));
+    }
+    if (groupIndex < 0) {
+      groupIndex = this.groups.length - 1;
+    }
     if (groupIndex >= 0) {
-      // Calculate scroll position
-      let scrollPosition = 0;
-      
-      // Add header height if exists
-      if (this.header) {
-        scrollPosition += 220; // Header height estimation
-      }
-      
-      // Add heights of previous groups
+      let scrollPosition = this.header ? AZOrderedList.HEADER_BLOCK_HEIGHT : 0;
       for (let i = 0; i < groupIndex; i++) {
-        scrollPosition += AZOrderedList.HEADER_HEIGHT; // Group header
-        scrollPosition += this.groups[i].items.length * AZOrderedList.ITEM_HEIGHT; // Group items
+        scrollPosition += AZOrderedList.HEADER_HEIGHT;
+        scrollPosition += this.groups[i].items.length * AZOrderedList.ITEM_HEIGHT;
       }
-      
-      // Scroll to the calculated position
-      this.listScroller.scrollTo({ 
-        xOffset: 0, 
-        yOffset: scrollPosition, 
+      this.listScroller.scrollTo({
+        xOffset: 0,
+        yOffset: scrollPosition,
         animation: {
           duration: 300,
           curve: Curve.EaseInOut
         }
       });
     }
-    
-    console.log('[AZOrderedList] Scroll to section:', letter);
   }
 }

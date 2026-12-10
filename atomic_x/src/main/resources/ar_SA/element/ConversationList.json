@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "no_content_title",
+      "value": "لا يوجد محتوى"
+    },
+    {
       "name": "no_messages_title",
       "value": "لا توجد رسائل"
     },
@@ -59,6 +63,10 @@
     {
       "name": "delete_conversation_title",
       "value": "حذف المحادثة"
+    },
+    {
+      "name": "delete_conversation_sheet_title",
+      "value": "حذف هذه المحادثة؟\nسيتم حذف هذه المحادثة وسجلها بالكامل"
     },
     {
       "name": "delete_conversation_confirm",

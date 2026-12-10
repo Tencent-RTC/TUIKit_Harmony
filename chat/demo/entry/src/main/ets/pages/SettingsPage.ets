@@ -1,18 +1,48 @@
+import { ChatRoomModule } from 'chatuikit';
 import { MMKV } from '@tencent/mmkv';
 import { AllowType, LoginStore, UserProfile, Gender, LoginState } from '@tencentcloud/atomicxcore';
-import { ImageSizeUtil, ThemeState, Log, Toast, TextUtils, ToastType, Avatar, AvatarSize , AvatarContentType,AvatarShape, AppBuilderConfig, BackButton, Switch, LanguageState } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
+import { ImageSizeUtil, ThemeState, Log, Toast, TextUtils, ToastType, Avatar, AvatarSize , AvatarContentType,AvatarShape, AppBuilderConfig, BackButton, PageNavBar, ActionSheet, ActionItem, Switch, SwitchSize, LanguageState } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
 import router from '@ohos.router';
 import DemoConstants from '../utils/DemoConstants';
 import { i18n } from '@kit.LocalizationKit';
 import systemDateTime from '@ohos.systemDateTime';
-import { Configuration, ImmersiveMode, LengthMetrics, LevelMode } from '@kit.ArkUI';
+import { Configuration, LengthMetrics, ImmersiveMode, LevelMode } from '@kit.ArkUI';
 import { Want, common } from '@kit.AbilityKit';
 import { ThemeMode } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
 import { AvatarSelector } from '@tencentcloud/atomicx/src/main/ets/chatsetting/Index';
 import { TIMPushInterfaces } from '../push/TIMPushInterfaces';
 
+// Brand-colored (WeChat green) entry icons follow the custom primary color.
+const BRAND_TINTED_SETTING_ICONS: string[] = ['settings_palette.svg', 'settings_read.svg', 'settings_voice.svg'];
+
 interface ProfileDetailRouteParams {
   onProfileUpdated?: () => void;
+}
+
+interface DetailItemParams {
+  title: Resource;
+  value: string | Resource;
+  clickable: boolean;
+  onClick?: () => void;
+  showDivider?: boolean;
+}
+
+export class LanguageListItem {
+  id: string = '';
+  name: string = '';
+  selected: boolean = false;
+
+  constructor(id: string, name: string, selected: boolean) {
+    this.id = id;
+    this.name = name;
+    this.selected = selected;
+  }
+}
+
+export interface LanguageListRouteParams {
+  title: ResourceStr;
+  items: LanguageListItem[];
+  onSelect: (id: string) => void;
 }
 
 enum SettingsCompletionAction {
@@ -155,11 +185,11 @@ class TranslateLanguageModel {
 @Preview
 @Entry
 export struct SettingsPage {
-  private static readonly LARGE_TITLE_HEIGHT: number = 56;
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
   @State loginState: LoginState = LoginStore.shared().state;
   @State loginUserInfo?: UserProfile = LoginStore.shared().state.loginUserInfo;
   navPathStack?: NavPathStack;
+  private logoutConfirmController?: CustomDialogController;
 
   aboutToAppear() {
     this.refreshSelfInfo();
@@ -171,63 +201,92 @@ export struct SettingsPage {
 
   build() {
     Column() {
-      // TitleBar({ propTitle: "", title: $r('app.string.demo_profile_tab_name'), canBack: false })
-      this.LargeTitleBuilder();
       Scroll() {
         Column() {
-          SelfInfoView({ 
+          SelfInfoView({
             loginUserInfo: this.loginUserInfo,
             onProfileClick: () => {
               this.showProfileDetailDialog();
             }
           })
-          Row().width('100%').height(12).backgroundColor(this.themeState.colors.bgColorInput)
-          SettingItemView({ 
-            loginState: this.loginState
+          SettingItemView({
+            loginState: this.loginState,
+            navPathStack: this.navPathStack
           })
-          Row().width('100%').height(12).backgroundColor(this.themeState.colors.bgColorInput)
-          Column() {
-            Button($r("app.string.demo_logout_button_name"), { type: ButtonType.Normal, stateEffect: true })
-              .fontColor(this.themeState.colors.textColorError)
-              .fontSize(16)
-              .fontWeight(FontWeight.Medium)
-              .backgroundColor(this.themeState.colors.bgColorInput)
-              .width('100%')
-              .borderRadius(8)
-              .height(48)
-              .onClick(() => {
-                const handler = new SettingsCompletionHandler(SettingsCompletionAction.LOGOUT).setSettingsPage(this);
-                LoginStore.shared().logout()
-                  .then(() => { handler.onSuccess(); })
-                  .catch((reason: Object) => {
-                    let code = 0;
-                    let desc = String(reason);
-                    if (reason instanceof Error) { desc = reason.message; }
-                    handler.onFailure(code, desc);
-                  });
-              })
-
-          }
-          .width('100%')
-          .padding({ left: 16, right: 16 })
-          .margin({ top: 20, bottom: 24 })
-          .alignItems(HorizontalAlign.Center)
+          Text($r("app.string.demo_logout_button_name"))
+            .fontColor(this.themeState.colors.textColorError)
+            .fontSize(17)
+            .fontWeight(FontWeight.Medium)
+            .textAlign(TextAlign.Center)
+            .backgroundColor(this.themeState.colors.bgColorOperate)
+            .width('100%')
+            .height(50)
+            .margin({ top: 8, bottom: 8 })
+            .onClick(() => {
+              this.showLogoutConfirmSheet();
+            })
         }
       }
       .width('100%')
       .layoutWeight(1)
       .align(Alignment.TopStart)
+      .scrollBar(BarState.Off)
     }
     .width('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
   }
-  
+
+  // 06-14: logout asks for confirmation with the same bottom action sheet as 04-03 (leave group).
+  // Cancel / mask tap / back key only close the sheet.
+  private showLogoutConfirmSheet(): void {
+    const options: ActionItem[] = [
+      { text: $r('app.string.demo_logout_button_name'), value: 'logout', isDestructive: true }
+    ];
+    this.logoutConfirmController = new CustomDialogController({
+      builder: ActionSheet({
+        title: $r('app.string.demo_logout_confirm_message'),
+        options: options,
+        controller: this.logoutConfirmController,
+        showCancel: true,
+        cancelText: $r('app.string.cancel'),
+        onActionSelected: (item: ActionItem) => {
+          if (item.value === 'logout') {
+            this.performLogout();
+          }
+        }
+      }),
+      alignment: DialogAlignment.Bottom,
+      customStyle: true,
+      autoCancel: true,
+      maskColor: this.themeState.colors.bgColorMask,
+      levelMode: LevelMode.EMBEDDED,
+      immersiveMode: ImmersiveMode.EXTEND
+    });
+    this.logoutConfirmController.open();
+  }
+
+  private async performLogout(): Promise<void> {
+    if (!await ChatRoomModule.prepareForLogout()) {
+      return;
+    }
+    const handler = new SettingsCompletionHandler(SettingsCompletionAction.LOGOUT).setSettingsPage(this);
+    LoginStore.shared().logout()
+      .then(() => { ChatRoomModule.resetAccount(); handler.onSuccess(); })
+      .catch((reason: Object) => {
+        let code = 0;
+        let desc = String(reason);
+        if (reason instanceof Error) { desc = reason.message; }
+        handler.onFailure(code, desc);
+      });
+  }
+
   onLogoutSuccess(): void {
     let mmkv = MMKV.defaultMMKV();
     mmkv.removeValueForKey(DemoConstants.AUTO_LOGIN);
     mmkv.removeValueForKey(DemoConstants.LOGIN_USER_SIG);
     TIMPushInterfaces.unRegisterPush();
-    router.replaceUrl({ url: "pages/DevLoginPage" });
+    router.clear();
+    router.replaceUrl({ url: "pages/LoginPage" });
   }
 
   onLogoutFailure(code: number, desc: string): void {
@@ -243,23 +302,6 @@ export struct SettingsPage {
       };
       this.navPathStack.pushPathByName('profileDetail', params, true);
     }
-  }
-
-  @Builder
-  LargeTitleBuilder() {
-    Row() {
-      Text($r('app.string.demo_profile_tab_name'))
-        .fontSize(20)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .fontFamily('PingFang HK')
-        .layoutWeight(1)
-        .textAlign(TextAlign.Center)
-    }
-    .width('100%')
-    .height(SettingsPage.LARGE_TITLE_HEIGHT)
-    .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 }
 
@@ -283,49 +325,47 @@ struct SelfInfoView {
 
       Column() {
         Text(this.loginUserInfo?.nickname || this.loginUserInfo?.userID)
-          .fontSize(24)
+          .fontSize(22)
           .fontColor(this.themeState.colors.textColorPrimary)
-          .fontWeight(FontWeight.Bold)
+          .fontWeight(600)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
 
-        Row() {
-          Text("ID：")
-            .fontColor(this.themeState.colors.textColorSecondary)
-            .fontSize(12)
-
-          Text(this.loginUserInfo?.userID)
-            .fontColor(this.themeState.colors.textColorSecondary)
-            .fontSize(12)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .layoutWeight(1)
-        }
-        .width('100%')
-        .margin({ top: 2 })
+        Text(`ID：${this.loginUserInfo?.userID || ''}`)
+          .fontColor(this.themeState.colors.textColorSecondary)
+          .fontSize(15)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .margin({ top: 6 })
 
         Row() {
           Text($r("app.string.demo_profile_signature_label"))
             .fontColor(this.themeState.colors.textColorSecondary)
-            .fontSize(12)
+            .fontSize(14)
 
           Text(this.loginUserInfo?.selfSignature)
             .fontColor(this.themeState.colors.textColorSecondary)
-            .fontSize(12)
+            .fontSize(14)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
         }
         .width('100%')
-        .margin({ top: 2 })
+        .margin({ top: 6 })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      .margin({ left: 12 })
+      .margin({ left: 16 })
+
+      Image($rawfile("settings_chevron.svg"))
+        .width(16)
+        .height(16)
     }
     .width('100%')
-    .padding({ top: 12, bottom: 12, left: 16, right: 16 })
+    .padding({ top: 44, bottom: 24, left: 16, right: 16 })
+    .alignItems(VerticalAlign.Top)
     .backgroundColor(this.themeState.colors.bgColorOperate)
+    .margin({ bottom: 8 })
     .onClick(() => {
       this.onProfileClick?.();
     })
@@ -336,14 +376,14 @@ struct SelfInfoView {
 struct SettingItemView {
   @State themeSelectVisible: boolean = false;
   @State friendRequestVisible: boolean = false;
-  @State languageSelectVisible: boolean = false;
-  @State translateLanguageSelectVisible: boolean = false;
   @State currentAllowType: AllowType = AllowType.ALLOW_ANY;
   @State currentAllowTypeText: string | Resource = '';
   @State currentThemeText: string | Resource= '';
   @State currentLanguageText: string | Resource = '';
   @State currentTranslateLanguageText: string = '';
   @Prop @Watch('onLoginStateChange') loginState: LoginState;
+  navPathStack?: NavPathStack;
+  @StorageLink('themeVersion') themeVersion: number = 0;
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
   @State enableReadReceipt: boolean = AppBuilderConfig.getInstance().enableReadReceipt;
   
@@ -351,96 +391,110 @@ struct SettingItemView {
   @State languageModels: LanguageModel[] = [];
   // Translate language models array
   @State translateLanguageModels: TranslateLanguageModel[] = [];
-  dialogController: CustomDialogController = new CustomDialogController({
-    builder: ThemeSelectDialog({
-      onClose: () => {
-        this.themeSelectVisible = false;
-      },
-      onSelectTheme: (theme: string) => {
-        switch (theme) {
-          case 'light':
-            this.themeState.setThemeMode(ThemeMode.light);
-            break;
-          case 'dark':
-            this.themeState.setThemeMode(ThemeMode.dark);
-            break;
-          case 'system':
-            this.themeState.setThemeMode(ThemeMode.system);
-            break;
-        }
-        this.themeSelectVisible = false;
-        // Update theme text immediately
-        this.currentThemeText = this.getThemeText(this.themeState.currentMode);
-      }
-    }),
-    cancel: () => {
-      this.themeSelectVisible = false;
-    },
-    autoCancel: true,
-    alignment: DialogAlignment.Bottom,
-    customStyle: true,
-    maskColor: 'rgba(0, 0, 0, 0.6)'
-  });
+  dialogController?: CustomDialogController;
 
-  friendRequestDialogController: CustomDialogController = new CustomDialogController({
-    builder: FriendRequestDialog({
-      currentAllowType: $currentAllowType,
-      onClose: () => {
-        this.friendRequestVisible = false;
-      },
-      onSelectAllowType: (allowType: AllowType) => {
-        this.updateAllowType(allowType);
-        this.friendRequestVisible = false;
-      }
-    }),
-    cancel: () => {
-      this.friendRequestVisible = false;
-    },
-    autoCancel: true,
-    alignment: DialogAlignment.Bottom,
-    customStyle: true,
-    maskColor: 'rgba(0, 0, 0, 0.6)'
-  });
+  private ensureThemeDialog(): CustomDialogController {
+    if (!this.dialogController) {
+      this.dialogController = new CustomDialogController({
+        builder: ActionSheet({
+          title: $r('app.string.demo_theme_button_name'),
+          controller: this.dialogController,
+          options: [
+            { text: $r('app.string.theme_system'), value: 'system' },
+            { text: $r('app.string.theme_light'), value: 'light' },
+            { text: $r('app.string.theme_dark'), value: 'dark' }
+          ],
+          cancelText: $r('app.string.cancel'),
+          onActionSelected: (item: ActionItem) => {
+            switch (item.value) {
+              case 'light':
+                this.themeState.setThemeMode(ThemeMode.light);
+                break;
+              case 'dark':
+                this.themeState.setThemeMode(ThemeMode.dark);
+                break;
+              case 'system':
+                this.themeState.setThemeMode(ThemeMode.system);
+                break;
+            }
+            this.themeSelectVisible = false;
+            this.currentThemeText = this.getThemeText(this.themeState.currentMode);
+          },
+          onDismiss: () => {
+            this.themeSelectVisible = false;
+          }
+        }),
+        cancel: () => {
+          this.themeSelectVisible = false;
+        },
+        autoCancel: true,
+        alignment: DialogAlignment.Bottom,
+        customStyle: true,
+        maskColor: 'rgba(0, 0, 0, 0.6)'
+      });
+    }
+    return this.dialogController as CustomDialogController;
+  }
 
-  languageDialogController: CustomDialogController = new CustomDialogController({
-    builder: LanguageSelectDialog({
-      languageModels: this.languageModels,
-      onClose: () => {
-        this.languageSelectVisible = false;
-      },
-      onSelectLanguage: (language: string) => {
-        this.updateLanguage(language);
-        this.languageSelectVisible = false;
-      }
-    }),
-    cancel: () => {
-      this.languageSelectVisible = false;
-    },
-    autoCancel: true,
-    alignment: DialogAlignment.Bottom,
-    customStyle: true,
-    maskColor: 'rgba(0, 0, 0, 0.6)'
-  });
+  friendRequestDialogController?: CustomDialogController;
 
-  translateLanguageDialogController: CustomDialogController = new CustomDialogController({
-    builder: TranslateLanguageSelectDialog({
-      translateLanguageModels: this.translateLanguageModels,
-      onClose: () => {
-        this.translateLanguageSelectVisible = false;
-      },
-      onSelectLanguage: (languageCode: string) => {
-        this.updateTranslateLanguage(languageCode);
-        this.translateLanguageSelectVisible = false;
+  private ensureFriendRequestDialog(): CustomDialogController {
+    if (!this.friendRequestDialogController) {
+      this.friendRequestDialogController = new CustomDialogController({
+        builder: ActionSheet({
+          title: $r('app.string.friend_request_title'),
+          controller: this.friendRequestDialogController,
+          options: [
+            { text: $r('app.string.friend_request_allow_any'), value: AllowType.ALLOW_ANY },
+            { text: $r('app.string.friend_request_need_confirm'), value: AllowType.NEED_CONFIRM },
+            { text: $r('app.string.friend_request_deny_any'), value: AllowType.DENY_ANY }
+          ],
+          cancelText: $r('app.string.cancel'),
+          onActionSelected: (item: ActionItem) => {
+            this.updateAllowType(item.value as AllowType);
+            this.friendRequestVisible = false;
+          },
+          onDismiss: () => {
+            this.friendRequestVisible = false;
+          }
+        }),
+        cancel: () => {
+          this.friendRequestVisible = false;
+        },
+        autoCancel: true,
+        alignment: DialogAlignment.Bottom,
+        customStyle: true,
+        maskColor: 'rgba(0, 0, 0, 0.6)'
+      });
+    }
+    return this.friendRequestDialogController as CustomDialogController;
+  }
+
+  private openLanguageList() {
+    this.updateLanguageSelection();
+    const params: LanguageListRouteParams = {
+      title: $r('app.string.demo_switch_language_button_name'),
+      items: this.languageModels.map((model: LanguageModel): LanguageListItem =>
+      new LanguageListItem(model.languageID, model.languageName, model.selected)),
+      onSelect: (id: string) => {
+        this.updateLanguage(id);
       }
-    }),
-    cancel: () => {
-      this.translateLanguageSelectVisible = false;
-    },
-    autoCancel: true,
-    alignment: DialogAlignment.Bottom,
-    customStyle: true,
-    maskColor: 'rgba(0, 0, 0, 0.6)'
-  });
+    };
+    this.navPathStack?.pushPathByName('languageList', params, true);
+  }
+
+  private openTranslateLanguageList() {
+    this.updateTranslateLanguageSelection();
+    const params: LanguageListRouteParams = {
+      title: $r('app.string.translate_target_language_setting'),
+      items: this.translateLanguageModels.map((model: TranslateLanguageModel): LanguageListItem =>
+      new LanguageListItem(model.languageCode, model.languageName, model.selected)),
+      onSelect: (id: string) => {
+        this.updateTranslateLanguage(id);
+      }
+    };
+    this.navPathStack?.pushPathByName('languageList', params, true);
+  }
 
   aboutToAppear() {
     this.initializeLanguageModels();
@@ -529,79 +583,77 @@ struct SettingItemView {
     Column() {
       Column() {
         SettingItem({
+          icon: 'settings_theme.svg',
           text: $r("app.string.demo_theme_button_name"),
           status: this.currentThemeText
         })
           .onClick(() => {
-            this.dialogController.open();
+            this.ensureThemeDialog().open();
             this.themeSelectVisible = true;
           })
 
-        Divider().height(0.5).color(this.themeState.colors.strokeColorSecondary).width('100%')
-
         SettingItem({
+          icon: 'settings_language.svg',
           text: $r("app.string.demo_switch_language_button_name"),
           status: this.currentLanguageText
         })
           .onClick(() => {
-            this.languageDialogController.open();
-            this.languageSelectVisible = true;
+            this.openLanguageList();
+          })
+
+        SettingItem({
+          icon: 'settings_palette.svg',
+          text: $r("app.string.demo_theme_color_item"),
+          dotColor: this.themeVersion >= 0 ? (this.themeState.currentPrimaryColor ?? '#07C160') : '#07C160',
+          showDivider: false
+        })
+          .onClick(() => {
+            this.navPathStack?.pushPathByName('themeColor', null, true);
           })
       }
       .width('100%')
       .backgroundColor(this.themeState.colors.bgColorOperate)
-
-      Row().width('100%').height(12).backgroundColor(this.themeState.colors.bgColorInput)
+      .margin({ bottom: 8 })
 
       Column() {
         SettingItem({
+          icon: 'settings_friend.svg',
           text: $r("app.string.friend_request_setting"),
           status: this.currentAllowTypeText
         })
           .onClick(() => {
-            this.friendRequestDialogController.open();
+            this.ensureFriendRequestDialog().open();
             this.friendRequestVisible = true;
           })
 
-        Divider().height(0.5).color(this.themeState.colors.strokeColorSecondary).width('100%')
+        SettingItem({
+          icon: 'settings_translate.svg',
+          text: $r("app.string.translate_target_language_setting"),
+          status: this.currentTranslateLanguageText
+        })
+          .onClick(() => {
+            this.openTranslateLanguageList();
+          })
 
         SettingSwitchItem({
+          icon: 'settings_read.svg',
           text: $r("app.string.setting_message_read_receipt"),
           isOn: this.enableReadReceipt,
+          showDivider: false,
           onToggle: (isOn: boolean) => {
             this.enableReadReceipt = isOn;
             AppBuilderConfig.getInstance().setEnableReadReceipt(isOn);
           }
         })
-        Text(this.enableReadReceipt ?
-          $r("app.string.MeMessageReadStatusOpenDesc") :
-          $r("app.string.MeMessageReadStatusCloseDesc"))
-          .width('100%')
-          .fontSize(12)
-          .fontColor(this.themeState.colors.textColorSecondary)
-          .textAlign(TextAlign.Start)
-          .padding({ left: 16, right: 16, top: 0, bottom: 12 })
-
-        Divider().height(0.5).color(this.themeState.colors.strokeColorSecondary).width('100%')
-
-        SettingItem({
-          text: $r("app.string.translate_target_language_setting"),
-          status: this.currentTranslateLanguageText
-        })
-          .onClick(() => {
-            this.translateLanguageDialogController.open();
-            this.translateLanguageSelectVisible = true;
-          })
       }
       .width('100%')
       .backgroundColor(this.themeState.colors.bgColorOperate)
-
-      Row().width('100%').height(12).backgroundColor(this.themeState.colors.bgColorInput)
+      .margin({ bottom: 8 })
 
       Column() {
-        SettingItem({ text: $r("app.string.demo_about_button_name") })
+        SettingItem({ icon: 'settings_about.svg', text: $r("app.string.demo_about_button_name"), showDivider: false })
           .onClick(() => {
-            Toast.info($r("app.string.demo_title"), this.getUIContext());
+            this.navPathStack?.pushPathByName('about', null, true);
           })
       }
       .width('100%')
@@ -818,24 +870,38 @@ struct SettingItemView {
 
 @Component
 struct SettingSwitchItem {
+  icon: string = '';
   text: string | Resource = "";
   @Prop isOn: boolean = false;
+  showDivider: boolean = true;
   onToggle?: (isOn: boolean) => void;
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
 
   build() {
     Column() {
       Row() {
+        if (BRAND_TINTED_SETTING_ICONS.indexOf(this.icon) >= 0) {
+          Image($rawfile(this.icon))
+            .width(22)
+            .height(22)
+            .margin({ left: 16, right: 14 })
+            .fillColor(this.themeState.colors.buttonColorPrimaryDefault)
+        } else {
+          Image($rawfile(this.icon))
+            .width(22)
+            .height(22)
+            .margin({ left: 16, right: 14 })
+        }
+
         Text(this.text)
-          .fontSize(16)
+          .fontSize(17)
           .fontColor(this.themeState.colors.textColorPrimary)
           .layoutWeight(1)
-          .margin({ left: 16 })
-          .fontFamily('PingFang HK')
 
         Row() {
           Switch({
             checked: this.isOn,
+            size: SwitchSize.XL,
             onCheckedChange: (isOn: boolean) => {
               this.onToggle?.(isOn);
             }
@@ -844,465 +910,145 @@ struct SettingSwitchItem {
         .margin({ right: 16 })
       }
       .width('100%')
-      .height(56)
-      .padding({
-        top: 8,
-        bottom: 8
-      })
+      .height(50)
+
+      if (this.showDivider) {
+        Divider()
+          .strokeWidth(0.5)
+          .color(this.themeState.colors.strokeColorSecondary)
+          .margin({ left: 52 })
+      }
     }
   }
 }
 
 @Component
 struct SettingItem {
+  icon: string = '';
   text: string | Resource = "";
-  @Prop  status?: string | Resource = undefined;
+  @Prop status?: string | Resource = undefined;
+  @Prop dotColor?: string = undefined;
+  showDivider: boolean = true;
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
 
   build() {
     Column() {
       Row() {
+        if (BRAND_TINTED_SETTING_ICONS.indexOf(this.icon) >= 0) {
+          Image($rawfile(this.icon))
+            .width(22)
+            .height(22)
+            .margin({ left: 16, right: 14 })
+            .fillColor(this.themeState.colors.buttonColorPrimaryDefault)
+        } else {
+          Image($rawfile(this.icon))
+            .width(22)
+            .height(22)
+            .margin({ left: 16, right: 14 })
+        }
+
         Text(this.text)
-          .fontSize(16)
+          .fontSize(17)
           .fontColor(this.themeState.colors.textColorPrimary)
           .layoutWeight(1)
-          .margin({ left: 16 })
-          .fontFamily('PingFang HK')
 
-          Text(this.status)
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorSecondary)
+        if (this.dotColor) {
+          Circle()
+            .width(20)
+            .height(20)
+            .fill(this.dotColor)
             .margin({ right: 8 })
-            .fontFamily('PingFang HK')
-            .textAlign(TextAlign.End)
+        }
 
-        Image($rawfile("basecomponent/common_forward_icon.svg"))
-          .id("forwardIcon")
-          .width(14)
-          .height(14)
-          .objectFit(ImageFit.Contain)
+        Text(this.status)
+          .fontSize(16)
+          .fontColor(this.themeState.colors.textColorSecondary)
+          .margin({ right: 4 })
+          .textAlign(TextAlign.End)
+
+        Image($rawfile("settings_chevron.svg"))
+          .width(16)
+          .height(16)
           .margin({ right: 16 })
       }
       .width('100%')
-      .height(56)
-      .padding({
-        top: 8,
-        bottom: 8
-      })
-    }
-  }
-}
+      .height(50)
 
-@CustomDialog
-struct FriendRequestDialog {
-  private static readonly BUTTON_HEIGHT: number = 56;
-  private static readonly BOTTOM_RADIUS: number = 14;
-  controller?: CustomDialogController;
-  @Link currentAllowType: AllowType;
-  onClose?: () => void;
-  onSelectAllowType?: (allowType: AllowType) => void;
-  @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
-
-  build() {
-    Column() {
-      // Title
-      Text($r('app.string.friend_request_title'))
-        .fontSize(18)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .fontWeight(FontWeight.Medium)
-        .margin({ top: 16, bottom: 16 })
-        .width('100%')
-        .textAlign(TextAlign.Center)
-
-      Column() {
-        // Allow Any
-        Row() {
-          Text($r('app.string.friend_request_allow_any'))
-            .fontSize(17)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .fontFamily('PingFang HK')
-            .fontWeight(400)
-            .layoutWeight(1)
-
-          if (this.currentAllowType === AllowType.ALLOW_ANY) {
-            Image($r('app.media.ic_public_check'))
-              .width(24)
-              .height(24)
-              .fillColor(this.themeState.colors.buttonColorPrimaryDefault)
-          }
-        }
-        .width('100%')
-        .height(FriendRequestDialog.BUTTON_HEIGHT)
-        .padding({ start: LengthMetrics.vp(16), end: LengthMetrics.vp(16) })
-        .onClick(() => {
-          this.onSelectAllowType?.(AllowType.ALLOW_ANY);
-          this.controller?.close();
-        })
-
-        Divider().height(0.4).color(this.themeState.colors.strokeColorPrimary).width('100%')
-
-        // Need Confirm
-        Row() {
-          Text($r('app.string.friend_request_need_confirm'))
-            .fontSize(17)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .fontFamily('PingFang HK')
-            .fontWeight(400)
-            .layoutWeight(1)
-
-          if (this.currentAllowType === AllowType.NEED_CONFIRM) {
-            Image($r('app.media.ic_public_check'))
-              .width(24)
-              .height(24)
-              .fillColor(this.themeState.colors.buttonColorPrimaryDefault)
-          }
-        }
-        .width('100%')
-        .height(FriendRequestDialog.BUTTON_HEIGHT)
-        .padding({ left: 16, right: 16 })
-        .onClick(() => {
-          this.onSelectAllowType?.(AllowType.NEED_CONFIRM);
-          this.controller?.close();
-        })
-
-        Divider().height(0.4).color(this.themeState.colors.strokeColorPrimary).width('100%')
-
-        // Deny Any
-        Row() {
-          Text($r('app.string.friend_request_deny_any'))
-            .fontSize(17)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .fontFamily('PingFang HK')
-            .fontWeight(400)
-            .layoutWeight(1)
-
-          if (this.currentAllowType === AllowType.DENY_ANY) {
-            Image($r('app.media.ic_public_check'))
-              .width(24)
-              .height(24)
-              .fillColor(this.themeState.colors.buttonColorPrimaryDefault)
-          }
-        }
-        .width('100%')
-        .height(FriendRequestDialog.BUTTON_HEIGHT)
-        .padding({ left: 16, right: 16 })
-        .onClick(() => {
-          this.onSelectAllowType?.(AllowType.DENY_ANY);
-          this.controller?.close();
-        })
+      if (this.showDivider) {
+        Divider()
+          .strokeWidth(0.5)
+          .color(this.themeState.colors.strokeColorSecondary)
+          .margin({ left: 52 })
       }
-      .width('100%')
-      .backgroundColor(this.themeState.colors.bgColorBubbleReciprocal)
-      .borderRadius(12)
-
-      // Cancel Button
-      Button($r('app.string.cancel'))
-        .width('100%')
-        .height(FriendRequestDialog.BUTTON_HEIGHT)
-        .fontSize(17)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.themeState.colors.buttonColorPrimaryDefault)
-        .backgroundColor(this.themeState.colors.bgColorOperate)
-        .borderRadius(FriendRequestDialog.BOTTOM_RADIUS)
-        .margin({ top: 12, bottom: 38 })
-        .onClick(() => {
-          this.onClose?.();
-          this.controller?.close();
-        })
     }
-    .width('100%')
-    .padding(16)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 }
 
-@CustomDialog
-struct LanguageSelectDialog {
-  private static readonly BUTTON_HEIGHT: number = 56;
-  private static readonly BOTTOM_RADIUS: number = 14;
-  controller?: CustomDialogController;
-  @Prop languageModels: LanguageModel[] = [];
+@Component
+export struct LanguageListPage {
+  title: ResourceStr = '';
+  items: LanguageListItem[] = [];
+  onSelect?: (id: string) => void;
   onClose?: () => void;
-  onSelectLanguage?: (language: string) => void;
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
   @StorageLink('LanguageState') languageState: LanguageState = LanguageState.getInstance();
 
   build() {
     Column() {
-      // Title
-      Text($r('app.string.language_select_title'))
-        .fontSize(18)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .fontWeight(FontWeight.Medium)
-        .margin({ top: 16, bottom: 16 })
-        .width('100%')
-        .textAlign(TextAlign.Center)
-
-      Column() {
-        // Dynamic language options using language models
-        ForEach(this.languageModels, (model: LanguageModel, index: number) => {
-          Column() {
-            Row() {
-              Text(model.languageName)
-                .fontSize(17)
-                .fontColor(this.themeState.colors.textColorPrimary)
-                .fontFamily('PingFang HK')
-                .fontWeight(400)
-                .direction(this.languageState.getLayoutDirection() === LayoutDirection.RTL ? Direction.Rtl : Direction.Ltr)
-                .textAlign(TextAlign.Start)
-                .layoutWeight(1)
-
-              if (model.selected) {
-                Image($r('app.media.ic_public_check'))
-                  .width(24)
-                  .height(24)
-                  .fillColor(this.themeState.colors.buttonColorPrimaryDefault)
-              }
-            }
-            .width('100%')
-            .height(LanguageSelectDialog.BUTTON_HEIGHT)
-            .padding({ start: LengthMetrics.vp(16), end: LengthMetrics.vp(16) })
-            .onClick(() => {
-              this.onSelectLanguage?.(model.languageID);
-              this.controller?.close();
-            })
-
-            // Add divider except for the last item
-            if (index < this.languageModels.length - 1) {
-              Divider().height(0.4).color(this.themeState.colors.strokeColorPrimary).width('100%')
-            }
-          }
-        }, (model: LanguageModel) => model.languageID)
-      }
-      .width('100%')
-      .backgroundColor(this.themeState.colors.bgColorBubbleReciprocal)
-      .borderRadius(12)
-
-      // Cancel Button
-      Button($r('app.string.cancel'))
-        .width('100%')
-        .height(LanguageSelectDialog.BUTTON_HEIGHT)
-        .fontSize(17)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.themeState.colors.buttonColorPrimaryDefault)
-        .backgroundColor(this.themeState.colors.bgColorOperate)
-        .borderRadius(LanguageSelectDialog.BOTTOM_RADIUS)
-        .margin({ top: 12, bottom: 38 })
-        .onClick(() => {
+      PageNavBar({
+        title: this.title,
+        onBack: () => {
           this.onClose?.();
-          this.controller?.close();
-        })
-    }
-    .width('100%')
-    .padding(16)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-  }
-}
-
-@CustomDialog
-struct TranslateLanguageSelectDialog {
-  private static readonly BUTTON_HEIGHT: number = 56;
-  private static readonly BOTTOM_RADIUS: number = 14;
-  controller?: CustomDialogController;
-  @Prop translateLanguageModels: TranslateLanguageModel[] = [];
-  onClose?: () => void;
-  onSelectLanguage?: (languageCode: string) => void;
-  @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
-
-  build() {
-    Column() {
-      // Title
-      Text($r('app.string.translate_language_select_title'))
-        .fontSize(18)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .fontWeight(FontWeight.Medium)
-        .margin({ top: 16, bottom: 16 })
-        .width('100%')
-        .textAlign(TextAlign.Center)
+        }
+      })
 
       Scroll() {
         Column() {
-          // Dynamic translate language options
-          ForEach(this.translateLanguageModels, (model: TranslateLanguageModel, index: number) => {
+          ForEach(this.items, (item: LanguageListItem, index: number) => {
             Column() {
               Row() {
-                Text(model.languageName)
+                Text(item.name)
                   .fontSize(17)
                   .fontColor(this.themeState.colors.textColorPrimary)
-                  .fontFamily('PingFang HK')
-                  .fontWeight(400)
+                  .direction(this.languageState.getLayoutDirection() === LayoutDirection.RTL ? Direction.Rtl :
+                  Direction.Ltr)
                   .layoutWeight(1)
 
-                if (model.selected) {
-                  Image($r('app.media.ic_public_check'))
-                    .width(24)
-                    .height(24)
-                    .fillColor(this.themeState.colors.buttonColorPrimaryDefault)
+                if (item.selected) {
+                  Image($rawfile('settings_check.svg'))
+                    .width(20)
+                    .height(20)
                 }
               }
               .width('100%')
-              .height(TranslateLanguageSelectDialog.BUTTON_HEIGHT)
-              .padding({ start: LengthMetrics.vp(16), end: LengthMetrics.vp(16) })
+              .height(52)
+              .padding({ left: 16, right: 16 })
               .onClick(() => {
-                this.onSelectLanguage?.(model.languageCode);
-                this.controller?.close();
+                this.onSelect?.(item.id);
+                this.onClose?.();
               })
 
-              // Add divider except for the last item
-              if (index < this.translateLanguageModels.length - 1) {
-                Divider().height(0.4).color(this.themeState.colors.strokeColorPrimary).width('100%')
+              if (index < this.items.length - 1) {
+                Divider()
+                  .strokeWidth(0.5)
+                  .color(this.themeState.colors.strokeColorSecondary)
+                  .margin({ left: 16 })
               }
             }
-          }, (model: TranslateLanguageModel) => model.languageCode)
+          }, (item: LanguageListItem) => item.id)
         }
         .width('100%')
+        .backgroundColor(this.themeState.colors.bgColorOperate)
       }
       .width('100%')
-      .height('400vp')
-      .backgroundColor(this.themeState.colors.bgColorBubbleReciprocal)
-      .borderRadius(12)
-
-      // Cancel Button
-      Button($r('app.string.cancel'))
-        .width('100%')
-        .height(TranslateLanguageSelectDialog.BUTTON_HEIGHT)
-        .fontSize(17)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.themeState.colors.buttonColorPrimaryDefault)
-        .backgroundColor(this.themeState.colors.bgColorOperate)
-        .borderRadius(TranslateLanguageSelectDialog.BOTTOM_RADIUS)
-        .margin({ top: 12, bottom: 38 })
-        .onClick(() => {
-          this.onClose?.();
-          this.controller?.close();
-        })
+      .layoutWeight(1)
+      .align(Alignment.TopStart)
+      .scrollBar(BarState.Off)
     }
     .width('100%')
-    .padding(16)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-  }
-}
-
-@CustomDialog
-struct ThemeSelectDialog {
-  private static readonly BUTTON_HEIGHT: number = 56;
-  private static readonly BOTTOM_RADIUS: number = 14;
-  controller?: CustomDialogController;
-  onClose?: () => void;
-  onSelectTheme?: (theme: string) => void;
-  @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
-
-  build() {
-    Column() {
-      // Title
-      Text($r('app.string.theme_select_title'))
-        .fontSize(18)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .fontWeight(FontWeight.Medium)
-        .margin({ top: 16, bottom: 16 })
-        .width('100%')
-        .textAlign(TextAlign.Center)
-
-
-      Column() {
-
-        Row() {
-          Text($r('app.string.theme_light'))
-            .fontSize(17)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .fontFamily('PingFang HK')
-            .fontWeight(400)
-            .layoutWeight(1)
-
-          if (this.themeState.getCurrentThemeType() === 'light') {
-            Image($r('app.media.ic_public_check'))
-              .width(24)
-              .height(24)
-              .fillColor(this.themeState.colors.buttonColorPrimaryDefault)
-          }
-        }
-        .width('100%')
-        .height(ThemeSelectDialog.BUTTON_HEIGHT)
-        .padding({ start: LengthMetrics.vp(16), end: LengthMetrics.vp(16) })
-        .onClick(() => {
-          this.onSelectTheme?.('light');
-          this.controller?.close();
-        })
-
-        Divider().height(0.4).color(this.themeState.colors.strokeColorPrimary).width('100%')
-
-
-        Row() {
-          Text($r('app.string.theme_dark'))
-            .fontSize(17)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .fontFamily('PingFang HK')
-            .fontWeight(400)
-            .layoutWeight(1)
-
-          if (this.themeState.getCurrentThemeType() === 'dark') {
-            Image($r('app.media.ic_public_check'))
-              .width(24)
-              .height(24)
-              .fillColor(this.themeState.colors.buttonColorPrimaryDefault)
-          }
-        }
-        .width('100%')
-        .height(ThemeSelectDialog.BUTTON_HEIGHT)
-        .padding({ left: 16, right: 16 })
-        .onClick(() => {
-          this.onSelectTheme?.('dark');
-          this.controller?.close();
-        })
-
-        Divider().height(0.4).color(this.themeState.colors.strokeColorPrimary).width('100%')
-
-
-        Row() {
-          Text($r('app.string.theme_system'))
-            .fontSize(17)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .fontFamily('PingFang HK')
-            .fontWeight(400)
-            .layoutWeight(1)
-
-          if (this.themeState.getCurrentThemeType() === 'system') {
-            Image($r('app.media.ic_public_check'))
-              .width(24)
-              .height(24)
-              .fillColor(this.themeState.colors.buttonColorPrimaryDefault)
-          }
-        }
-        .width('100%')
-        .height(ThemeSelectDialog.BUTTON_HEIGHT)
-        .padding({ left: 16, right: 16 })
-        .onClick(() => {
-          this.onSelectTheme?.('system');
-          this.controller?.close();
-        })
-      }
-      .width('100%')
-      .backgroundColor(this.themeState.colors.bgColorBubbleReciprocal)
-      .borderRadius(12)
-
-
-      Button($r('app.string.cancel'))
-        .width('100%')
-        .height(ThemeSelectDialog.BUTTON_HEIGHT)
-        .fontSize(17)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.themeState.colors.buttonColorPrimaryDefault)
-        .backgroundColor(this.themeState.colors.bgColorOperate)
-        .borderRadius(ThemeSelectDialog.BOTTOM_RADIUS)
-        .margin({ top: 12, bottom: 38 })
-        .onClick(() => {
-          this.onClose?.();
-          this.controller?.close();
-        })
-    }
-    .width('100%')
-    .padding(16)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .height('100%')
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 }
 
@@ -1407,217 +1153,141 @@ export struct ProfileDetailPage {
 
   build() {
     Column() {
-      // Header
-      this.buildHeader()
-      
-      // Profile Avatar and Name Section
-      this.buildProfileSection()
-      
-      // Profile Details List
-      this.buildDetailsList()
-    }
-    .width('100%')
-    .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
-  }
-
-  @Builder
-  private buildHeader() {
-    Row() {
-      BackButton({
-        leadingInset: 0,
+      PageNavBar({
+        title: $r('app.string.profile_details'),
         onBack: () => {
           this.onClose?.();
         }
       })
 
-      Text($r('app.string.profile_details'))
-        .fontSize(18)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .layoutWeight(1)
-        .textAlign(TextAlign.Center)
-
-      // Placeholder for right button
-      Row().width(44).height(44)
+      Column() {
+        this.buildAvatarItem()
+        this.buildDetailItem({
+          title: $r('app.string.profile_nickname'),
+          value: this.nickname,
+          clickable: true,
+          onClick: () => {
+            this.showNicknameEditDialog();
+          }
+        })
+        this.buildDetailItem({
+          title: $r('app.string.profile_account'),
+          value: this.loginState?.loginUserInfo?.userID || '',
+          clickable: false
+        })
+        this.buildDetailItem({
+          title: $r('app.string.profile_signature'),
+          value: this.displaySignature,
+          clickable: true,
+          onClick: () => {
+            this.showSignatureEditDialog();
+          }
+        })
+        this.buildDetailItem({
+          title: $r('app.string.profile_gender'),
+          value: this.displayGender,
+          clickable: true,
+          onClick: () => {
+            this.showGenderSelectDialog();
+          }
+        })
+        this.buildDetailItem({
+          title: $r('app.string.profile_birthday'),
+          value: this.displayBirthday || $r('app.string.unsetted'),
+          clickable: true,
+          onClick: () => {
+            this.showBirthdayPickerDialog();
+          },
+          showDivider: false
+        })
+      }
+      .width('100%')
+      .backgroundColor(this.themeState.colors.bgColorOperate)
     }
     .width('100%')
-    .height(56)
-    .padding({ left: 16, right: 16 })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .height('100%')
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 
   @Builder
-  private buildProfileSection() {
-    Column({ space: 16 }) {
-      // Avatar
-      Button() {
+  private buildAvatarItem() {
+    Column() {
+      Row() {
+        Text($r('app.string.profile_avatar'))
+          .fontSize(17)
+          .fontColor(this.themeState.colors.textColorPrimary)
+          .layoutWeight(1)
+
         Avatar({
           content: {
             type: AvatarContentType.Image,
             url: this.avatarURL,
             name: TextUtils.getAvatarLetter(this.getNickName()) || '',
           },
-          avatarSize: AvatarSize.XXL,
-          shape:AvatarShape.Round
+          avatarSize: 56 as AvatarSize,
+          shape: AvatarShape.RoundedRectangle
         })
+
+        Image($rawfile("settings_chevron.svg"))
+          .width(16)
+          .height(16)
+          .margin({ left: 4 })
       }
-      .backgroundColor(Color.Transparent)
+      .width('100%')
+      .height(80)
+      .padding({ left: 16, right: 16 })
       .onClick(() => {
         this.showAvatarPickerDialog();
       })
 
-      Text(this.getNickName())
-        .fontSize(20)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.themeState.colors.textColorPrimary)
+      Divider()
+        .strokeWidth(0.5)
+        .color(this.themeState.colors.strokeColorSecondary)
+        .margin({ left: 16, right: 16 })
     }
-    .width('100%')
-    .padding({ top: 40, bottom: 30 })
   }
 
   @Builder
-  private buildDetailsList() {
-    List() {
-      ListItem() {
-        this.buildDetailItem($r('app.string.profile_account'), this.loginState?.loginUserInfo?.userID || '', false)
-      }
-      .backgroundColor(this.themeState.colors.listColorDefault)
+  private buildDetailItem(params: DetailItemParams) {
+    Column() {
+      Row() {
+        Text(params.title)
+          .fontSize(17)
+          .fontColor(this.themeState.colors.textColorPrimary)
 
-      ListItem() {
-        this.buildDetailItem($r('app.string.profile_nickname'), this.nickname, true, () => {
-          this.showNicknameEditDialog();
-        })
-      }
-      .backgroundColor(this.themeState.colors.listColorDefault)
+        Text(params.value)
+          .fontSize(16)
+          .fontColor(this.themeState.colors.textColorSecondary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+          .textAlign(TextAlign.End)
+          .margin({ left: 16 })
 
-      ListItem() {
-        Row() {
-          Text($r('app.string.profile_signature'))
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .layoutWeight(1)
-
-          Text(this.displaySignature)
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorSecondary)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-          Image($rawfile("basecomponent/common_forward_icon.svg"))
-            .width(14)
-            .height(14)
-            .fillColor(this.themeState.colors.textColorSecondary)
-            .margin({ left: 8 })
+        if (params.clickable) {
+          Image($rawfile("settings_chevron.svg"))
+            .width(16)
+            .height(16)
+            .margin({ left: 4 })
         }
-        .width('100%')
-        .height(56)
-        .padding({ left: 16, right: 16 })
-        .onClick(() => {
-          this.showSignatureEditDialog();
-        })
       }
-      .backgroundColor(this.themeState.colors.listColorDefault)
-
-      ListItem() {
-        Row() {
-          Text($r('app.string.profile_gender'))
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .layoutWeight(1)
-
-          Text(this.displayGender)
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorSecondary)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-          Image($rawfile("basecomponent/common_forward_icon.svg"))
-            .width(14)
-            .height(14)
-            .fillColor(this.themeState.colors.textColorSecondary)
-            .margin({ left: 8 })
+      .width('100%')
+      .height(56)
+      .padding({ left: 16, right: 16 })
+      .onClick(() => {
+        if (params.clickable && params.onClick) {
+          params.onClick();
         }
-        .width('100%')
-        .height(56)
-        .padding({ left: 16, right: 16 })
-        .onClick(() => {
-          this.showGenderSelectDialog();
-        })
-      }
-      .backgroundColor(this.themeState.colors.listColorDefault)
+      })
 
-      ListItem() {
-        Row() {
-          Text($r('app.string.profile_birthday'))
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .layoutWeight(1)
-
-          Text(this.displayBirthday||$r('app.string.unsetted'))
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorSecondary)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-          Image($rawfile("basecomponent/common_forward_icon.svg"))
-            .width(14)
-            .height(14)
-            .fillColor(this.themeState.colors.textColorSecondary)
-            .margin({ left: 8 })
-        }
-        .width('100%')
-        .height(56)
-        .padding({ left: 16, right: 16 })
-        .onClick(() => {
-          this.showBirthdayPickerDialog();
-        })
-      }
-      .backgroundColor(this.themeState.colors.listColorDefault)
-    }
-    .width('100%')
-    .layoutWeight(1)
-    .backgroundColor(this.themeState.colors.bgColorDefault)
-    .divider({
-      strokeWidth: 0.5,
-      color: this.themeState.colors.strokeColorPrimary,
-      startMargin: 16,
-      endMargin: 16
-    })
-  }
-
-  @Builder
-  private buildDetailItem(title: Resource, value: string, clickable: boolean, onClick?: () => void) {
-    Row() {
-      Text(title)
-        .fontSize(16)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .layoutWeight(1)
-
-      Text(value)
-        .fontSize(16)
-        .fontColor(this.themeState.colors.textColorSecondary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .key(`detail_value_${value}`) // Add unique key to force re-render
-
-      if (clickable) {
-        Image($rawfile("basecomponent/common_forward_icon.svg"))
-          .width(14)
-          .height(14)
-          .fillColor(this.themeState.colors.textColorSecondary)
-          .margin({ left: 8 })
+      if (params.showDivider !== false) {
+        Divider()
+          .strokeWidth(0.5)
+          .color(this.themeState.colors.strokeColorSecondary)
+          .margin({ left: 16, right: 16 })
       }
     }
-    .width('100%')
-    .height(56)
-    .padding({ left: 16, right: 16 })
-    .onClick(() => {
-      if (clickable && onClick) {
-        onClick();
-      }
-    })
   }
 
   private getNickName(): string {
@@ -1795,18 +1465,21 @@ export struct ProfileDetailPage {
   onUpdateSignatureSuccess(newSignature: string): void {
     this.selfSignature = newSignature;
     this.notifyProfileUpdated();
+    this.displaySignature = newSignature;
     Toast.show($r('app.string.update_profile_success'), ToastType.Success, this.getUIContext(), 2000);
   }
 
   onUpdateGenderSuccess(newGender: Gender): void {
     this.gender = newGender;
     this.notifyProfileUpdated();
+    this.displayGender = this.getGenderTextFromValue(newGender);
     Toast.show($r('app.string.update_profile_success'), ToastType.Success, this.getUIContext(), 2000);
   }
 
   onUpdateBirthdaySuccess(newBirthday: number): void {
     this.birthday = newBirthday;
     this.notifyProfileUpdated();
+    this.displayBirthday = this.getBirthdayTextFromValue(newBirthday);
     Toast.show($r('app.string.update_profile_success'), ToastType.Success, this.getUIContext(), 2000);
   }
 
@@ -1896,7 +1569,6 @@ export struct ProfileDetailPage {
       customStyle: true,
       maskColor: 'rgba(0, 0, 0, 0.6)',
       autoCancel: true,
-      levelMode: LevelMode.EMBEDDED,
       immersiveMode: ImmersiveMode.EXTEND,
       cancel: () => {
         console.log('[ProfileDetailDialog] Avatar picker dialog cancelled');

@@ -133,6 +133,10 @@
       "value": "To Text"
     },
     {
+      "name": "message_input_transcribe_glyph",
+      "value": "Aa"
+    },
+    {
       "name": "voice_transcription_send_original_voice",
       "value": "Original"
     },
@@ -147,6 +151,18 @@
     {
       "name": "menu_video_call",
       "value": "Video Call"
+    },
+    {
+      "name": "message_input_group_call_in_progress",
+      "value": "There is already an ongoing call in this group"
+    },
+    {
+      "name": "message_input_send_failed",
+      "value": "Failed to send"
+    },
+    {
+      "name": "voice_auto_stop_countdown",
+      "value": "%ss until recording stops"
     }
   ]
 }

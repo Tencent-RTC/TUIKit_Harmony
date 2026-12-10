@@ -60,38 +60,37 @@ export struct ContactList {
 
 
   @Builder
-  ManagementItemBuilder(iconRes: string, title: Resource, badgeKind: ManagementBadgeKind, onTap: () => void, showDivider: boolean) {
+  ManagementItemBuilder(iconRes: string, iconColor: string, title: Resource, badgeKind: ManagementBadgeKind, onTap: () => void) {
     Column() {
       Row() {
         Image($rawfile(iconRes))
           .width(40)
           .height(40)
+          .backgroundColor(iconColor)
+          .borderRadius(6)
           .margin({ right: 12 })
 
         Text(title)
-          .fontSize(16)
+          .fontSize(17)
           .fontColor(this.themeState.colors.textColorPrimary)
-          .fontFamily('PingFang SC')
           .layoutWeight(1)
 
         if (this.resolveBadgeCount(badgeKind) > 0) {
           BadgeControl({
             text: this.resolveBadgeCount(badgeKind).toString(),
-            type: BadgeType.Text
+            type: badgeKind === ManagementBadgeKind.GROUP_APPLICATION ? BadgeType.Dot : BadgeType.Text
           })
         }
       }
       .width('100%')
-      .height(64)
+      .height(56)
       .padding({ left: 16, right: 16 })
       .onClick(onTap)
 
-      if (showDivider) {
-        Divider()
-          .color(this.themeState.colors.strokeColorSecondary)
-          .strokeWidth(0.5)
-          .margin({ left: 68, right: 16 })
-      }
+      Divider()
+        .color(this.themeState.colors.strokeColorSecondary)
+        .strokeWidth(0.5)
+        .margin({ left: 68 })
     }
   }
 
@@ -110,46 +109,46 @@ export struct ContactList {
     Column() {
       this.ManagementItemBuilder(
         'contactlist/ic_new_contacts.svg',
+        this.themeState.colors.tagColorLevel2,
         $r('app.string.new_contacts'),
         ManagementBadgeKind.FRIEND_APPLICATION,
         () => {
           console.info('Navigate to new contacts page');
           this.showFriendApplicationDialogInternal();
-        },
-        true
+        }
       )
 
       this.ManagementItemBuilder(
         'contactlist/ic_group_notification.svg',
+        this.themeState.colors.tagColorLevel1,
         $r('app.string.new_group_requests'),
         ManagementBadgeKind.GROUP_APPLICATION,
         () => {
           console.info('Navigate to new group requests page');
           this.showGroupApplicationDialogInternal();
-        },
-        true
+        }
       )
 
       this.ManagementItemBuilder(
         'contactlist/ic_my_group.svg',
+        this.themeState.colors.buttonColorPrimaryDefault,
         $r('app.string.my_group'),
         ManagementBadgeKind.NONE,
         () => {
           console.info('Navigate to my groups');
           this.showGroupListDialogInternal();
-        },
-        true
+        }
       )
 
       this.ManagementItemBuilder(
         'contactlist/ic_blacklist.svg',
+        this.themeState.colors.tagColorLevel4,
         $r('app.string.the_blacklist'),
         ManagementBadgeKind.NONE,
         () => {
           console.info('Navigate to blacklist management');
           this.showBlackListDialogInternal();
-        },
-        false
+        }
       )
     }
     .margin({ left: 0, right: 0 })

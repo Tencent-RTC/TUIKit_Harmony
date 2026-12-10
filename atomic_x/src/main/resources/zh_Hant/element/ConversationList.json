@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "no_content_title",
+      "value": "暫無內容"
+    },
+    {
       "name": "no_messages_title",
       "value": "沒有訊息"
     },
@@ -59,6 +63,10 @@
     {
       "name": "delete_conversation_title",
       "value": "刪除會話"
+    },
+    {
+      "name": "delete_conversation_sheet_title",
+      "value": "刪除該聊天？\n此會話及聊天記錄將全部被刪除"
     },
     {
       "name": "delete_conversation_confirm",

@@ -25,6 +25,7 @@ import {
 import { GroupNameEditDialog } from '../dialog/GroupSettingDialogs';
 import { AtomicCallEventPublisher } from '../../common/AtomicCallEventPublisher';
 import { ChatBackgroundPickerDialog } from './ChatBackgroundPicker';
+import { ImmersiveMode, LevelMode } from '@kit.ArkUI';
 
 @CustomDialog
 export struct C2CSettingDialog {
@@ -103,9 +104,12 @@ export struct C2CChatSetting {
         this.handleRemarkSave(newRemark);
       }
     }),
-    alignment: DialogAlignment.Bottom,
+    alignment: DialogAlignment.Center,
     customStyle: true,
-    autoCancel: true
+    maskColor: Color.Transparent,
+    autoCancel: false,
+    levelMode: LevelMode.EMBEDDED,
+    immersiveMode: ImmersiveMode.EXTEND
   });
 
   aboutToAppear(): void {
@@ -153,8 +157,8 @@ export struct C2CChatSetting {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorTopBar)
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 
   @Builder
@@ -185,6 +189,8 @@ export struct C2CChatSetting {
     Stack() {
       Row() {
         BackButton({
+          leadingInset: 12,
+          buttonHeight: 44,
           onBack: () => {
             if (this.onClose) {
               this.onClose();
@@ -197,24 +203,19 @@ export struct C2CChatSetting {
         })
       }
       .width('100%')
-      .height(56)
+      .height(44)
       .justifyContent(FlexAlign.Start)
       .alignItems(VerticalAlign.Center)
 
       Text($r('app.string.chatsetting_contact_info_title'))
-        .fontSize(18)
-        .fontWeight(600)
-        .fontFamily('SF Pro Display')
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
         .fontColor(this.themeState.colors.textColorPrimary)
         .align(Alignment.Center)
     }
     .width('100%')
-    .height(56)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-
-    Divider()
-      .height(0.5)
-      .color(this.themeState.colors.strokeColorSecondary)
+    .height(44)
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
   }
 
   @Builder
@@ -317,7 +318,7 @@ export struct C2CChatSetting {
       Blank()
 
       Row({ space: 8 }) {
-        Text(this.c2cState?.remark || this.c2cState?.nickname || this.c2cStore?.userID || '')
+        Text(this.c2cState?.remark || $r('app.string.chatsetting_not_set'))
           .fontSize(17)
           .fontWeight(400)
           .fontFamily('SF Pro Text')
@@ -453,10 +454,12 @@ export struct C2CChatSetting {
           this.c2cState = this.c2cStore?.state;
         }
       }),
-      alignment: DialogAlignment.Bottom,
+      alignment: DialogAlignment.Center,
       customStyle: true,
-      maskColor: 'rgba(0, 0, 0, 0.6)',
-      autoCancel: true
+      maskColor: Color.Transparent,
+      autoCancel: false,
+      levelMode: LevelMode.EMBEDDED,
+      immersiveMode: ImmersiveMode.EXTEND
     });
     this.chatBackgroundDialogController.open();
   }
@@ -611,9 +614,12 @@ export struct C2CChatSetting {
           this.handleRemarkSave(newRemark);
         }
       }),
-      alignment: DialogAlignment.Bottom,
+      alignment: DialogAlignment.Center,
       customStyle: true,
-      autoCancel: true
+      maskColor: Color.Transparent,
+      autoCancel: false,
+      levelMode: LevelMode.EMBEDDED,
+      immersiveMode: ImmersiveMode.EXTEND
     });
 
     this.remarkEditDialogController.open();
@@ -647,7 +653,8 @@ export struct C2CChatSetting {
       () => {
         this.performClearHistory();
       },
-      this.getUIContext()
+      this.getUIContext(),
+      true
     );
   }
 

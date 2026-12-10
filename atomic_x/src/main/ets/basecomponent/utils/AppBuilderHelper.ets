@@ -39,7 +39,7 @@ export class AppBuilderConfig {
   private static instance: AppBuilderConfig | null = null;
   private static configLoaded: boolean = false;
   public themeMode: ThemeMode = ThemeMode.system;
-  public primaryColor: string = '#1C66E5';
+  public primaryColor: string = '#07C160';
   public messageAlignment: MessageAlignment = MessageAlignment.TWO_SIDED;
   public messageActionList: MessageAction[] = [MessageAction.COPY, MessageAction.RECALL, MessageAction.DELETE];
   public enableCreateConversation: boolean = true;

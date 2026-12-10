@@ -367,7 +367,7 @@ export struct MessageActionDialog {
       configuredActions.push({
         text: $r('app.string.action_convert_to_text'),
         action: 'convertToText',
-        icon: $rawfile('messagelist/icon_extion_convert_to_text.svg')
+        icon: $rawfile('messagelist/menu_convert_to_text.svg')
       });
     }
 

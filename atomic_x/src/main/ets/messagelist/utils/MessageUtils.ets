@@ -1,8 +1,9 @@
 import { MessageInfo, MessageType, MessageStatus, TextMessagePayload, AudioMessagePayload, CustomMessagePayload, StreamMessagePayload, TipsMessagePayload, GroupTipsInfo, JoinGroup, InviteToGroup, QuitGroup, KickedFromGroup, SetGroupAdmin, CancelGroupAdmin, ChangeGroupName, ChangeGroupAvatar, ChangeGroupNotification, ChangeGroupIntroduction, ChangeGroupOwner, ChangeGroupMuteAll, ChangeJoinGroupApproval, ChangeInviteToGroupApproval, MuteGroupMember, PinGroupMessage, UnpinGroupMessage } from '@tencentcloud/atomicxcore';
-import { ConversationType } from '@tencentcloud/atomicxcore';
+import { ConversationType, LoginStore } from '@tencentcloud/atomicxcore';
 import { GroupJoinOption, GroupInviteOption } from '@tencentcloud/atomicxcore';
 import { GroupMember } from '@tencentcloud/atomicxcore';
 import { CallingMessageDataProvider } from './CallingMessageDataProvider';
+import { CustomMessageRendererRegistry } from '../config/CustomMessageRendererRegistry';
 import { TypingMessageProtocol } from '../typing/TypingIndicatorController';
 import TextUtils from '../../basecomponent/utils/TextUtils';
 
@@ -69,29 +70,21 @@ export class MessageUtils {
 
   static getRecallDisplayString(message: MessageInfo): string | Resource {
     const revokeReason = message.revokeReason ?? '';
-    if (message.conversationType === ConversationType.GROUP) {
+    let recallResource: Resource;
+    if (MessageUtils.isRevokedBySelf(message)) {
+      recallResource = $r('app.string.message_tips_you_recall');
+    } else if (message.conversationType === ConversationType.GROUP) {
       const revokerName = MessageUtils.revokerDisplayName(message);
-      if (revokerName.length > 0) {
-        if (revokeReason.length > 0) {
-          return `${revokerName}${MessageUtils.resourceToString($r('app.string.message_tips_recall'))}: ${revokeReason}`;
-        }
-        return $r('app.string.message_tips_recall_format', revokerName);
-      }
-      if (revokeReason.length > 0) {
-        return `${MessageUtils.resourceToString($r('app.string.message_tips_normal_recall'))}: ${revokeReason}`;
-      }
-      return $r('app.string.message_tips_normal_recall');
-    }
-    if (message.isSentBySelf) {
-      if (revokeReason.length > 0) {
-        return `${MessageUtils.resourceToString($r('app.string.message_tips_you_recall'))}: ${revokeReason}`;
-      }
-      return $r('app.string.message_tips_you_recall');
+      recallResource = revokerName.length > 0
+        ? $r('app.string.message_tips_recall_format', revokerName)
+        : $r('app.string.message_tips_normal_recall');
+    } else {
+      recallResource = $r('app.string.message_tips_others_recall');
     }
     if (revokeReason.length > 0) {
-      return `${MessageUtils.resourceToString($r('app.string.message_tips_others_recall'))}: ${revokeReason}`;
+      return `${MessageUtils.resourceToString(recallResource)}: ${revokeReason}`;
     }
-    return $r('app.string.message_tips_others_recall');
+    return recallResource;
   }
 
   static getSystemInfoDisplayString(tips?: GroupTipsInfo): string | Resource {
@@ -211,6 +204,9 @@ export class MessageUtils {
     if (!messageInfo) {
       return '';
     }
+    if (messageInfo.status === MessageStatus.REVOKED) {
+      return MessageUtils.getRecallDisplayString(messageInfo);
+    }
 
     switch (messageInfo.messageType) {
       case MessageType.TEXT: {
@@ -251,15 +247,19 @@ export class MessageUtils {
             }
             return $r('app.string.message_tips_unsupport_custom');
           }
+          const businessID = customInfo['businessID'];
+          if (typeof businessID === 'string') {
+            const summary = CustomMessageRendererRegistry.getSummary(businessID);
+            if (summary !== undefined) {
+              return summary(dataStr);
+            }
+          }
           return $r('app.string.message_tips_unsupport_custom');
         } catch (e) {
           return $r('app.string.message_tips_unsupport_custom');
         }
       }
       case MessageType.TIPS: {
-        if (messageInfo.status === MessageStatus.REVOKED) {
-          return MessageUtils.getRecallDisplayString(messageInfo);
-        }
         const tipsPayload = messageInfo.messagePayload as TipsMessagePayload | undefined;
         const tipsList = tipsPayload?.groupTips;
         if (tipsList && tipsList.length > 0) {
@@ -355,20 +355,29 @@ export class MessageUtils {
     return member.userID;
   }
 
+  private static isRevokedBySelf(message: MessageInfo): boolean {
+    const revokerUserID = (message.revokerInfo?.userID ?? '').trim();
+    const loginUserID = (LoginStore.shared().state.loginUserInfo?.userID ?? '').trim();
+    if (revokerUserID.length > 0 && loginUserID.length > 0) {
+      return revokerUserID === loginUserID;
+    }
+    return message.isSentBySelf === true;
+  }
+
   private static revokerDisplayName(message: MessageInfo): string {
     const revoker = message.revokerInfo;
     if (!revoker) {
       return '';
     }
-    if (revoker.nickname && revoker.nickname.length > 0) {
+    if (revoker.nickname && revoker.nickname.trim().length > 0) {
       return revoker.nickname;
     }
-    return revoker.userID ?? '';
+    return (revoker.userID ?? '').trim();
   }
 
   private static resourceToString(resource: Resource): string {
     try {
-      return getContext().resourceManager.getStringSync(resource.id);
+      return TextUtils.getResourceString(resource);
     } catch (e) {
       return '';
     }
@@ -417,30 +426,6 @@ export class MessageUtils {
       message.messageType !== MessageType.TIPS;
   }
 
-  static getReadReceiptIconResource(message: MessageInfo): Resource {
-    const isGroup = message.conversationType === ConversationType.GROUP;
-
-    if (!isGroup) {
-      const peerRead = message.readReceiptInfo?.isPeerRead === true;
-      return peerRead ? $rawfile('messagelist/msg_status_all_people_read.svg') :
-        $rawfile('messagelist/msg_status_send_succ.svg');
-    }
-
-    const readCount = message.readReceiptInfo?.readCount ?? 0;
-    const unreadCount = message.readReceiptInfo?.unreadCount ?? 0;
-    const totalCount = readCount + unreadCount;
-
-    if (readCount === 0) {
-      return $rawfile('messagelist/msg_status_send_succ.svg');
-    }
-
-    if (readCount === totalCount && totalCount > 0) {
-      return $rawfile('messagelist/msg_status_all_people_read.svg');
-    }
-
-    return $rawfile('messagelist/msg_status_some_people_read.svg');
-  }
-
   static getReadReceiptLabelInfo(message: MessageInfo): ReadReceiptLabelInfo | null {
     const isGroup = message.conversationType === ConversationType.GROUP;
 
@@ -465,9 +450,9 @@ export class MessageUtils {
     if (readCount > 0) {
       try {
         const template = getContext().resourceManager.getStringSync($r('app.string.read_receipt_n_person_read').id);
-        return new ReadReceiptLabelInfo(template.replace('%d', readCount.toString()), true);
+        return new ReadReceiptLabelInfo(template.replace('%d', readCount.toString()), false);
       } catch (e) {
-        return new ReadReceiptLabelInfo(`${readCount}`, true);
+        return new ReadReceiptLabelInfo(`${readCount}`, false);
       }
     }
     return new ReadReceiptLabelInfo(
@@ -498,6 +483,11 @@ export class MessageUtils {
       stateObj.set('downloadProgress', message.downloadMediaProgress);
       stateObj.set('extensionListLength', message.extensionList?.length);
       stateObj.set('reactionListLength', message.reactionList?.length);
+      if (message.status === MessageStatus.REVOKED) {
+        stateObj.set('revokerUserID', message.revokerInfo?.userID);
+        stateObj.set('revokerNickname', message.revokerInfo?.nickname);
+        stateObj.set('revokeReason', message.revokeReason);
+      }
       if (message.quoteInfo) {
         stateObj.set('quoteMsgID', message.quoteInfo.msgID);
         stateObj.set('quoteStatus', message.quoteInfo.status);

@@ -68,8 +68,8 @@ export struct EmojiPicker {
     }
     .width('100%')
     .height(this.panelHeight + this.bottomSafeHeight)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius({ topLeft: 12, topRight: 12 })
+    .backgroundColor(this.themeState.colors.bgColorBottomBar)
+    .borderRadius(0)
     .padding({
       top: 12,
       left: 16,
@@ -299,11 +299,11 @@ export struct EmojiPicker {
           .height(18)
           .fillColor(this.themeState.colors.textColorPrimary)
       }
-      .width(40)
-      .height(30)
+      .width(56)
+      .height(40)
       .padding(6)
-      .backgroundColor(this.themeState.colors.buttonColorSecondaryDefault)
-      .borderRadius(15)
+      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .borderRadius(4)
       .margin({ right: 10 })
       .onClick(() => {
         if (this.onDeleteClick) {
@@ -315,9 +315,9 @@ export struct EmojiPicker {
         .fontSize(14)
         .fontColor(this.themeState.colors.textColorButton)
         .backgroundColor(this.themeState.colors.buttonColorPrimaryDefault)
-        .borderRadius(15)
-        .width(50)
-        .height(30)
+        .borderRadius(4)
+        .width(56)
+        .height(40)
         .padding(0)
         .onClick(() => {
           if (this.onSendClick) {

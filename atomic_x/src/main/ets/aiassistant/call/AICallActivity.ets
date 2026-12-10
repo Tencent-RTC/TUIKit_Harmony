@@ -8,20 +8,22 @@ import { VoiceOrbLevel, VoiceOrbView } from './ui/VoiceOrbView';
 
 interface AICallPageArgs {
   robotUserId: string;
+  robotName: string;
 }
 
 @Builder
 function AICallPageBuilder(args: Object) {
   AICallPage({
     robotUserId: (args as AICallPageArgs).robotUserId,
+    robotName: (args as AICallPageArgs).robotName,
     onClose: () => {
       AtomicxNavigator.pop();
     }
   })
 }
 
-export function pushAICallPage(robotUserId: string): boolean {
-  const args: AICallPageArgs = { robotUserId: robotUserId };
+export function pushAICallPage(robotUserId: string, robotName: string = ''): boolean {
+  const args: AICallPageArgs = { robotUserId: robotUserId, robotName: robotName };
   return AtomicxNavigator.push(wrapBuilder(AICallPageBuilder), args);
 }
 
@@ -29,10 +31,12 @@ export function pushAICallPage(robotUserId: string): boolean {
 export struct AICallActivity {
   dialogController: CustomDialogController;
   robotUserId: string = '';
+  robotName: string = '';
 
   build() {
     AICallPage({
       robotUserId: this.robotUserId,
+      robotName: this.robotName,
       onClose: () => {
         this.dialogController.close();
       }
@@ -42,21 +46,17 @@ export struct AICallActivity {
 
 @Component
 struct AICallPage {
-  private static readonly ORB_SIZE_FULL: number = 280;
-  private static readonly ORB_SIZE_COMPACT: number = 72;
-  private static readonly ORB_LAYOUT_ANIM_MS: number = 320;
+  private static readonly ORB_SIZE: number = 275;
   private static readonly BACKGROUND: string = '#121417';
   private static readonly BUTTON_BACKGROUND: string = '#1FFFFFFF';
   private static readonly HANGUP_BACKGROUND: string = '#FF5A5F';
   robotUserId: string = '';
+  robotName: string = '';
   onClose?: () => void;
   @State private orbState: AICallState = AICallState.IDLE;
   @State private statusText: Resource = $r('app.string.uikit_ai_call_listening');
   @State private isMuted: boolean = false;
-  @State private subtitleVisible: boolean = true;
-  @State private showingTranscriptPanel: boolean = false;
   @State private latestEntries: TranscriptEntry[] = [];
-  @State private orbSize: number = AICallPage.ORB_SIZE_FULL;
   private orbLevel: VoiceOrbLevel = new VoiceOrbLevel();
   private controller?: AICallController;
   private currentState: AICallState = AICallState.IDLE;
@@ -115,62 +115,62 @@ struct AICallPage {
   build() {
     Stack() {
       Column() {
-        Stack() {
-          Text($r('app.string.uikit_ai_call_mode_free'))
-            .fontSize(14)
-            .fontColor(Color.White)
-            .height(32)
-            .padding({ left: 14, right: 14 })
-            .borderRadius(16)
-            .backgroundColor(AICallPage.BUTTON_BACKGROUND)
-        }
-        .width('100%')
-        .height(56)
+        Text(this.robotName)
+          .fontSize(17)
+          .fontColor(Color.White)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .height(44)
+          .padding({ left: 24, right: 24 })
 
-        Stack() {
-          VoiceOrbView({ state: this.orbState, level: this.orbLevel })
-            .width(this.orbSize)
-            .height(this.orbSize)
-        }
-        .width('100%')
-        .layoutWeight(this.showingTranscriptPanel ? 0 : 1)
+        Text($r('app.string.uikit_ai_call_mode_free'))
+          .fontSize(12)
+          .fontColor('#B8BDC4')
+          .height(24)
+          .padding({ left: 12, right: 12 })
+          .borderRadius(12)
+          .backgroundColor(AICallPage.BUTTON_BACKGROUND)
+          .margin({ top: 8 })
 
-        if (this.showingTranscriptPanel) {
-          TranscriptView({ entries: this.latestEntries })
-            .width('100%')
-            .layoutWeight(1.4)
-        }
+        VoiceOrbView({ state: this.orbState, level: this.orbLevel })
+          .width(AICallPage.ORB_SIZE)
+          .height(AICallPage.ORB_SIZE)
+          .margin({ top: 54 })
 
         Text(this.statusText)
-          .fontSize(14)
-          .fontColor('#B8BDC4')
+          .fontSize(17)
+          .fontColor('#F2F4F6')
           .textAlign(TextAlign.Center)
           .width('100%')
-          .margin({ bottom: 32 })
+          .margin({ top: -12 })
 
-        Row({ space: 16 }) {
-          this.CallButton(this.isMuted ? $rawfile('aiassistant/ic_call_mic_off.svg') :
-            $rawfile('aiassistant/ic_call_mic.svg'), AICallPage.BUTTON_BACKGROUND, () => {
-            this.onMicClicked();
-          })
-          this.CallButton(this.subtitleVisible ? $rawfile('aiassistant/ic_call_subtitle.svg') :
-            $rawfile('aiassistant/ic_call_subtitle_off.svg'), AICallPage.BUTTON_BACKGROUND, () => {
-            this.toggleSubtitle();
-          })
-          this.CallButton($rawfile('aiassistant/ic_call_hangup.svg'), AICallPage.HANGUP_BACKGROUND, () => {
-            this.finish();
-          })
+        TranscriptView({ entries: this.latestEntries })
+          .width('100%')
+          .layoutWeight(1)
+          .margin({ top: 8 })
+
+        Row() {
+          this.CallButton(this.isMuted ? $rawfile('aiassistant/ic_call_mic.svg') :
+            $rawfile('aiassistant/ic_call_mic_off.svg'),
+            this.isMuted ? $r('app.string.uikit_ai_call_unmute') : $r('app.string.uikit_ai_call_mute'),
+            AICallPage.BUTTON_BACKGROUND, () => {
+              this.onMicClicked();
+            })
+          this.CallButton($rawfile('aiassistant/ic_call_hangup.svg'), $r('app.string.uikit_ai_call_hangup'),
+            AICallPage.HANGUP_BACKGROUND, () => {
+              this.finish();
+            })
         }
         .width('100%')
-        .justifyContent(FlexAlign.Center)
-        .padding({ left: 24, right: 24 })
+        .justifyContent(FlexAlign.SpaceBetween)
+        .padding({ left: 56, right: 56 })
 
         Text($r('app.string.uikit_ai_call_disclaimer'))
-          .fontSize(11)
+          .fontSize(12)
           .fontColor('#6E747C')
           .textAlign(TextAlign.Center)
           .width('100%')
-          .margin({ top: 12, bottom: 16 })
+          .margin({ top: 20, bottom: 12 })
       }
       .width('100%')
       .height('100%')
@@ -182,18 +182,25 @@ struct AICallPage {
   }
 
   @Builder
-  CallButton(icon: Resource, background: string, action: () => void) {
-    Stack() {
-      Image(icon)
-        .width(24)
-        .height(24)
-        .objectFit(ImageFit.Contain)
+  CallButton(icon: Resource, label: Resource, background: string, action: () => void) {
+    Column() {
+      Stack() {
+        Image(icon)
+          .width(28)
+          .height(28)
+          .objectFit(ImageFit.Contain)
+      }
+      .width(68)
+      .height(68)
+      .borderRadius(34)
+      .backgroundColor(background)
+      .onClick(action)
+
+      Text(label)
+        .fontSize(12)
+        .fontColor('#8A9099')
+        .margin({ top: 8 })
     }
-    .width(56)
-    .height(56)
-    .borderRadius(28)
-    .backgroundColor(background)
-    .onClick(action)
   }
 
   private finish(): void {
@@ -243,7 +250,6 @@ struct AICallPage {
       },
       onTranscriptChanged: (entries: TranscriptEntry[]): void => {
         this.latestEntries = entries;
-        this.applySubtitleVisibility();
       },
       onAudioLevel: (level: number): void => {
         this.orbLevel.set(level);
@@ -288,26 +294,6 @@ struct AICallPage {
     this.isMuted = !this.isMuted;
     this.controller?.setMuted(this.isMuted);
     this.renderState(this.currentState);
-  }
-
-  private toggleSubtitle(): void {
-    this.subtitleVisible = !this.subtitleVisible;
-    this.applySubtitleVisibility();
-  }
-
-  private shouldShowTranscriptPanel(): boolean {
-    return this.subtitleVisible && this.latestEntries.some((entry: TranscriptEntry) => entry.text.trim().length > 0);
-  }
-
-  private applySubtitleVisibility(): void {
-    const showPanel = this.shouldShowTranscriptPanel();
-    if (showPanel === this.showingTranscriptPanel) {
-      return;
-    }
-    this.getUIContext().animateTo({ duration: AICallPage.ORB_LAYOUT_ANIM_MS, curve: Curve.FastOutSlowIn }, () => {
-      this.showingTranscriptPanel = showPanel;
-      this.orbSize = showPanel ? AICallPage.ORB_SIZE_COMPACT : AICallPage.ORB_SIZE_FULL;
-    });
   }
 
   private renderState(state: AICallState): void {

@@ -3,6 +3,7 @@ import { shouldHideCallingMessage } from '../cells/CallMessageView';
 import { CallingMessageDataProvider, CallParticipantType } from '../utils/CallingMessageDataProvider';
 import { ChatbotMessageProtocol, ChatbotMessageSource } from '../../chatbot/ChatbotMessageProtocol';
 import { TypingMessageProtocol } from '../typing/TypingIndicatorController';
+import { CustomMessageRendererRegistry } from '../config/CustomMessageRendererRegistry';
 
 const GROUP_CREATE_BUSINESS_ID: string = 'group_create';
 
@@ -31,8 +32,35 @@ export class MessageItemDisplayPolicy {
     return TypingMessageProtocol.isTypingMessage(message);
   }
 
+  static customBusinessID(message: MessageInfo): string {
+    const payload = message.messagePayload as CustomMessagePayload | undefined;
+    if (!payload?.customData) {
+      return '';
+    }
+    try {
+      const value = JSON.parse(payload.customData) as Record<string, Object>;
+      const businessID = value['businessID'];
+      return typeof businessID === 'string' ? businessID : '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  static isRegisteredSystemTip(message: MessageInfo): boolean {
+    return message.messageType === MessageType.CUSTOM &&
+      CustomMessageRendererRegistry.getSystemTip(MessageItemDisplayPolicy.customBusinessID(message)) !== undefined;
+  }
+
+  static isRegisteredCustomCard(message: MessageInfo): boolean {
+    return message.messageType === MessageType.CUSTOM &&
+      CustomMessageRendererRegistry.get(MessageItemDisplayPolicy.customBusinessID(message)) !== undefined;
+  }
+
   static isBusinessCustomMessage(message: MessageInfo): boolean {
     if (message.messageType !== MessageType.CUSTOM) {
+      return false;
+    }
+    if (MessageItemDisplayPolicy.isRegisteredSystemTip(message)) {
       return false;
     }
     if (MessageItemDisplayPolicy.isGroupCreatedMessage(message)) {

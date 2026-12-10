@@ -17,19 +17,15 @@ interface SearchPageArgs {
 function SearchPageBuilder(args: Object) {
   SearchListPage({
     onContactSelect: (contact: FriendSearchInfo) => {
-      AtomicxNavigator.pop();
       (args as SearchPageArgs).onContactSelect?.(contact);
     },
     onGroupSelect: (group: GroupSearchInfo) => {
-      AtomicxNavigator.pop();
       (args as SearchPageArgs).onGroupSelect?.(group);
     },
     onMessageSelect: (message: MessageSearchResultItem) => {
-      AtomicxNavigator.pop();
       (args as SearchPageArgs).onMessageSelect?.(message);
     },
     onConversationSelect: (message: MessageSearchResultItem) => {
-      AtomicxNavigator.pop();
       (args as SearchPageArgs).onConversationSelect?.(message);
     },
     onBack: () => {
@@ -38,7 +34,7 @@ function SearchPageBuilder(args: Object) {
     onRegisterBackHandler: (handler: () => boolean) => {
       (args as SearchPageArgs).backHolder.handler = handler;
     },
-    topInset: 8
+    topInset: 0
   })
 }
 
@@ -65,7 +61,7 @@ function SearchPageBuilder(args: Object) {
  */
 @Component
 export struct SearchBar {
-  private static readonly SEARCH_HEIGHT: number = 40;
+  private static readonly SEARCH_HEIGHT: number = 36;
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
   private searchDialogController: CustomDialogController | null = null;
   
@@ -87,27 +83,28 @@ export struct SearchBar {
     Row() {
       Row() {
         Image($rawfile('search/search_icon.svg'))
-          .width(20)
-          .height(20)
+          .width(18)
+          .height(18)
           .fillColor(this.themeState.colors.textColorTertiary)
-          .margin({ right: 8 })
+          .margin({ right: 6 })
 
         Text($r('app.string.search_placeholder'))
-          .fontSize(14)
+          .fontSize(16)
           .fontColor(this.themeState.colors.textColorTertiary)
       }
       .width('100%')
       .height(SearchBar.SEARCH_HEIGHT)
-      .borderRadius(10)
+      .borderRadius(6)
       .backgroundColor(this.themeState.colors.bgColorInput)
-      .padding({ left: 12, right: 12 })
+      .justifyContent(FlexAlign.Center)
+      .alignItems(VerticalAlign.Center)
       .onClick(() => {
         this.openSearch();
       })
     }
     .width('100%')
-    .padding({ left: 16, right: 16 })
-    .margin({ top: 8, bottom: 8 })
+    .padding({ left: 8, right: 8 })
+    .margin({ top: 0, bottom: 8 })
   }
 
   /**
@@ -190,7 +187,8 @@ export struct SearchBar {
           // Close dialog when back button is pressed
           this.searchDialogController?.close();
           this.searchDialogController = null;
-        }
+        },
+        topInset: 0
       })
     }
     .width('100%')

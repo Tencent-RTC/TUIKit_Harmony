@@ -4,6 +4,7 @@ import media from '@ohos.multimedia.media';
 import { MessageInfo, MessageListStore, VideoMessagePayload } from '@tencentcloud/atomicxcore';
 import { MessageActionStore, MediaQuality } from '@tencentcloud/atomicxcore';
 import { CompletionHandlerAdapter } from '../../basecomponent/utils/CompletionHandlers';
+import { fileIo } from '@kit.CoreFileKit';
 
 function toLocalUri(path?: string): string {
   if (!path) {
@@ -16,6 +17,23 @@ function toLocalUri(path?: string): string {
     return 'file://' + path;
   }
   return path;
+}
+
+// A local video path recorded in the message may point to a file that no longer exists
+// (reinstall / cache cleared). Such a path must go through the download flow instead.
+function isPlayableVideoUri(uri: string): boolean {
+  if (!uri) {
+    return false;
+  }
+  if (uri.startsWith('http://') || uri.startsWith('https://') || uri.startsWith('datashare://')) {
+    return true;
+  }
+  const path = uri.startsWith('file://') ? uri.substring('file://'.length) : uri;
+  try {
+    return fileIo.accessSync(path);
+  } catch (error) {
+    return false;
+  }
 }
 
 export enum MediaType {
@@ -113,6 +131,10 @@ export struct VideoPlayer {
       // Dialog usage - use videoData prop
       this.thumbnailPath = toLocalUri(this.videoData.thumbnailPath);
       this.videoPath = toLocalUri(this.videoData.videoPath);
+      if (this.videoPath && !isPlayableVideoUri(this.videoPath)) {
+        console.warn(`[VideoPlayer] Local video file missing, download again: ${this.videoPath}`);
+        this.videoPath = '';
+      }
       this.mediaType = MediaType.VIDEO;
       console.info(`[VideoPlayer] Dialog mode - thumbnail: ${this.thumbnailPath}, videoPath: ${this.videoPath}`);
     }
@@ -331,6 +353,9 @@ export struct VideoPlayer {
           // Always show loading when downloading
           this.LoadingStateBuilder()
         }
+      } else if (this.hasError) {
+
+        this.ErrorStateBuilder()
       } else if (this.mediaType === MediaType.IMAGE || (this.mediaType === MediaType.VIDEO && !this.videoPath)) {
 
         Stack({ alignContent: Alignment.TopStart }) {
@@ -375,9 +400,6 @@ export struct VideoPlayer {
           })
 
         }
-      } else if (this.hasError) {
-
-        this.ErrorStateBuilder()
       } else {
 
 
@@ -521,6 +543,7 @@ export struct VideoPlayer {
   public requestVideoDownload() {
     if (!this.videoData?.messageInfo || !this.videoData?.messageListStore) {
       console.warn('[VideoPlayer] Missing messageInfo or messageListStore for download');
+      this.handleDownloadFailed('Video download failed');
       return;
     }
 
@@ -538,24 +561,23 @@ export struct VideoPlayer {
       console.log('[VideoPlayer] Video download completed');
       const payload = messageInfo.messagePayload as VideoMessagePayload | undefined;
       const videoPath = payload?.videoPath;
-      if (videoPath) {
+      if (videoPath && isPlayableVideoUri(toLocalUri(videoPath))) {
         this.handleDownloadComplete(videoPath);
       } else {
-        console.warn('[VideoPlayer] Download completed but video path is empty');
-        this.isDownloading = false;
-        this.downloadProgress = 100;
+        console.warn('[VideoPlayer] Download completed but video file is unavailable');
+        this.handleDownloadFailed('Video download failed');
       }
     }, (_code: number, desc: string) => {
       console.error('[VideoPlayer] Video download failed:', desc);
-      this.isDownloading = false;
-      this.downloadProgress = 0;
-      setTimeout(() => {
-        if (!this.videoPath && !this.hasError) {
-          console.log('[VideoPlayer] Retrying download after failure');
-          this.requestVideoDownload();
-        }
-      }, 2000);
+      // End the spinner and show the failure state; reopening the preview starts a fresh download.
+      this.handleDownloadFailed(desc);
     }));
+  }
+
+  private handleDownloadFailed(desc: string) {
+    this.isDownloading = false;
+    this.downloadProgress = 0;
+    this.handleError('Video download failed', new Error(desc));
   }
 
   private onPlayButtonClick() {

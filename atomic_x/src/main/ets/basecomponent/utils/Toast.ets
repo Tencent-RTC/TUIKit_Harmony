@@ -1,8 +1,16 @@
 import { ThemeState } from '../theme/ThemeState'
+import { MetricsScheme } from '../theme/Metrics'
 import Prompt from '@system.prompt'
 import { BusinessError } from '@kit.BasicServicesKit'
 import { ComponentContent, promptAction } from '@kit.ArkUI'
 import { UIContext } from '@ohos.arkui.UIContext'
+
+const TOAST_MAX_WIDTH: number = 340
+const TOAST_MIN_HEIGHT: number = 40
+const TOAST_HORIZONTAL_PADDING: number = 16
+const TOAST_VERTICAL_PADDING: number = 10
+const TOAST_ICON_SIZE: number = 16
+const TOAST_ICON_TEXT_SPACE: number = 4
 
 export enum ToastType {
   Text = 'Text',
@@ -37,7 +45,28 @@ struct ToastIcon {
       LoadingProgress()
         .width(this.iconSize)
         .height(this.iconSize)
-        .color('#1C66E5')
+        .color(this.themeState.colors.textColorFloating)
+    } else if (this.type === ToastType.Error) {
+      Stack({ alignContent: Alignment.Center }) {
+        Circle()
+          .width(this.iconSize)
+          .height(this.iconSize)
+          .fill(this.themeState.colors.textColorError)
+        Column({ space: this.iconSize * 0.08 }) {
+          Rect()
+            .width(this.iconSize * 0.125)
+            .height(this.iconSize * 0.36)
+            .radius(this.iconSize * 0.0625)
+            .fill(this.themeState.colors.textColorButton)
+          Circle()
+            .width(this.iconSize * 0.14)
+            .height(this.iconSize * 0.14)
+            .fill(this.themeState.colors.textColorButton)
+        }
+        .alignItems(HorizontalAlign.Center)
+      }
+      .width(this.iconSize)
+      .height(this.iconSize)
     } else if (this.type !== ToastType.Text) {
 
       Image(this.getIconResource())
@@ -67,17 +96,15 @@ struct ToastIcon {
   private getIconColor(): ResourceColor {
     switch (this.type) {
       case ToastType.Info:
-        return '#1C66E5' 
       case ToastType.Help:
-        return '#1C66E5' 
       case ToastType.Success:
-        return '#00A870' 
+        return this.themeState.colors.textColorFloating
       case ToastType.Warning:
-        return '#FF8800' 
+        return this.themeState.colors.textColorWarning
       case ToastType.Error:
-        return '#E34D59' 
+        return this.themeState.colors.textColorError
       default:
-        return '#1C66E5'
+        return this.themeState.colors.textColorFloating
     }
   }
 }
@@ -88,44 +115,45 @@ struct ToastContent {
   @Prop type: ToastType
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance()
 
+  private getTextMaxWidth(): number {
+    const iconOccupiedWidth = this.type !== ToastType.Text ? (TOAST_ICON_SIZE + TOAST_ICON_TEXT_SPACE) : 0
+    return TOAST_MAX_WIDTH - TOAST_HORIZONTAL_PADDING * 2 - iconOccupiedWidth
+  }
+
   build() {
-    Row({ space: 4 }) {
+    Row({ space: TOAST_ICON_TEXT_SPACE }) {
       if (this.type !== ToastType.Text) {
         ToastIcon({
           type: this.type,
-          iconSize: 16
+          iconSize: TOAST_ICON_SIZE
         })
-          .margin({ top: 3 })
+          .flexShrink(0)
       }
       Text(this.message)
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .lineHeight(14 * 1.57)
+        .fontSize(this.themeState.fonts.fontAction.size)
+        .fontWeight(this.themeState.fonts.fontAction.weight)
+        .fontColor(this.themeState.colors.textColorFloating)
+        .lineHeight(20)
         .textAlign(TextAlign.Start)
         .maxLines(10)
-        .textOverflow({ overflow: TextOverflow.Clip })
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .flexShrink(1)
+        .constraintSize({ maxWidth: this.getTextMaxWidth() })
     }
     .padding({
-      left: 16,
-      right: 16,
-      top: 9,
-      bottom: 9
+      left: TOAST_HORIZONTAL_PADDING,
+      right: TOAST_HORIZONTAL_PADDING,
+      top: TOAST_VERTICAL_PADDING,
+      bottom: TOAST_VERTICAL_PADDING
     })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius(6)
-    .shadow({
-      radius: 8,
-      color: this.themeState.colors.shadowColor,
-      offsetX: 0,
-      offsetY: 2
-    })
+    .backgroundColor(this.themeState.colors.floatingColorDefault)
+    .borderRadius(MetricsScheme.buttonRadius)
     .constraintSize({
-      minHeight: 40,
-      maxWidth: 340
+      minHeight: TOAST_MIN_HEIGHT,
+      maxWidth: TOAST_MAX_WIDTH
     })
     .justifyContent(FlexAlign.Start)
-    .alignItems(VerticalAlign.Top)
+    .alignItems(VerticalAlign.Center)
   }
 }
 

@@ -1,9 +1,11 @@
-import { ProfileDetailPage, SettingsPage } from './SettingsPage'
-import { ContactsPage, ChatNavDestination, ChatDestinationParams, AIAssistantPageView } from 'chatuikit'
-import { AlertDialog as AtomicAlertDialog, ImageSizeUtil,ThemeState, BadgeControl, BadgeType, Toast, AtomicxNavigator, AtomicxPageParams, ATOMICX_PAGE_ROUTE } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
+import { EnterRoomParams, MeetingView, RoomBehavior, RoomConnectConfig } from 'tuiroomkit';
+import { ProfileDetailPage, SettingsPage, LanguageListPage, LanguageListRouteParams } from './SettingsPage'
+import { AboutPage, CancelAccountPage } from './AboutPage'
+import { ThemeColorPage } from './ThemeColorPage'
+import { ContactsPage, ChatNavDestination, ChatDestinationParams, AIAssistantPageView, ConversationsPage, ConversationUnreadClearer } from 'chatuikit'
+import { AlertDialog as AtomicAlertDialog, ImageSizeUtil, ThemeState, LanguageState, BadgeControl, BadgeType, Toast, AtomicxNavigator, AtomicxPageParams, ATOMICX_PAGE_ROUTE } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
 import { UserInteractionHelper, GroupChatSetting, C2CChatSetting, GroupMemberListPage, GroupManagementView, GroupAnnouncementView } from '@tencentcloud/atomicx/src/main/ets/chatsetting/Index';
 import { BlackListView, GroupListView, FriendApplicationListView, GroupApplicationListView } from '@tencentcloud/atomicx/src/main/ets/contactlist/Index';
-import { ConversationsPage } from 'chatuikit'
 import {
   ContactInfo,
   ContactState,
@@ -24,20 +26,20 @@ import {
 } from '@tencentcloud/atomicxcore'
 import { MessageInfo } from '@tencentcloud/atomicxcore'
 import { UIContext } from '@ohos.arkui.UIContext'
-import { promptAction, router } from '@kit.ArkUI'
+import { promptAction, router, window, ImmersiveMode } from '@kit.ArkUI'
 import { common, Want } from '@kit.AbilityKit'
 import { setNotificationClickCallback, clearNotificationClickCallback } from '../push/TIMPushInterfaces';
 import { TUICallKit, CallMediaType as CallKitMediaType, CallParams as CallKitParams } from '@tencentcloud/tuicallkit';
 import { PublishParams, TUIEventBus, TUIObserver, NotifyParams } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index'
 import { CompletionHandlerAdapter } from '@tencentcloud/atomicx/src/main/ets/basecomponent/utils/CompletionHandlers'
 import { CallMediaType } from '@tencentcloud/atomicx/src/main/ets/call/common/CallStore'
-import { MessageInputActionIDs } from '@tencentcloud/atomicx/src/main/ets/messageinput/Index'
 import { CallMessageClickContext, ChatMessageListConfig } from '@tencentcloud/atomicx/src/main/ets/messagelist/Index'
 import { ChatbotConversationControllers, ChatbotConversationPolicy } from '@tencentcloud/atomicx/src/main/ets/chatbot/Index'
 import { AIAssistantAgent, AIAssistantControlMessages, AIAssistantHandoffStatus } from '@tencentcloud/atomicx/src/main/ets/aiassistant/Index'
-import { MessageInputCallRedDotStore } from '../utils/MessageInputCallRedDotStore'
 import { SupportAgentCatalog } from '../ai/SupportAgentCatalog'
 import { ChatTitleResolver } from '../chat/ChatTitleResolver'
+import { ChatMeetingOverlay, ChatRoomModule, ChatRoomViewRequest } from 'chatuikit';
+import { AudioRoute, CreateRoomOptions, DeviceStore } from '@tencentcloud/atomicxcore';
 
 interface GroupSettingRouteParams {
   groupID: string;
@@ -55,6 +57,7 @@ interface GroupMemberListRouteParams {
   groupID: string;
   groupName: string;
   onSendMessageClick?: (newConversationID?: string, title?: string, avatarUrl?: string) => void;
+  onAddMember?: () => void;
 }
 
 interface GroupManagementRouteParams {
@@ -113,20 +116,322 @@ class TabItem {
   }
 }
 
+@Component
+struct DraggableTabUnreadBadge {
+  static readonly TOUCH_AREA_SIZE: number = 44;
+  private static readonly CLEAR_DRAG_THRESHOLD: number = 48;
+  private static readonly PRESS_SCALE: number = 1.08;
+  private static readonly MAX_DRAG_SCALE: number = 1.2;
+  private static readonly CLEAR_END_SCALE: number = 0.6;
+  private static readonly CLEAR_FLY_FACTOR: number = 1.5;
+  private static readonly PRESS_DURATION_MS: number = 120;
+  private static readonly ANIMATION_DURATION_MS: number = 180;
+  private static readonly TAP_SLOP: number = 12;
+
+  @Watch('onUnreadCountChanged')
+  @Prop unreadCount: number = 0;
+  onTap?: () => void;
+  onClearUnread?: (onComplete: (success: boolean) => void) => void;
+
+  @State private badgeOffsetX: number = 0;
+  @State private badgeOffsetY: number = 0;
+  @State private badgeScale: number = 1;
+  @State private badgeOpacity: number = 1;
+  @State private isDragging: boolean = false;
+  @State private isClearing: boolean = false;
+  @State private isFlyOutAnimating: boolean = false;
+  @State private isHiddenAfterFlyOut: boolean = false;
+  @State private lockedBadgeText: string = '';
+
+  private activeTouchId: number = -1;
+  private dragStartX: number = 0;
+  private dragStartY: number = 0;
+  private maxDragDistance: number = 0;
+  private hasEnteredDragMove: boolean = false;
+  private animationToken: number = 0;
+
+  aboutToDisappear(): void {
+    this.isDragging = false;
+    this.activeTouchId = -1;
+    this.animationToken++;
+  }
+
+  private onUnreadCountChanged(): void {
+    if (this.unreadCount <= 0) {
+      if (!this.isClearing && !this.isFlyOutAnimating) {
+        this.isHiddenAfterFlyOut = false;
+      }
+      return;
+    }
+    if (!this.isDragging && !this.isClearing && !this.isFlyOutAnimating) {
+      this.isHiddenAfterFlyOut = false;
+      this.badgeOffsetX = 0;
+      this.badgeOffsetY = 0;
+      this.badgeScale = 1;
+      this.badgeOpacity = 1;
+    }
+  }
+
+  private shouldRenderBadge(): boolean {
+    return this.isDragging || this.isFlyOutAnimating || (this.unreadCount > 0 && !this.isHiddenAfterFlyOut);
+  }
+
+  private formatUnreadCount(count: number): string {
+    return count > 99 ? '99+' : count.toString();
+  }
+
+  private getDisplayText(): string {
+    if (this.isFlyOutAnimating || this.isClearing) {
+      return this.lockedBadgeText;
+    }
+    if (this.unreadCount > 0) {
+      return this.formatUnreadCount(this.unreadCount);
+    }
+    return this.lockedBadgeText;
+  }
+
+  private findActiveTouch(event: TouchEvent): TouchObject | undefined {
+    const primaryList = (event.type === TouchType.Up || event.type === TouchType.Cancel)
+      ? event.changedTouches
+      : event.touches;
+    if (primaryList) {
+      for (let i = 0; i < primaryList.length; i++) {
+        if (primaryList[i].id === this.activeTouchId) {
+          return primaryList[i];
+        }
+      }
+    }
+    if (event.type === TouchType.Move && event.changedTouches) {
+      for (let i = 0; i < event.changedTouches.length; i++) {
+        if (event.changedTouches[i].id === this.activeTouchId) {
+          return event.changedTouches[i];
+        }
+      }
+    }
+    return undefined;
+  }
+
+  private handleTouch(event: TouchEvent): void {
+    if (this.isClearing || this.isFlyOutAnimating) {
+      return;
+    }
+    if (event.type === TouchType.Down) {
+      if (!this.shouldRenderBadge() || this.isDragging) {
+        return;
+      }
+      const touch = event.touches?.[0];
+      if (!touch) {
+        return;
+      }
+      event.stopPropagation();
+      this.isDragging = true;
+      this.activeTouchId = touch.id;
+      this.dragStartX = Number(touch.windowX);
+      this.dragStartY = Number(touch.windowY);
+      this.maxDragDistance = 0;
+      this.hasEnteredDragMove = false;
+      this.lockedBadgeText = this.formatUnreadCount(this.unreadCount);
+      this.animationToken++;
+      this.getUIContext().animateTo({
+        duration: DraggableTabUnreadBadge.PRESS_DURATION_MS,
+        curve: Curve.EaseOut
+      }, () => {
+        this.badgeScale = DraggableTabUnreadBadge.PRESS_SCALE;
+      });
+      return;
+    }
+
+    if (!this.isDragging) {
+      return;
+    }
+    const touch = this.findActiveTouch(event);
+    if (!touch) {
+      if (event.type === TouchType.Cancel) {
+        this.finishCancelledDrag();
+      }
+      return;
+    }
+
+    event.stopPropagation();
+    const currentX = Number(touch.windowX);
+    const currentY = Number(touch.windowY);
+
+    if (event.type === TouchType.Move) {
+      const deltaX = currentX - this.dragStartX;
+      const deltaY = currentY - this.dragStartY;
+      const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+      if (distance > this.maxDragDistance) {
+        this.maxDragDistance = distance;
+      }
+      if (!this.hasEnteredDragMove && distance < 2) {
+        return;
+      }
+      const dragUpDistance = Math.max(0, this.dragStartY - currentY);
+      const progress = Math.min(dragUpDistance / DraggableTabUnreadBadge.CLEAR_DRAG_THRESHOLD, 1);
+      const nextScale = DraggableTabUnreadBadge.PRESS_SCALE +
+        progress * (DraggableTabUnreadBadge.MAX_DRAG_SCALE - DraggableTabUnreadBadge.PRESS_SCALE);
+      if (!this.hasEnteredDragMove) {
+        this.hasEnteredDragMove = true;
+        this.getUIContext().animateTo({ duration: 0 }, () => {
+          this.badgeOffsetX = deltaX;
+          this.badgeOffsetY = -dragUpDistance;
+          this.badgeScale = nextScale;
+        });
+      } else {
+        this.badgeOffsetX = deltaX;
+        this.badgeOffsetY = -dragUpDistance;
+        this.badgeScale = nextScale;
+      }
+      return;
+    }
+
+    if (event.type === TouchType.Up) {
+      const shouldClear = (this.dragStartY - currentY) >= DraggableTabUnreadBadge.CLEAR_DRAG_THRESHOLD;
+      const isTap = !shouldClear && this.maxDragDistance < DraggableTabUnreadBadge.TAP_SLOP;
+      this.isDragging = false;
+      this.activeTouchId = -1;
+      if (shouldClear) {
+        this.triggerClearAllUnread();
+      } else {
+        this.resetBadgeDrag();
+        if (isTap) {
+          this.onTap?.();
+        }
+      }
+      return;
+    }
+
+    if (event.type === TouchType.Cancel) {
+      this.finishCancelledDrag();
+    }
+  }
+
+  private finishCancelledDrag(): void {
+    this.isDragging = false;
+    this.activeTouchId = -1;
+    this.resetBadgeDrag();
+  }
+
+  private resetBadgeDrag(): void {
+    this.animationToken++;
+    this.getUIContext().animateTo({
+      duration: DraggableTabUnreadBadge.ANIMATION_DURATION_MS,
+      curve: Curve.EaseOut
+    }, () => {
+      this.badgeOffsetX = 0;
+      this.badgeOffsetY = 0;
+      this.badgeScale = 1;
+      this.badgeOpacity = 1;
+    });
+  }
+
+  private triggerClearAllUnread(): void {
+    this.isClearing = true;
+    this.isFlyOutAnimating = true;
+    this.isHiddenAfterFlyOut = false;
+    this.lockedBadgeText = this.formatUnreadCount(this.unreadCount);
+    const token = ++this.animationToken;
+    this.getUIContext().animateTo({
+      duration: DraggableTabUnreadBadge.ANIMATION_DURATION_MS,
+      curve: Curve.EaseOut,
+      onFinish: () => {
+        if (token !== this.animationToken) {
+          return;
+        }
+        this.isFlyOutAnimating = false;
+        if (this.isClearing) {
+          this.isHiddenAfterFlyOut = true;
+        }
+        this.badgeOffsetX = 0;
+        this.badgeOffsetY = 0;
+        this.badgeScale = 1;
+        this.badgeOpacity = 1;
+      }
+    }, () => {
+      this.badgeOffsetX = 0;
+      this.badgeOffsetY = -DraggableTabUnreadBadge.CLEAR_DRAG_THRESHOLD * DraggableTabUnreadBadge.CLEAR_FLY_FACTOR;
+      this.badgeScale = DraggableTabUnreadBadge.CLEAR_END_SCALE;
+      this.badgeOpacity = 0;
+    });
+
+    if (this.onClearUnread) {
+      this.onClearUnread((success: boolean) => {
+        if (token !== this.animationToken) {
+          return;
+        }
+        this.isClearing = false;
+        if (success) {
+          if (this.unreadCount <= 0) {
+            this.isHiddenAfterFlyOut = false;
+          }
+        } else {
+          this.isFlyOutAnimating = false;
+          this.isHiddenAfterFlyOut = false;
+          this.resetBadgeDrag();
+        }
+      });
+    } else {
+      this.isClearing = false;
+    }
+  }
+
+  build() {
+    Stack({ alignContent: Alignment.Center }) {
+      if (this.shouldRenderBadge()) {
+        BadgeControl({
+          text: this.getDisplayText(),
+          type: BadgeType.Text
+        })
+          .translate({
+            x: this.badgeOffsetX,
+            y: this.badgeOffsetY
+          })
+          .scale({
+            x: this.badgeScale,
+            y: this.badgeScale
+          })
+          .opacity(this.badgeOpacity)
+      }
+    }
+    .width(this.shouldRenderBadge() ? DraggableTabUnreadBadge.TOUCH_AREA_SIZE : 0)
+    .height(this.shouldRenderBadge() ? DraggableTabUnreadBadge.TOUCH_AREA_SIZE : 0)
+    .clip(false)
+    .hitTestBehavior(this.shouldRenderBadge() ? HitTestMode.Default : HitTestMode.None)
+    .onTouch((event: TouchEvent) => {
+      this.handleTouch(event);
+    })
+  }
+}
+
 @Entry
 @Component
 struct HomePage {
-  private static readonly TAB_BAR_HEIGHT: number = 56;
-  private static readonly ICON_SIZE: number = 24;
+  private static readonly TAB_BAR_HEIGHT: number = 49;
+  // Bottom gap kept under the tab bar when the system reports no bottom inset (gesture bar hidden).
+  private static readonly TAB_BAR_MIN_BOTTOM_GAP: number = 5;
+  private static readonly ICON_SIZE: number = 28;
+  private static readonly BADGE_VERTICAL_OFFSET: number = 6;
   private static readonly INDICATOR_WIDTH: number = 16;
   private static readonly INDICATOR_HEIGHT: number = 3;
   private static readonly TAB_AI: number = 0;
   private static readonly TAB_MESSAGE: number = 1;
   private static readonly TAB_CONTACT: number = 2;
   private static readonly TAB_PROFILE: number = 3;
-  @State currentIndex: number = 0;
+  @State currentIndex: number = HomePage.TAB_MESSAGE;
+  @State private tabBarBottomGap: number = 0;
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
+  @StorageLink('LanguageState') languageState: LanguageState = LanguageState.getInstance();
   @State tabItems: TabItem[] = [];
+  @State private messageUnreadCount: number = 0;
+  @State private rootGlobalX: number = 0;
+  @State private rootGlobalY: number = 0;
+  @State private rootWidth: number = 0;
+  @State private rootHeight: number = 0;
+  @State private rootAreaReady: boolean = false;
+  @State private messageIconGlobalX: number = 0;
+  @State private messageIconGlobalY: number = 0;
+  @State private messageIconWidth: number = 0;
+  @State private messageIconReady: boolean = false;
   private tabsController: TabsController = new TabsController();
   @State private contactStore: ContactStore = ContactStore.shared;
   @Watch('onApplicationUnreadCountChanged')
@@ -142,15 +447,19 @@ struct HomePage {
   private unsubscribeLoginEvent?: () => void;
   private callEventObserver?: TUIObserver;
   private isCheckingHandoffStatus: boolean = false;
+  private isPageActive: boolean = false;
 
   aboutToAppear() {
+    this.isPageActive = true;
+    this.applyTabStatusBarColor(this.currentIndex);
+    this.updateTabBarBottomGap();
     AtomicxNavigator.bind(this.pathStack);
     this.tabItems = [
       new TabItem(
         HomePage.TAB_AI,
         $r("app.string.demo_tab_ai"),
         $r('app.media.tab_ai'),
-        $r('app.media.tab_ai'),
+        $r('app.media.tab_ai_normal'),
         0
       ),
       new TabItem(
@@ -178,11 +487,13 @@ struct HomePage {
 
     this.initCallKit();
     this.initContactBadge();
+    this.updateTabBadge(HomePage.TAB_MESSAGE, this.conversationListState.totalUnreadCount);
     this.subscribeLoginEvent();
     this.registerPushNotificationCallback();
   }
 
   aboutToDisappear() {
+    this.isPageActive = false;
     AtomicxNavigator.unbind(this.pathStack);
     if (this.unsubscribeLoginEvent) {
       this.unsubscribeLoginEvent();
@@ -225,6 +536,7 @@ struct HomePage {
 
     // Show alert dialog
     AlertDialog.show({
+      immersiveMode: ImmersiveMode.EXTEND,
       title: $r('app.string.kicked_offline_title'),
       message: $r('app.string.kicked_offline_message'),
       autoCancel: false,
@@ -245,6 +557,7 @@ struct HomePage {
 
     // Show alert dialog
     AlertDialog.show({
+      immersiveMode: ImmersiveMode.EXTEND,
       title: $r('app.string.login_expired_title'),
       message: $r('app.string.login_expired_message'),
       autoCancel: false,
@@ -272,32 +585,47 @@ struct HomePage {
   @Builder
   TabIcon(index: number) {
     Stack() {
-      Image(this.currentIndex === index ?
-      this.getTabItem(index).selectedIcon :
-      this.getTabItem(index).normalIcon)
-        .width(HomePage.ICON_SIZE)
-        .height(HomePage.ICON_SIZE)
-        .objectFit(ImageFit.Contain)
-        .fillColor(this.currentIndex === index ?
-        this.themeState.colors.textColorLink :
-        this.themeState.colors.textColorSecondary)
+      if (this.currentIndex === index && index === HomePage.TAB_PROFILE) {
+        Column()
+          .width(20)
+          .height(20)
+          .borderRadius(5)
+          .backgroundColor(this.themeState.colors.tabColorSelected)
+        Image($r('app.media.tab_profile_glyph'))
+          .width(HomePage.ICON_SIZE)
+          .height(HomePage.ICON_SIZE)
+          .objectFit(ImageFit.Contain)
+      } else {
+        Image(this.currentIndex === index ?
+        this.getTabItem(index).selectedIcon :
+        this.getTabItem(index).normalIcon)
+          .width(HomePage.ICON_SIZE)
+          .height(HomePage.ICON_SIZE)
+          .objectFit(ImageFit.Contain)
+          .fillColor(this.currentIndex === index ?
+          this.themeState.colors.tabColorSelected :
+          this.themeState.colors.tabColorUnselected)
+      }
 
-
-      if (this.getTabItem(index).badgeCount && this.getTabItem(index).badgeCount! > 0) {
+      if (index !== HomePage.TAB_MESSAGE && this.getTabItem(index).badgeCount && this.getTabItem(index).badgeCount! > 0) {
         BadgeControl({
           text: this.getTabItem(index).badgeCount! > 99 ? '99+' : this.getTabItem(index).badgeCount!.toString(),
           type: BadgeType.Text
         })
           .position({
-            x: HomePage.ICON_SIZE - 2,
-            y: 2
+            x: 20,
+            y: -3
           })
-          .align(Alignment.TopEnd)
       }
     }
-    .width(HomePage.ICON_SIZE + 8)
-    .height(HomePage.ICON_SIZE + 8)
-    .margin({ bottom: 4 })
+    .width(HomePage.ICON_SIZE)
+    .height(HomePage.ICON_SIZE)
+    .margin({ bottom: 3 })
+    .onAreaChange((_oldValue: Area, newValue: Area) => {
+      if (index === HomePage.TAB_MESSAGE) {
+        this.updateMessageTabIconArea(newValue);
+      }
+    })
   }
 
   @Builder
@@ -309,14 +637,15 @@ struct HomePage {
       Text(this.getTabItem(index).title)
         .fontSize(10)
         .fontColor(this.currentIndex === index ?
-        this.themeState.colors.textColorLink :
-        this.themeState.colors.textColorSecondary)
-        .fontWeight(this.currentIndex === index ? FontWeight.Medium : FontWeight.Normal)
+        this.themeState.colors.tabColorSelected :
+        this.themeState.colors.tabColorUnselected)
     }
     .width('100%')
-    .height(HomePage.TAB_BAR_HEIGHT)
-    .justifyContent(FlexAlign.Center)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .height(HomePage.TAB_BAR_HEIGHT + this.tabBarBottomGap)
+    .padding({ top: 6, bottom: this.tabBarBottomGap })
+    .justifyContent(FlexAlign.Start)
+    .backgroundColor(this.themeState.colors.bgColorBottomBar)
+    .border({ width: { top: 0.5 }, color: this.themeState.colors.strokeColorPrimary })
     .onClick(() => {
       this.currentIndex = index;
       this.tabsController.changeIndex(index);
@@ -367,6 +696,7 @@ struct HomePage {
           groupID: (params as GroupMemberListRouteParams).groupID,
           groupName: (params as GroupMemberListRouteParams).groupName,
           onSendMessageClick: (params as GroupMemberListRouteParams).onSendMessageClick,
+          onAddMember: (params as GroupMemberListRouteParams).onAddMember,
           onBack: () => {
             this.pathStack.pop();
           }
@@ -478,6 +808,64 @@ struct HomePage {
         this.pathStack.pop();
         return true;
       })
+    } else if (name === 'about') {
+      NavDestination() {
+        AboutPage({
+          onClose: () => {
+            this.pathStack.pop();
+          },
+          onCancelAccount: () => {
+            this.pathStack.pushPathByName('cancelAccount', null, true);
+          }
+        })
+      }
+      .hideTitleBar(true)
+      .onBackPressed(() => {
+        this.pathStack.pop();
+        return true;
+      })
+    } else if (name === 'cancelAccount') {
+      NavDestination() {
+        CancelAccountPage({
+          onClose: () => {
+            this.pathStack.pop();
+          }
+        })
+      }
+      .hideTitleBar(true)
+      .onBackPressed(() => {
+        this.pathStack.pop();
+        return true;
+      })
+    } else if (name === 'themeColor') {
+      NavDestination() {
+        ThemeColorPage({
+          onClose: () => {
+            this.pathStack.pop();
+          }
+        })
+      }
+      .hideTitleBar(true)
+      .onBackPressed(() => {
+        this.pathStack.pop();
+        return true;
+      })
+    } else if (name === 'languageList') {
+      NavDestination() {
+        LanguageListPage({
+          title: (params as LanguageListRouteParams).title,
+          items: (params as LanguageListRouteParams).items,
+          onSelect: (params as LanguageListRouteParams).onSelect,
+          onClose: () => {
+            this.pathStack.pop();
+          }
+        })
+      }
+      .hideTitleBar(true)
+      .onBackPressed(() => {
+        this.pathStack.pop();
+        return true;
+      })
     } else if (name === 'c2cSetting') {
       NavDestination() {
         C2CChatSetting({
@@ -498,77 +886,163 @@ struct HomePage {
   }
 
   build() {
-    Navigation(this.pathStack) {
-      Column() {
-        Tabs({
-        barPosition: BarPosition.End,
-        controller: this.tabsController
-      }) {
-        TabContent() {
-          AIAssistantPageView({
-            agentLoader: (onResult: (agents: AIAssistantAgent[]) => void) => {
-              SupportAgentCatalog.fetch(onResult);
-            },
-            handoffStatusLoader: (onResult: (status: AIAssistantHandoffStatus) => void) => {
-              SupportAgentCatalog.fetchHandoffStatus(onResult);
-            },
-            isPageVisible: this.currentIndex === HomePage.TAB_AI
-          })
-        }.tabBar(this.TabBuilder(HomePage.TAB_AI))
+    Stack() {
+      Navigation(this.pathStack) {
+      Stack({ alignContent: Alignment.TopStart }) {
+        Column() {
+          Tabs({
+            barPosition: BarPosition.End,
+            index: this.currentIndex,
+            controller: this.tabsController
+          }) {
+            TabContent() {
+              AIAssistantPageView({
+                agentLoader: (onResult: (agents: AIAssistantAgent[]) => void) => {
+                  SupportAgentCatalog.fetch(onResult);
+                },
+                handoffStatusLoader: (onResult: (status: AIAssistantHandoffStatus) => void) => {
+                  SupportAgentCatalog.fetchHandoffStatus(onResult);
+                },
+                quickQuestionsProvider: (agent: AIAssistantAgent) => SupportAgentCatalog.quickQuestionsFor(agent),
+                showCallButton: false,
+                isPageVisible: this.currentIndex === HomePage.TAB_AI
+              })
+            }.tabBar(this.TabBuilder(HomePage.TAB_AI))
 
-        TabContent() {
-          ConversationsPage({
-            onConversationClick: (item: ConversationInfo) => {
-              this.handleConversationClick(item);
+            TabContent() {
+              ConversationsPage({
+                onConversationClick: (item: ConversationInfo) => {
+                  this.handleConversationClick(item);
+                },
+                onConversationClickWithMessage: (item: ConversationInfo, locateMessage?: MessageInfo) => {
+                  this.showChatDialog(item.conversationID, item.title ?? '', item.avatarURL, locateMessage);
+                }
+              })
+            }.tabBar(this.TabBuilder(HomePage.TAB_MESSAGE))
+
+            TabContent() {
+              ContactsPage({
+                contactStore: this.contactStore,
+                groupStore: this.groupStore,
+                navPathStack: this.pathStack,
+                onContactClick: (contact: ContactInfo) => {
+                  this.handleContactClick(contact);
+                },
+                onGroupClick: (group: ContactInfo) => {
+                  this.handleGroupClick(group);
+                }
+              })
+            }.tabBar(this.TabBuilder(HomePage.TAB_CONTACT))
+
+            TabContent() {
+              SettingsPage({
+                navPathStack: this.pathStack
+              })
+            }.tabBar(this.TabBuilder(HomePage.TAB_PROFILE))
+          }
+          .barHeight(HomePage.TAB_BAR_HEIGHT + this.tabBarBottomGap)
+          .barMode(BarMode.Fixed)
+          .scrollable(false)
+          .onChange((index: number) => {
+            this.currentIndex = index;
+            this.applyTabStatusBarColor(index);
+          })
+          .layoutWeight(1)
+          .width('100%')
+          .backgroundColor(this.themeState.colors.bgColorBottomBar)
+        }
+        .width('100%')
+        .height('100%')
+
+        if (this.rootAreaReady && this.messageIconReady) {
+          DraggableTabUnreadBadge({
+            unreadCount: this.messageUnreadCount,
+            onTap: () => {
+              this.currentIndex = HomePage.TAB_MESSAGE;
+              this.tabsController.changeIndex(HomePage.TAB_MESSAGE);
             },
-            onConversationClickWithMessage: (item: ConversationInfo, locateMessage?: MessageInfo) => {
-              this.showChatDialog(item.conversationID, item.title ?? '', item.avatarURL, locateMessage);
+            onClearUnread: (onComplete: (success: boolean) => void) => {
+              this.clearAllUnreadByBadgeDrag(onComplete);
             }
           })
-        }.tabBar(this.TabBuilder(HomePage.TAB_MESSAGE))
-
-        TabContent() {
-          ContactsPage({
-            contactStore: this.contactStore,
-            groupStore: this.groupStore,
-            navPathStack: this.pathStack,
-            onContactClick: (contact: ContactInfo) => {
-              this.handleContactClick(contact);
-            },
-            onGroupClick: (group: ContactInfo) => {
-              this.handleGroupClick(group);
-            }
-          })
-        }.tabBar(this.TabBuilder(HomePage.TAB_CONTACT))
-
-        TabContent() {
-          SettingsPage({
-            navPathStack: this.pathStack
-          })
-        }.tabBar(this.TabBuilder(HomePage.TAB_PROFILE))
+            .position({
+              x: this.computeMessageBadgeLeft(),
+              y: this.computeMessageBadgeTop()
+            })
+        }
       }
-      .barHeight(HomePage.TAB_BAR_HEIGHT)
-      .barMode(BarMode.Fixed)
-      .scrollable(false)
-      .onChange((index: number) => {
-        this.currentIndex = index;
-      })
-      .layoutWeight(1)
-      .width('100%')
-      .backgroundColor(this.themeState.colors.bgColorOperate)
-    }
       .width('100%')
       .height('100%')
+      .onAreaChange((_oldValue: Area, newValue: Area) => {
+        this.updateRootArea(newValue);
+      })
     }
     .hideTitleBar(true)
     .hideToolBar(true)
     .mode(NavigationMode.Stack)
     .navDestination(this.pageMap)
+    .onNavBarStateChange((visible: boolean) => {
+      this.applyTabStatusBarColor(visible ? this.currentIndex : -1);
+    })
+    .width('100%')
+    .height('100%')
+
+      ChatMeetingOverlay({ meetingContent: this.meetingContent })
+    }
     .width('100%')
     .height('100%')
   }
 
+  @Builder
+  private meetingContent(request: ChatRoomViewRequest) {
+    MeetingView({
+      roomID: request.roomID,
+      behavior: request.createsRoom ? RoomBehavior.createAndJoinRoom(new CreateRoomOptions(request.title)) :
+        RoomBehavior.join,
+      config: new RoomConnectConfig(!request.restoring, false,
+        !request.restoring || DeviceStore.shared().state.currentAudioRoute === AudioRoute.speakerphone),
+      onClose: () => ChatRoomModule.onHostClose(request.roomID)
+    })
+    .width('100%')
+    .height('100%')
+  }
+
+  onBackPress(): boolean {
+    return ChatRoomModule.onBackPress();
+  }
+
+  onPageShow() {
+    this.applyTabStatusBarColor(this.currentIndex);
+    this.updateTabBarBottomGap();
+    ChatRoomModule.onPageShow();
+  }
+
+  onPageHide() {
+    ChatRoomModule.onPageHide();
+  }
+
+  // The tab bar is laid out above the system bottom inset; only when there is no inset at all
+  // (e.g. gesture bar hidden) keep a small gap so the labels don't touch the screen edge.
+  private updateTabBarBottomGap(): void {
+    window.getLastWindow(getContext(this)).then((win: window.Window) => {
+      const indicatorBottom = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR).bottomRect.height;
+      const systemBottom = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM).bottomRect.height;
+      this.tabBarBottomGap = Math.max(indicatorBottom, systemBottom) > 0 ? 0 : HomePage.TAB_BAR_MIN_BOTTOM_GAP;
+    }).catch((err: Error) => {
+      console.warn(`[HomePage] query bottom avoid area failed: ${JSON.stringify(err)}`);
+    });
+  }
+
+  private applyTabStatusBarColor(index: number): void {
+    this.themeState.setNavigationBarColorResolver(undefined);
+    this.themeState.setStatusBarColorResolver(
+      index === HomePage.TAB_PROFILE ? () => this.themeState.colors.bgColorOperate : undefined);
+  }
+
   updateTabBadge(tabIndex: number, badgeCount: number) {
+    if (tabIndex === HomePage.TAB_MESSAGE) {
+      this.messageUnreadCount = badgeCount;
+    }
     const tabItem = this.getTabItem(tabIndex);
     if (tabItem) {
       tabItem.badgeCount = badgeCount;
@@ -576,6 +1050,81 @@ struct HomePage {
       this.tabItems = [...this.tabItems];
 
     }
+  }
+
+  private updateRootArea(area: Area): void {
+    const nextX = Number(area.globalPosition.x);
+    const nextY = Number(area.globalPosition.y);
+    const nextWidth = Number(area.width);
+    const nextHeight = Number(area.height);
+    if (nextWidth <= 0 || nextHeight <= 0) {
+      return;
+    }
+    if (!this.rootAreaReady ||
+      this.rootGlobalX !== nextX ||
+      this.rootGlobalY !== nextY ||
+      this.rootWidth !== nextWidth ||
+      this.rootHeight !== nextHeight) {
+      this.rootGlobalX = nextX;
+      this.rootGlobalY = nextY;
+      this.rootWidth = nextWidth;
+      this.rootHeight = nextHeight;
+      this.rootAreaReady = true;
+    }
+  }
+
+  private updateMessageTabIconArea(area: Area): void {
+    const nextX = Number(area.globalPosition.x);
+    const nextY = Number(area.globalPosition.y);
+    const nextWidth = Number(area.width);
+    if (nextWidth <= 0) {
+      return;
+    }
+    if (!this.messageIconReady ||
+      this.messageIconGlobalX !== nextX ||
+      this.messageIconGlobalY !== nextY ||
+      this.messageIconWidth !== nextWidth) {
+      this.messageIconGlobalX = nextX;
+      this.messageIconGlobalY = nextY;
+      this.messageIconWidth = nextWidth;
+      this.messageIconReady = true;
+    }
+  }
+
+  private computeMessageBadgeLeft(): number {
+    const anchorLeft = this.messageIconGlobalX - this.rootGlobalX;
+    const isRtl = this.languageState.getLayoutDirection() === LayoutDirection.RTL;
+    const rawCenterX = isRtl ? anchorLeft : anchorLeft + this.messageIconWidth;
+    const halfSize = DraggableTabUnreadBadge.TOUCH_AREA_SIZE / 2;
+    const maxCenterX = Math.max(this.rootWidth - halfSize, halfSize);
+    const clampedCenterX = this.rootWidth > 0
+      ? Math.min(Math.max(rawCenterX, halfSize), maxCenterX)
+      : rawCenterX;
+    return clampedCenterX - halfSize;
+  }
+
+  private computeMessageBadgeTop(): number {
+    const anchorTop = this.messageIconGlobalY - this.rootGlobalY;
+    const rawCenterY = anchorTop + HomePage.BADGE_VERTICAL_OFFSET;
+    const halfSize = DraggableTabUnreadBadge.TOUCH_AREA_SIZE / 2;
+    const maxCenterY = Math.max(this.rootHeight - halfSize, halfSize);
+    const clampedCenterY = this.rootHeight > 0
+      ? Math.min(Math.max(rawCenterY, halfSize), maxCenterY)
+      : rawCenterY;
+    return clampedCenterY - halfSize;
+  }
+
+  private clearAllUnreadByBadgeDrag(onComplete: (success: boolean) => void): void {
+    ConversationUnreadClearer.clearAllUnread(this.conversationListStore, new CompletionHandlerAdapter(() => {
+      this.updateTabBadge(HomePage.TAB_MESSAGE, 0);
+      onComplete(true);
+      if (this.isPageActive) {
+        Toast.success($r('app.string.demo_clear_all_unread_success'), this.getUIContext(), 2000);
+      }
+    }, (code: number, desc: string) => {
+      console.warn(`[HomePage] clear all unread failed, code=${code}, desc=${desc}`);
+      onComplete(false);
+    }));
   }
 
   private initContactBadge() {
@@ -631,13 +1180,6 @@ struct HomePage {
       status: '',
       locateMessage: locateMessage,
       messageListConfig: this.createChatMessageListConfig(conversationID),
-      moreActionRedDotIDs: MessageInputCallRedDotStore.pendingActionIDs(
-        LoginStore.shared().sdkAppID,
-        [MessageInputActionIDs.VIDEO_CALL, MessageInputActionIDs.AUDIO_CALL]
-      ),
-      onMoreActionRedDotTap: (actionID: string) => {
-        MessageInputCallRedDotStore.markClicked(LoginStore.shared().sdkAppID, actionID);
-      },
       onUserClick: (userID: string) => {
         console.log('[HomePage] User clicked in message list:', userID);
         this.handleUserClick(userID);
@@ -658,7 +1200,8 @@ struct HomePage {
       }
     };
 
-    while (this.pathStack.size() > 0) {
+    const names: string[] = this.pathStack.getAllPathName();
+    if (names.length > 0 && names[names.length - 1] === 'chat') {
       this.pathStack.pop(false);
     }
     this.pathStack.pushPathByName('chat', params, true);

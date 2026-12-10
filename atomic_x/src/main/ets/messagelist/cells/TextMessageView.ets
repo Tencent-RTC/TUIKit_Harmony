@@ -37,21 +37,22 @@ export struct TextMessageViewContent {
           }
         }, (segment: EmojiTextSegment, index: number) => `${segment.type}_${index}_${segment.content}`)
       }
-      .fontSize(16)
-      .fontColor(this.message?.isSentBySelf ?
-        this.themeState.colors.textColorAntiPrimary :
-        this.themeState.colors.textColorPrimary)
+      .fontSize(this.isInMergedDetailView ? 16 : 17)
+      .lineHeight(this.isInMergedDetailView ? 22 : 24)
+      .fontColor(this.isInMergedDetailView || !this.message?.isSentBySelf ?
+        this.themeState.colors.textColorPrimary :
+        this.themeState.colors.textColorAntiPrimary)
       .textOverflow({ overflow: TextOverflow.None })
       .maxLines(999)
       .wordBreak(WordBreak.BREAK_ALL)
       .direction(this.languageState.getLayoutDirection() === LayoutDirection.RTL ? Direction.Rtl : Direction.Ltr)
     }
-    .constraintSize({ minWidth: 0, maxWidth: 240 })
+    .constraintSize({ minWidth: 0, maxWidth: this.isInMergedDetailView ? 280 : 240 })
     .padding({
-      left: 12,
-      right: 12,
-      top: 10,
-      bottom: 10
+      left: this.isInMergedDetailView ? 0 : 12,
+      right: this.isInMergedDetailView ? 0 : 12,
+      top: 9,
+      bottom: 9
     })
   }
 

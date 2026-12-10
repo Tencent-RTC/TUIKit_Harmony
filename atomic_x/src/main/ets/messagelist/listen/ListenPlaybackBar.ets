@@ -1,4 +1,5 @@
 import { ThemeState } from '../../basecomponent/Index';
+import { LengthMetrics } from '@kit.ArkUI';
 
 @Component
 export struct ListenPlaybackBar {
@@ -15,13 +16,13 @@ export struct ListenPlaybackBar {
           LoadingProgress()
             .width(20)
             .height(20)
-            .color(this.themeState.colors.textColorLink)
+            .color(this.themeState.colors.buttonColorPrimaryDefault)
         } else {
-          Image($rawfile('messagelist/icon_extion_listen_from_here.svg'))
+          Image($rawfile('messagelist/listen_playback_icon.svg'))
             .width(20)
             .height(20)
             .objectFit(ImageFit.Contain)
-            .fillColor(this.themeState.colors.textColorLink)
+            .fillColor(this.themeState.colors.buttonColorPrimaryDefault)
         }
       }
       .width(20)
@@ -32,29 +33,28 @@ export struct ListenPlaybackBar {
           .layoutWeight(1)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .fontSize(13)
-          .fontColor(this.themeState.colors.textColorSecondary)
-          .margin({ left: 8 })
+          .fontSize(this.themeState.fonts.fontSummary.size)
+          .fontColor(this.themeState.colors.textColorPrimary)
+          .margin({ start: LengthMetrics.vp(10) })
 
-        Image($rawfile('messageinput/close_icon.svg'))
-          .width(16)
-          .height(16)
+        Image($rawfile('messagelist/listen_playback_close.svg'))
+          .width(18)
+          .height(18)
           .objectFit(ImageFit.Contain)
-          .fillColor(this.themeState.colors.textColorPrimary)
-          .margin({ left: 8 })
+          .fillColor(this.themeState.colors.textColorTertiary)
+          .margin({ start: LengthMetrics.vp(10) })
           .onClick(() => {
             this.onClose?.();
           })
       }
     }
-    .constraintSize({ maxWidth: 320 })
-    .height(36)
-    .padding({ left: 10, right: 10 })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius(100)
-    .border({ width: 0.5, color: this.themeState.colors.strokeColorPrimary })
+    .constraintSize({ maxWidth: 351 })
+    .height(48)
+    .padding({ left: 12, right: 12 })
+    .backgroundColor(this.themeState.colors.listColorDefault)
+    .borderRadius(8)
     .shadow({
-      radius: 8,
+      radius: 12,
       color: this.themeState.colors.shadowColor,
       offsetX: 0,
       offsetY: 2

@@ -25,6 +25,10 @@ export { AlertDialog } from "./components/AlertDialog"
 
 export { BackButton } from "./components/BackButton"
 
+export { FilterSearchBar } from "./components/FilterSearchBar"
+
+export { PageNavBar } from "./components/PageNavBar"
+
 export { IMErrorCode } from  "./utils/IMErrorCode"
 export {
   TagLabel,
@@ -67,6 +71,7 @@ export { SemanticFontScheme, FontInfo, FontScheme } from './theme/Fonts';
 export { SemanticRadiusScheme, RadiusScheme } from './theme/Radius';
 
 export { SemanticSpacingScheme, SpacingScheme } from './theme/Spacing';
+export { Metrics, SemanticMetricsScheme, MetricsScheme } from './theme/Metrics';
 
 export { Colors } from "./theme/Colors"
 
@@ -74,6 +79,7 @@ export {
   SemanticColorScheme, DefaultTheme, LightSemanticScheme, DarkSemanticScheme, } from './theme/Colors';
 
 export { ThemeState, ThemeMode, ThemeConfig } from './theme/ThemeState';
+export { ThemeColorPresets, ThemeColorPreset, OwnBubbleColorDeriver } from './theme/ThemeColorPresets';
 
 export { LanguageState } from './language/LanguageState';
 

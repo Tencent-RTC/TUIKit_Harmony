@@ -1,4 +1,5 @@
-import { MessageInfo, MessageType, MessageListStore, MessageStatus, TextMessagePayload, AudioMessagePayload } from '@tencentcloud/atomicxcore';
+import { ImmersiveMode, LevelMode } from '@kit.ArkUI';
+import { MessageInfo, MessageType, MessageListStore, MessageStatus, TextMessagePayload, AudioMessagePayload, CustomMessagePayload } from '@tencentcloud/atomicxcore';
 import { MessageInputStore, SendMessagePayload, SendMessageOption } from '@tencentcloud/atomicxcore';
 import { MessageActionStore, MediaQuality } from '@tencentcloud/atomicxcore';
 import { ConversationType } from '@tencentcloud/atomicxcore';
@@ -18,16 +19,16 @@ import { AppBuilderConfig, MessageAlignment } from '../../basecomponent/utils/Ap
 import { CompletionHandlerAdapter } from '../../basecomponent/utils/CompletionHandlers';
 import { SystemMessageView } from '../cells/SystemMessageView';
 import { CreateGroupMessageView } from '../cells/CreateGroupMessageView';
-import { CustomMessageView } from '../cells/CustomMessageView';
+import { CustomMessageView, parseCustomMessage } from '../cells/CustomMessageView';
+import { CustomMessageRendererRegistry } from '../config/CustomMessageRendererRegistry';
 import clipboard from '@ohos.pasteboard';
-import { IMErrorCode } from '../../basecomponent/utils/IMErrorCode';
 import { MessageListStyleProtocol, ChatMessageListConfig } from '../config/MessageListConfig';
 import { MessageReactionBar } from './MessageReactionBar';
 import { ReactionDetailSheet } from './ReactionDetailSheet';
 import { AsrDisplayManager } from '../utils/AsrDisplayManager';
 import { TranslationDisplayManager } from '../utils/TranslationDisplayManager';
 import { AuxiliaryTextPopupMenu, AuxiliaryTextMenuItemConfig } from './AuxiliaryTextPopupMenu';
-import { ClassicMessageActionPopup, ClassicCustomActionItem, CLASSIC_MESSAGE_ACTION_POPUP_WIDTH } from './ClassicMessageActionPopup';
+import { ClassicMessageActionPopup, ClassicCustomActionItem, CLASSIC_POPUP_BACKGROUND, getClassicMessageActionPopupWidth } from './ClassicMessageActionPopup';
 import { MessageQuoteBubbleView } from '../cells/MessageQuoteBubbleView';
 import { EventBus } from '../../basecomponent/utils/EventBus';
 import { MessageQuoteEvent } from './MessageQuoteEvent';
@@ -51,6 +52,48 @@ import { MessageListTimeGroupingPolicy } from '../viewmodel/MessageListTimeGroup
 export enum MessageDisplayMode {
   Normal = 'normal',   // Normal chat list mode
   Merged = 'merged'    // Merged message detail mode (all messages left-aligned with same bubble color)
+}
+
+const BUBBLE_TAIL_WIDTH: number = 5.7;
+const BUBBLE_TAIL_HEIGHT: number = 11;
+const BUBBLE_TAIL_OFFSET_Y: number = 12.5;
+const BUBBLE_TAIL_INSET: number = 1;
+
+@Component
+struct BusinessCustomMessageView {
+  context?: MessageRenderContext = undefined;
+  @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
+  @State private builder: WrappedBuilder<[MessageRenderContext]> | undefined = undefined;
+  @State private systemTip: string | Resource | undefined = undefined;
+
+  aboutToAppear(): void {
+    if (this.context === undefined) {
+      return;
+    }
+    const payload = this.context.message.messagePayload as CustomMessagePayload | undefined;
+    const customData = payload?.customData ?? '';
+    const businessID = parseCustomMessage(customData).businessID;
+    const tip = CustomMessageRendererRegistry.getSystemTip(businessID);
+    if (tip !== undefined) {
+      this.systemTip = tip(customData);
+      return;
+    }
+    this.builder = CustomMessageRendererRegistry.get(businessID);
+  }
+
+  build() {
+    if (this.systemTip !== undefined) {
+      Text(this.systemTip)
+        .fontSize(13)
+        .fontColor(this.themeState.colors.textColorTertiary)
+        .textAlign(TextAlign.Center)
+        .padding({ left: 16, right: 16, top: 4, bottom: 4 })
+    } else if (this.context !== undefined && this.builder !== undefined) {
+      this.builder.builder(this.context);
+    } else if (this.context !== undefined) {
+      CustomMessageView(this.context);
+    }
+  }
 }
 
 @Builder
@@ -85,7 +128,7 @@ export function GetMessageView(context: MessageRenderContext) {
       CallMessageView(context);
     } else if (isCallingSignal(context.message)) {
     } else {
-      CustomMessageView(context);
+      BusinessCustomMessageView({ context: context });
     }
   } else {
     if ((context.config ?? new ChatMessageListConfig()).isShowUnsupportMessage) {
@@ -352,6 +395,10 @@ export struct MessageItem {
     return MessageListTimeGroupingPolicy.formatTimestamp(this.message.timestamp) ?? '';
   }
 
+  private isMergedDisplay(): boolean {
+    return this.displayMode === MessageDisplayMode.Merged;
+  }
+
   private shouldHideBubbleBackground(): boolean {
     return MessageBubbleBackgroundFactory.shouldHideBubbleBackground(this.message);
   }
@@ -361,7 +408,7 @@ export struct MessageItem {
    */
   private getBubbleBackgroundColor(): ResourceColor {
     return MessageBubbleBackgroundFactory.resolveBackgroundColor(this.message, this.getEffectiveIsSelf(),
-      this.themeState.colors);
+      this.themeState.colors, this.isMergedDisplay());
   }
 
   /**
@@ -369,7 +416,7 @@ export struct MessageItem {
    */
   private getBubbleBorderColor(): ResourceColor {
     return MessageBubbleBackgroundFactory.resolveBorderColor(this.message, this.getEffectiveIsSelf(),
-      this.themeState.colors);
+      this.themeState.colors, this.isMergedDisplay());
   }
 
   /**
@@ -536,7 +583,7 @@ export struct MessageItem {
     if (labelInfo?.isHighlight) {
       return this.themeState.colors.textColorLink;
     }
-    return this.themeState.colors.textColorSecondary;
+    return this.themeState.colors.textColorTertiary;
   }
 
   private getMessageEffectiveIsSelf(message: MessageInfo): boolean {
@@ -559,9 +606,12 @@ export struct MessageItem {
       ? 40 + (this.effectiveConfig.avatarSpacing ?? 8)
       : 0;
     const bubbleHalfWidth = this.messageBubbleWidth / 2;
-    return this.getEffectiveIsSelf()
-      ? Math.max(0, CLASSIC_MESSAGE_ACTION_POPUP_WIDTH - avatarPlaceholder - bubbleHalfWidth)
-      : Math.max(0, avatarPlaceholder + bubbleHalfWidth);
+    const popupWidth = getClassicMessageActionPopupWidth();
+    const offset = this.getEffectiveIsSelf()
+      ? popupWidth - avatarPlaceholder - bubbleHalfWidth
+      : avatarPlaceholder + bubbleHalfWidth;
+    // Keep the arrow inside the popup even when the popup is narrowed on small screens.
+    return Math.min(Math.max(0, offset), popupWidth);
   }
 
   @Builder
@@ -581,7 +631,7 @@ export struct MessageItem {
         if (this.effectiveConfig.isSupportReaction && message.reactionList && message.reactionList.length > 0) {
           MessageReactionBar({
             reactionList: message.reactionList,
-            isSentBySelf: this.getMessageEffectiveIsSelf(message),
+            isSentBySelf: this.getMessageEffectiveIsSelf(message) && !this.isMergedDisplay(),
             isMediaBubble: true,
             onClickCallback: () => {
               this.showReactionDetail();
@@ -596,12 +646,30 @@ export struct MessageItem {
       })
     } else if (this.getMessageEffectiveIsSelf(message)) {
       Column() {
-        GetMessageView(this.createRenderContext(message));
-        this.TimeInBubbleView();
+        Column() {
+          GetMessageView(this.createRenderContext(message));
+          this.TimeInBubbleView();
+        }
+        .borderRadius(this.getBubbleBorderRadiuses(true))
+        .backgroundColor(this.isMergedDisplay() ? Color.Transparent :
+          (this.isHighlighted ? 'rgba(0, 122, 255, 0.55)' : this.getBubbleBackgroundColor()))
+        .borderColor(this.getBubbleBorderColor())
+        .overlay(this.isMergedDisplay() ? undefined : this.BubbleTail(true),
+          { align: Alignment.TopEnd, offset: { x: BUBBLE_TAIL_WIDTH - BUBBLE_TAIL_INSET, y: BUBBLE_TAIL_OFFSET_Y } })
+        .padding({ bottom: this.shouldShowTimeInBubble(message) ? 4 : 0 })
+        .alignItems(HorizontalAlign.End)
+        .animation({
+          duration: 300,
+          curve: Curve.EaseInOut
+        })
+        .onAreaChange((_old: Area, area: Area): void => {
+          this.updateMessageBubbleWidth(area);
+        })
+
         if (this.effectiveConfig.isSupportReaction && message.reactionList && message.reactionList.length > 0) {
           MessageReactionBar({
             reactionList: message.reactionList,
-            isSentBySelf: this.getMessageEffectiveIsSelf(message),
+            isSentBySelf: this.getMessageEffectiveIsSelf(message) && !this.isMergedDisplay(),
             onClickCallback: () => {
               this.showReactionDetail();
             }
@@ -609,45 +677,61 @@ export struct MessageItem {
         }
       }
       .flexShrink(1)
-      .borderRadius(this.getBubbleBorderRadiuses(true))
-      .backgroundColor(this.isHighlighted ? 'rgba(0, 122, 255, 0.55)' : this.themeState.colors.bgColorBubbleOwn)
-      .borderColor(this.themeState.colors.bgColorBubbleOwn)
-      .padding({ bottom: this.shouldShowTimeInBubble(message) ? 4 : 0 })
       .alignItems(HorizontalAlign.End)
-      .animation({
-        duration: 300,
-        curve: Curve.EaseInOut
-      })
-      .onAreaChange((_old: Area, area: Area): void => {
-        this.updateMessageBubbleWidth(area);
-      })
     } else {
       Column() {
-        GetMessageView(this.createRenderContext(message));
-        this.TimeInBubbleView();
+        Column() {
+          GetMessageView(this.createRenderContext(message));
+          this.TimeInBubbleView();
+        }
+        .backgroundColor(this.isMergedDisplay() ? Color.Transparent :
+          (this.isHighlighted ? 'rgba(0, 122, 255, 0.55)' : this.getBubbleBackgroundColor()))
+        .borderRadius(this.getBubbleBorderRadiuses(false))
+        .overlay(this.isMergedDisplay() ? undefined : this.BubbleTail(false),
+          { align: Alignment.TopStart, offset: { x: -(BUBBLE_TAIL_WIDTH - BUBBLE_TAIL_INSET), y: BUBBLE_TAIL_OFFSET_Y } })
+        .padding({ bottom: this.shouldShowTimeInBubble(message) ? 4 : 0 })
+        .alignItems(HorizontalAlign.Start)
+        .animation({
+          duration: 300,
+          curve: Curve.EaseInOut
+        })
+        .onAreaChange((_old: Area, area: Area): void => {
+          this.updateMessageBubbleWidth(area);
+        })
+
         if (this.effectiveConfig.isSupportReaction && message.reactionList && message.reactionList.length > 0) {
           MessageReactionBar({
             reactionList: message.reactionList,
-            isSentBySelf: this.getMessageEffectiveIsSelf(message),
+            isSentBySelf: this.getMessageEffectiveIsSelf(message) && !this.isMergedDisplay(),
             onClickCallback: () => {
               this.showReactionDetail();
             }
           })
         }
       }
-      .backgroundColor(this.isHighlighted ? 'rgba(0, 122, 255, 0.55)' : this.themeState.colors.bgColorBubbleReciprocal)
-      .borderRadius(this.getBubbleBorderRadiuses(false))
       .flexShrink(1)
-      .padding({ bottom: this.shouldShowTimeInBubble(message) ? 4 : 0 })
       .alignItems(HorizontalAlign.Start)
-      .animation({
-        duration: 300,
-        curve: Curve.EaseInOut
-      })
-      .onAreaChange((_old: Area, area: Area): void => {
-        this.updateMessageBubbleWidth(area);
-      })
     }
+  }
+
+  @Builder
+  BubbleTail(isSelf: boolean) {
+    Path()
+      .width(BUBBLE_TAIL_WIDTH)
+      .height(BUBBLE_TAIL_HEIGHT)
+      .commands(this.bubbleTailCommands(isSelf))
+      .fill(this.isHighlighted ? 'rgba(0, 122, 255, 0.55)' :
+        MessageBubbleBackgroundFactory.resolveBackgroundColor(this.message, isSelf, this.themeState.colors,
+          this.isMergedDisplay()))
+      .stroke(Color.Transparent)
+  }
+
+  private bubbleTailCommands(isSelf: boolean): string {
+    const width = vp2px(BUBBLE_TAIL_WIDTH);
+    const height = vp2px(BUBBLE_TAIL_HEIGHT);
+    const halfHeight = height / 2;
+    return isSelf ? `M0 0 L${width} ${halfHeight} L0 ${height} Z` :
+      `M${width} 0 L0 ${halfHeight} L${width} ${height} Z`;
   }
 
   @Builder
@@ -765,18 +849,15 @@ export struct MessageItem {
         LoadingProgress()
           .width(16)
           .height(16)
-          .color(message.isSentBySelf ? this.themeState.colors.textColorAntiPrimary :
-          this.themeState.colors.textColorPrimary)
+          .color(this.themeState.colors.textColorPrimary)
       } else {
         Text((message.messagePayload as AudioMessagePayload | undefined)?.asrText ?? '')
           .fontSize(14)
-          .fontColor(message.isSentBySelf ? this.themeState.colors.textColorAntiPrimary :
-          this.themeState.colors.textColorPrimary)
+          .fontColor(this.themeState.colors.textColorPrimary)
       }
     }
     .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-    .backgroundColor(message.isSentBySelf ? this.themeState.colors.bgColorBubbleOwn :
-    this.themeState.colors.bgColorBubbleReciprocal)
+    .backgroundColor(this.themeState.colors.bgColorBubbleReciprocal)
     .borderRadius(12)
     .margin({ top: 10 })
     .bindPopup(this.showAsrMenu && this.asrMenuMessage?.msgID === message.msgID, {
@@ -816,8 +897,7 @@ export struct MessageItem {
         LoadingProgress()
           .width(16)
           .height(16)
-          .color(message.isSentBySelf ? this.themeState.colors.textColorAntiPrimary :
-          this.themeState.colors.textColorPrimary)
+          .color(this.themeState.colors.textColorPrimary)
       } else {
         Column({ space: 6 }) {
           Text() {
@@ -835,8 +915,7 @@ export struct MessageItem {
             }, (segment: EmojiTextSegment, index: number) => `${segment.type}_${index}_${segment.content}`)
           }
           .fontSize(14)
-          .fontColor(message.isSentBySelf ? this.themeState.colors.textColorAntiPrimary :
-            this.themeState.colors.textColorPrimary)
+          .fontColor(this.themeState.colors.textColorPrimary)
           .textOverflow({ overflow: TextOverflow.None })
           .maxLines(999)
           .wordBreak(WordBreak.BREAK_ALL)
@@ -845,16 +924,11 @@ export struct MessageItem {
             Image($rawfile('basecomponent/check_circle_filled.svg'))
               .width(10)
               .height(10)
-              .fillColor(message.isSentBySelf ? 
-                this.themeState.colors.textColorAntiPrimary :
-                this.themeState.colors.textColorSecondary)
+              .fillColor(this.themeState.colors.textColorTertiary)
             
             Text($r('app.string.messagelist_translation_tips'))
               .fontSize(10)
-              .fontColor(message.isSentBySelf ? 
-                this.themeState.colors.textColorAntiPrimary :
-                this.themeState.colors.textColorSecondary)
-              .opacity(0.6)
+              .fontColor(this.themeState.colors.textColorTertiary)
           }
           .alignSelf(ItemAlign.Start)
         }
@@ -862,8 +936,7 @@ export struct MessageItem {
       }
     }
     .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-    .backgroundColor(message.isSentBySelf ? this.themeState.colors.bgColorBubbleOwn :
-    this.themeState.colors.bgColorBubbleReciprocal)
+    .backgroundColor(this.themeState.colors.bgColorBubbleReciprocal)
     .borderRadius(12)
     .margin({ top: 10 })
     .bindPopup(this.showTranslationMenu && this.translationMenuMessage?.msgID === message.msgID, {
@@ -1125,6 +1198,10 @@ export struct MessageItem {
     .enabled(!this.isMultiSelectMode)
   }
 
+  private isRegisteredCustomMessage(): boolean {
+    return MessageItemDisplayPolicy.isRegisteredCustomCard(this.message);
+  }
+
   private isCenteredStandaloneMessage(): boolean {
     if (this.message.messageType === MessageType.TIPS) {
       return true;
@@ -1190,7 +1267,7 @@ export struct MessageItem {
               this.TranslationTextBubble(this.message)
             }
 
-            if (this.message.status === MessageStatus.VIOLATION) {
+            if (this.message.status === MessageStatus.VIOLATION && !this.isRegisteredCustomMessage()) {
               Text($r('app.string.messagelist_violation_warning'))
                 .fontSize(12)
                 .fontColor(this.themeState.colors.textColorError)
@@ -1238,8 +1315,8 @@ export struct MessageItem {
             offset: { x: 0, y: 0 },
             enableArrow: true,
             mask: false,
-            radius: 7,
-            popupColor: this.themeState.colors.dropdownColorDefault,
+            radius: 8,
+            popupColor: CLASSIC_POPUP_BACKGROUND,
             backgroundBlurStyle: BlurStyle.NONE,
             shadow: { radius: 8, color: '#33000000', offsetX: 0, offsetY: 2 },
             onStateChange: (e) => {
@@ -1286,7 +1363,8 @@ export struct MessageItem {
         .margin({ right: 4 })
     }
 
-    if (this.message.status === MessageStatus.SEND_FAIL || this.message.status === MessageStatus.VIOLATION) {
+    if ((this.message.status === MessageStatus.SEND_FAIL || this.message.status === MessageStatus.VIOLATION) &&
+      !this.isRegisteredCustomMessage()) {
       Image($rawfile('messagelist/icon_message_send_error.svg'))
         .width(16)
         .height(16)
@@ -1322,6 +1400,7 @@ export struct MessageItem {
       builder: ActionSheet({
         title: $r('app.string.resend_confirm_title'),
         options: actionItems,
+        controller: this.resendDialogController,
         showCancel: true,
         cancelText: $r('app.string.cancel'),
         onActionSelected: (item: ActionItem) => {
@@ -1334,7 +1413,10 @@ export struct MessageItem {
         }
       }),
       alignment: DialogAlignment.Bottom,
-      customStyle: true
+      customStyle: true,
+      maskColor: 'rgba(0, 0, 0, 0.5)',
+      levelMode: LevelMode.EMBEDDED,
+      immersiveMode: ImmersiveMode.EXTEND
     });
 
     this.resendDialogController.open();
@@ -1361,8 +1443,8 @@ export struct MessageItem {
         console.info('[MessageItem] Message resent successfully');
         Toast.info($r('app.string.messagelist_resend_success'), this.getUIContext());
       }, (code: number, desc: string) => {
-        const localizedMessage = IMErrorCode.getErrorMessage(code ?? -1, '' + code + (desc ?? ''));
-        Toast.info(localizedMessage, this.getUIContext());
+        console.error(`[MessageItem] Resend failed: code=${code}, message=${desc}`);
+        Toast.error($r('app.string.message_input_send_failed'), this.getUIContext());
       }));
     };
 

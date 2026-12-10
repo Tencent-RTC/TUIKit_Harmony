@@ -5,6 +5,7 @@ import {
   AvatarContentType,
   AvatarSize,
   BackButton,
+  PageNavBar,
   TextUtils,
   ThemeState
 } from '../../../basecomponent/Index';
@@ -303,31 +304,14 @@ export struct GroupApplicationListView {
 
   build() {
     Column() {
-
-      Stack({ alignContent: Alignment.Center }) {
-
-        Text($r('app.string.new_group_request_title'))
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.themeState.colors.textColorPrimary)
-          .textAlign(TextAlign.Center)
-
-        Row() {
-          BackButton({
-            onBack: () => {
-            this.handleBack();
-          }
-          })
+      PageNavBar({
+        title: $r('app.string.new_group_request_title'),
+        onBack: () => {
+          this.handleBack();
         }
-        .width('100%')
-        .justifyContent(FlexAlign.Start)
-      }
-      .width('100%')
-      .height(56)
-
+      })
 
       if (this.isLoading) {
-        // Loading state
         Column() {
           LoadingProgress()
             .width(40)
@@ -338,10 +322,9 @@ export struct GroupApplicationListView {
             .margin({ top: 10 })
         }
         .width('100%')
-        .height('100%')
+        .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
       } else if (this.applicationList.length === 0) {
-
         Column() {
           Text($r('app.string.no_group_applications_title'))
             .fontSize(16)
@@ -355,141 +338,117 @@ export struct GroupApplicationListView {
             .textAlign(TextAlign.Center)
         }
         .width('100%')
-        .height('100%')
+        .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
         .padding({ left: 32, right: 32 })
       } else {
-
-        List() {
-          ForEach(this.applicationList,
-            (application: GroupApplicationInfo) => {
-              ListItem() {
-                Row() {
-                  Avatar({
-                    content: {
-                      type: AvatarContentType.Image,
-                      url: application.fromUserAvatarURL,
-                      name: application.fromUserNickname || application.fromUser || '',
-                    },
-                    avatarSize: AvatarSize.M,
-                  }).onClick(() => this.navigateToGroupRequestInfo(application))
-
-                  Row() {
-
-                    Column() {
-                      Text(application.fromUserNickname || application.fromUser || '')
-                        .fontSize(14)
-                        .fontWeight(FontWeight.Normal)
-                        .fontColor(this.themeState.colors.textColorPrimary)
-                        .maxLines(1)
-                        .textOverflow({ overflow: TextOverflow.Ellipsis })
-                        .width('100%')
-                        .textAlign(TextAlign.Start)
-
-                      if (application.requestMsg) {
-                        Text(application.requestMsg)
-                          .fontSize(12)
-                          .fontColor(this.themeState.colors.textColorSecondary)
-                          .maxLines(1)
-                          .textOverflow({ overflow: TextOverflow.Ellipsis })
-                          .margin({ top: 4 })
-                          .width('100%')
-                          .textAlign(TextAlign.Start)
-                      } else {
-                        Text($r('app.string.want_to_join_group', application.groupID))
-                          .fontSize(12)
-                          .fontColor(this.themeState.colors.textColorSecondary)
-                          .maxLines(1)
-                          .textOverflow({ overflow: TextOverflow.Ellipsis })
-                          .margin({ top: 4 })
-                          .width('100%')
-                          .textAlign(TextAlign.Start)
-                      }
-                    }
-                    .alignItems(HorizontalAlign.Start)
-                    .justifyContent(FlexAlign.Start)
-                    .layoutWeight(1)
-                    .margin({ left: 13, right: 10 })
-                    .onClick(() =>{
-                      this.navigateToGroupRequestInfo(application)
-                    } )
-
-                    if (application.handledStatus == GroupApplicationHandledStatus.UNHANDLED) {
-                      Row() {
-                        Button($r('app.string.agree_button'))
-                          .fontSize(14)
-                          .fontColor(this.themeState.colors.textColorButton)
-                          .backgroundColor(this.themeState.colors.textColorLink)
-                          .borderRadius(10)
-                          .padding({
-                            left: 16,
-                            right: 16,
-                            top: 5,
-                            bottom: 5
-                          })
-                          .margin({ left: 8 })
-                          .onClick(() => this.handleGroupApplication(application, true))
-
-                        Button($r('app.string.refuse_button'))
-                          .fontSize(14)
-                          .fontColor(this.themeState.colors.textColorError)
-                          .backgroundColor(this.themeState.colors.bgColorDefault)
-                          .borderRadius(5)
-                          .border({ width: 1, color: this.themeState.colors.strokeColorSecondary })
-                          .padding({
-                            left: 16,
-                            right: 16,
-                            top: 5,
-                            bottom: 5
-                          })
-                          .margin({
-                            left: 10
-                          })
-                          .onClick(() => this.handleGroupApplication(application, false))
-                      }
-                    } else {
-                      if (application.handledResult == GroupApplicationHandledResult.REFUSED) {
-                        Text($r('app.string.group_application_refused'))
-                      } else {
-                        Text($r('app.string.group_application_accepted'))
-                      }
-                    }
-                  }
-                  .alignItems(VerticalAlign.Center)
-                  .layoutWeight(1)
-                  .padding({
-                    left: 0,
-                    right: 16,
-                    top: 8,
-                    bottom: 8
-                  })
+        Column() {
+          List() {
+            ForEach(this.applicationList,
+              (application: GroupApplicationInfo) => {
+                ListItem() {
+                  this.ApplicationRowBuilder(application)
                 }
-                .width('100%')
-                .padding({
-                  left: 16,
-                  right: 0,
-                  top: 0,
-                  bottom: 0
-                })
-                .alignItems(VerticalAlign.Center)
-              }
-            }, (application: GroupApplicationInfo) => { return (application.applicationID || '') + (application.handledStatus ?? '') + (application.handledResult ?? '') })
+              }, (application: GroupApplicationInfo) => { return (application.applicationID || '') + (application.handledStatus ?? '') + (application.handledResult ?? '') })
+          }
+          .width('100%')
+          .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
         }
         .width('100%')
         .layoutWeight(1)
-        .backgroundColor(this.themeState.colors.bgColorOperate) 
-        .divider({
-          strokeWidth: 1,
-          color: this.themeState.colors.strokeColorSecondary, 
-          startMargin: 87,
-          endMargin: 0
-        })
+        .alignItems(HorizontalAlign.Start)
       }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+  }
+
+  @Builder
+  ApplicationRowBuilder(application: GroupApplicationInfo) {
+    Column() {
+      Row() {
+        Avatar({
+          content: {
+            type: AvatarContentType.Image,
+            url: application.fromUserAvatarURL,
+            name: application.fromUserNickname || application.fromUser || '',
+          },
+          avatarSize: AvatarSize.L,
+        })
+
+        Column() {
+          Text(application.fromUserNickname || application.fromUser || '')
+            .fontSize(17)
+            .fontColor(this.themeState.colors.textColorPrimary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+          Text($r('app.string.want_to_join_group', application.groupID))
+            .fontSize(14)
+            .fontColor(this.themeState.colors.textColorSecondary)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .margin({ top: 2 })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        .margin({ left: 12, right: 8 })
+        .onClick(() => this.navigateToGroupRequestInfo(application))
+
+        if (application.handledStatus == GroupApplicationHandledStatus.UNHANDLED) {
+          Text($r('app.string.refuse_button'))
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.themeState.colors.textColorPrimary)
+            .textAlign(TextAlign.Center)
+            .width(52)
+            .height(30)
+            .borderRadius(4)
+            .backgroundColor(this.themeState.colors.buttonColorSecondaryDefault)
+            .onClick(() => this.handleGroupApplication(application, false))
+
+          Text($r('app.string.agree_button'))
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.themeState.colors.textColorButton)
+            .textAlign(TextAlign.Center)
+            .width(52)
+            .height(30)
+            .borderRadius(4)
+            .backgroundColor(this.themeState.colors.buttonColorPrimaryDefault)
+            .margin({ left: 8 })
+            .onClick(() => this.handleGroupApplication(application, true))
+        } else {
+          Text(this.handledText(application))
+            .fontSize(14)
+            .fontColor(this.themeState.colors.textColorTertiary)
+        }
+      }
+      .width('100%')
+      .constraintSize({ minHeight: 76 })
+      .padding({ left: 16, right: 16, top: 14, bottom: 14 })
+      .alignItems(VerticalAlign.Center)
+
+      Divider()
+        .strokeWidth(0.5)
+        .color(this.themeState.colors.strokeColorSecondary)
+        .margin({ left: 76 })
+    }
+    .width('100%')
+    .backgroundColor(this.themeState.colors.bgColorOperate)
+  }
+
+  private handledText(application: GroupApplicationInfo): Resource {
+    if (application.handledStatus == GroupApplicationHandledStatus.BY_OTHER) {
+      return $r('app.string.group_application_handled_by_others');
+    }
+    if (application.handledResult == GroupApplicationHandledResult.REFUSED) {
+      return $r('app.string.group_application_refused');
+    }
+    return $r('app.string.group_application_accepted');
   }
 
   @Builder

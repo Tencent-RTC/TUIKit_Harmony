@@ -12,7 +12,7 @@ export struct HighlightText {
   @Prop fontWeight: FontWeight = FontWeight.Normal;
   @Prop textColor: ResourceColor = '#000000';
   @Prop maxLines: number = 2;
-  @Prop highlightColor: string = '#1C66E5';
+  @Prop highlightColor: string = '#07C160';
   @StorageLink('LanguageState') languageState: LanguageState = LanguageState.getInstance();
   
   onHighlightClick?: (highlightText: string, index: number) => void;
@@ -23,7 +23,7 @@ export struct HighlightText {
         if (segment.isHighlight) {
           Span(segment.text)
             .fontColor(this.highlightColor)
-            .fontWeight(FontWeight.Bold)
+            .fontWeight(this.fontWeight)
             .onClick(() => {
               if (this.onHighlightClick) {
                 this.onHighlightClick(segment.text, index);

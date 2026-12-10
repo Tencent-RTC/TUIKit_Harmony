@@ -1,6 +1,7 @@
 import { MessageInfo, StreamMessagePayload } from '@tencentcloud/atomicxcore';
 import { display } from '@kit.ArkUI';
-import { Markdown, MarkdownController } from '@luvi/lv-markdown-in';
+import { common, Want } from '@kit.AbilityKit';
+import { MdPreview, PreviewOption } from '@rv/markdown-preview';
 import { LanguageState, ThemeState } from '../../basecomponent/Index';
 import { MessageListStyleProtocol } from '../config/MessageListConfig';
 import { MessageRenderContext } from '../context/MessageRenderContext';
@@ -14,26 +15,25 @@ export struct StreamMessageViewContent {
   @Prop config?: MessageListStyleProtocol = undefined;
   @State private markdownText: string = '';
   @State private bubbleMaxWidth: number = 240;
-  private markdownController: MarkdownController = new MarkdownController();
+  private previewOption: PreviewOption = new PreviewOption();
 
   aboutToAppear(): void {
     this.updateMarkdownText();
-    this.configureMarkdownController();
+    this.configurePreviewOption();
     this.updateBubbleMaxWidth();
   }
 
   aboutToUpdate(): void {
     this.updateMarkdownText();
-    this.configureMarkdownController();
+    this.configurePreviewOption();
     this.updateBubbleMaxWidth();
   }
 
   build() {
     Column() {
-      Markdown({
-        controller: this.markdownController,
-        text: this.markdownText,
-        mode: 'text'
+      MdPreview({
+        md: this.markdownText,
+        previewOption: this.previewOption
       })
         .width('100%')
         .constraintSize({ minWidth: 0, maxWidth: Math.max(0, this.bubbleMaxWidth - 24) })
@@ -54,8 +54,8 @@ export struct StreamMessageViewContent {
       screenWidth = px2vp(display.getDefaultDisplaySync().width);
     } catch (error) {
     }
-    const horizontalPadding = this.config?.horizontalPadding ?? 16;
-    const avatarSpacing = this.config?.avatarSpacing ?? 8;
+    const horizontalPadding = this.config?.horizontalPadding ?? 12;
+    const avatarSpacing = this.config?.avatarSpacing ?? 10;
     const hasAvatar = (this.config?.isShowLeftAvatar ?? true) || (this.config?.isShowRightAvatar ?? true);
     const avatarArea = hasAvatar ? 40 + avatarSpacing : 0;
     const maxRowWidth = Math.max(0, screenWidth - horizontalPadding * 2 - avatarArea);
@@ -70,17 +70,49 @@ export struct StreamMessageViewContent {
     }
   }
 
-  private configureMarkdownController(): void {
-    const textColor = this.message?.isSentBySelf ?
-      this.themeState.colors.textColorAntiPrimary :
-      this.themeState.colors.textColorPrimary;
-    this.markdownController.setTextColor(textColor)
-      .setTextSize(16)
-      .setTextLineHeight(24)
-      .setHyperlinkTextColor(this.message?.isSentBySelf ? textColor : this.themeState.colors.textColorLink)
-      .setHyperlinkUnderlineState(true)
-      .setTextSelectionEnable(false)
-      .setCodeBlockActionAreaVisible(false);
+  private configurePreviewOption(): void {
+    const colors = this.themeState.colors;
+    const textColor = this.message?.isSentBySelf ? colors.textColorAntiPrimary : colors.textColorPrimary;
+    const linkColor = this.message?.isSentBySelf ? textColor : colors.textColorLink;
+    const headingSizes: number[] = [20, 18, 17, 16, 16, 16];
+    const option = new PreviewOption();
+    option.fontAttr = { size: 16, color: textColor };
+    headingSizes.forEach((size: number, index: number) => {
+      option.heading[index + 1] = { size: size, weight: FontWeight.Bold, color: textColor };
+    });
+    option.linkAttr.color = linkColor;
+    option.linkAttr.decorationColor = linkColor;
+    option.linkAttr.showDecoration = true;
+    option.linkAttr.showSymbol = false;
+    option.linkAttr.onClick = (event: ClickEvent, link: string) => this.openLink(link);
+    option.listAttr.numberColor = textColor;
+    option.emphasizeAttr.delLineColor = textColor;
+    option.codeSpanAttr.fontStyle = { color: textColor };
+    option.codeSpanAttr.previewStrategy = (code: string) => code;
+    option.codeSpanAttr.textBackgroundStyle = { color: colors.strokeColorPrimary, radius: 4 };
+    option.tableAttr.headerBackground = colors.strokeColorModule;
+    option.tableAttr.oddBackground = Color.Transparent;
+    option.tableAttr.evenBackground = colors.bgColorTagMask;
+    option.tableAttr.headerFont = { size: 14, weight: FontWeight.Medium, color: textColor };
+    option.tableAttr.border = { width: 1, color: colors.strokeColorPrimary };
+    option.blockquoteAttr.backgroundColor = colors.bgColorTagMask;
+    option.blockquoteAttr.borderColor = colors.strokeColorModule;
+    option.dividerAttr.color = colors.strokeColorPrimary;
+    this.previewOption = option;
+  }
+
+  private openLink(link: string): void {
+    if (link.length === 0) {
+      return;
+    }
+    const want: Want = {
+      action: 'ohos.want.action.viewData',
+      entities: ['entity.system.browsable'],
+      uri: link
+    };
+    const context = getContext(this) as common.UIAbilityContext;
+    context.startAbility(want).catch(() => {
+    });
   }
 
   private updateMarkdownText(): void {

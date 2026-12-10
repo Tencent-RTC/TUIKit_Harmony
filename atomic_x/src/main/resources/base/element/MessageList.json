@@ -91,6 +91,8 @@
     { "name": "multiselect_selected", "value": "selected" },
     { "name": "forward_select_conversation", "value": "Select Conversation" },
     { "name": "forward_select_from_contacts", "value": "Select from Contacts" },
+    { "name": "forward_send_to", "value": "Send to:" },
+    { "name": "reaction_all_emojis", "value": "All" },
     { "name": "forward_recent_chats", "value": "Recent Chats" },
     { "name": "forward_unnamed_conversation", "value": "Unnamed Conversation" },
     { "name": "forward_send", "value": "Forward" },

@@ -3,7 +3,7 @@ import { CompletionHandlerAdapter } from '../../basecomponent/utils/CompletionHa
 import { AsrDisplayManager } from '../utils/AsrDisplayManager';
 
 export interface MessageListAsrHost {
-  showInfoToast(resource: Resource): void;
+  showErrorToast(resource: Resource): void;
 
   scrollToBottomIfLastMessage(message: MessageInfo): void;
 
@@ -34,7 +34,7 @@ export class MessageListAsrCoordinator {
       console.error(`[MessageListAsrCoordinator] voice to text failed:`, code, desc);
       displayManager.setConverting(message.msgID, false);
       displayManager.collapse(message.msgID);
-      this.host?.showInfoToast($r('app.string.messagelist_convert_to_text_failed'));
+      this.host?.showErrorToast($r('app.string.messagelist_convert_to_text_failed'));
     }));
   }
 }

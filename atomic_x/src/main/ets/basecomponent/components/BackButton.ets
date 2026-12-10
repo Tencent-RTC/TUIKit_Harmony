@@ -6,8 +6,8 @@ export struct BackButton {
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
   @StorageLink('LanguageState') languageState: LanguageState = LanguageState.getInstance();
   onBack?: () => void;
-  leadingInset: number = 16;
-  buttonHeight: number = 48;
+  leadingInset: number = 12;
+  buttonHeight: number = 44;
 
   build() {
     Row() {
@@ -17,9 +17,9 @@ export struct BackButton {
             x: this.languageState.getLayoutDirection() === LayoutDirection.RTL ? -1 : 1,
             y: 1
           })
-          .width(16)
-          .height(16)
-          .fillColor(this.themeState.colors.textColorSecondary)
+          .width(10)
+          .height(19)
+          .fillColor(this.themeState.colors.textColorPrimary)
       }
       .height(this.buttonHeight)
       .justifyContent(FlexAlign.Center)

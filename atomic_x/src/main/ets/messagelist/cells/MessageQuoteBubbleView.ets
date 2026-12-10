@@ -42,17 +42,19 @@ export struct MessageQuoteBubbleView {
 
   build() {
     Column() {
-      if (this.resolveDisplayData().senderName.length > 0) {
+      if (this.resolveDisplayData().senderName.length > 0 && this.resolveDisplayData().thumbnail) {
         Text(`${this.resolveDisplayData().senderName}:`)
-          .fontSize(12)
+          .fontSize(this.themeState.fonts.fontTip.size)
           .fontColor(this.themeState.colors.textColorSecondary)
-          .fontWeight(FontWeight.Bold)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
 
       if (!this.resolveDisplayData().thumbnail) {
         Text() {
+          if (this.resolveDisplayData().senderName.length > 0) {
+            Span(`${this.resolveDisplayData().senderName}: `)
+          }
           ForEach(EmojiDataManager.parseEmojiText(this.resolveDisplayData().contentText),
             (segment: EmojiTextSegment, index: number) => {
               if (segment.type === 'text') {
@@ -67,12 +69,11 @@ export struct MessageQuoteBubbleView {
             },
             (segment: EmojiTextSegment, index: number) => `quote_${segment.type}_${index}_${segment.content}`)
         }
-          .fontSize(12)
+          .fontSize(this.themeState.fonts.fontTip.size)
           .fontColor(this.themeState.colors.textColorSecondary)
           .fontStyle(this.resolveDisplayData().isStatusText ? FontStyle.Italic : FontStyle.Normal)
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .margin({ top: 2 })
       } else {
         Stack() {
           Image(this.resolveDisplayData().thumbnail!.path)
@@ -96,10 +97,10 @@ export struct MessageQuoteBubbleView {
       }
     }
     .alignItems(HorizontalAlign.Start)
-    .constraintSize({ maxWidth: '72%' })
-    .padding(8)
-    .backgroundColor(this.themeState.colors.bgColorBubbleReciprocal)
-    .borderRadius(8)
+    .constraintSize({ maxWidth: this.themeState.metrics.chatBubbleMaxW })
+    .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+    .backgroundColor(this.themeState.colors.bgColorTagMask)
+    .borderRadius(this.themeState.metrics.chatBubbleRadius)
     .onClick(() => {
       if (this.onQuoteClick) {
         this.onQuoteClick(this.quoteInfo);

@@ -1,6 +1,7 @@
-import { Avatar, AvatarContentType, AvatarSize, BackButton, ThemeState } from '../../../basecomponent/Index';
+import { window } from '@kit.ArkUI';
+import { Avatar, AvatarContentType, AvatarSize, PageNavBar, ThemeState } from '../../../basecomponent/Index';
 import { ContactInfo, ContactStore } from '@tencentcloud/atomicxcore';
-import { GroupStore } from '@tencentcloud/atomicxcore';
+import { GroupStore, LoginStore } from '@tencentcloud/atomicxcore';
 import { GroupInfo as CoreGroupInfo } from '@tencentcloud/atomicxcore';
 import { GetContactInfoCompletionHandlerAdapter, GetGroupInfoCompletionHandlerAdapter } from '../../../basecomponent/utils/CompletionHandlers';
 import { ContactDetailPage } from './ContactDetailPage';
@@ -35,6 +36,10 @@ export struct AddContactDialog {
   @State searchType: SearchResultType = SearchResultType.USER;
   initialSearchType?: SearchResultType;
   @State showDetailPage: boolean = false;
+  @State private topInset: number = 0;
+  private detailSendForm: boolean = false;
+  private myUserID: string = LoginStore.shared().state.loginUserInfo?.userID || '';
+  private myUserIdLabel: string = '';
   @State selectedUserInfo: ContactInfo | null = null;
   @State selectedGroupInfo: ContactInfo | null = null;
   @State isAddingFriend: boolean = false;
@@ -51,6 +56,10 @@ export struct AddContactDialog {
 
   aboutToAppear() {
     console.info('[AddContactDialog] Dialog about to appear');
+    window.getLastWindow(getContext(this)).then((win: window.Window) => {
+      this.topInset = px2vp(win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM).topRect.height);
+    });
+    this.myUserIdLabel = getContext(this).resourceManager.getStringSync($r('app.string.my_user_id_label'));
     if (this.initialSearchType) {
       this.searchType = this.initialSearchType;
     }
@@ -61,194 +70,88 @@ export struct AddContactDialog {
   }
 
   @Builder
-  SeparatorBuilder() {
-    Divider()
-      .color(this.themeState.colors.strokeColorSecondary)
-      .strokeWidth(0.5)
-      .width('100%')
-  }
-
-  @Builder
-  CancelButtonBuilder() {
-    if (this.showDetailPage) {
-      BackButton({
-        onBack: () => {
-          this.handleBackToSearch();
-        }
-      })
-    } else {
-
-      Text($r('app.string.cancel'))
-        .fontSize(16)
-        .fontColor(this.themeState.colors.textColorLink)
-        .fontFamily('PingFang SC')
-        .margin({ left: 30 })
-        .onClick(() => {
-          this.handleCancel();
-        })
-    }
-  }
-
-  @Builder
-  TitleBuilder() {
-    if (this.showDetailPage) {
-      Text(this.selectedUserInfo ? $r('app.string.user_detail_title') : $r('app.string.group_detail_title'))
-        .fontSize(16)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .fontFamily('PingFang SC')
-        .letterSpacing(0.37)
-    } else {
-      Text(this.searchType === SearchResultType.USER ?
-      $r('app.string.add_contacts_title') : $r('app.string.add_group_title'))
-        .fontSize(16)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .fontFamily('PingFang SC')
-        .letterSpacing(0.37)
-    }
-  }
-
-  @Builder
-  NavigationBarBuilder() {
+  SearchBarBuilder() {
     Row() {
-      // Cancel/Back button
-      Row() {
-        this.CancelButtonBuilder()
-      }
-      .width(120)
-      .height(74)
-      .justifyContent(FlexAlign.Start)
-      .alignItems(VerticalAlign.Center)
+      Column() {
+        Row() {
+          Image($rawfile('search/search_icon.svg'))
+            .width(18)
+            .height(18)
+            .fillColor(this.themeState.colors.textColorTertiary)
 
-      // Title
-      Row() {
-        this.TitleBuilder()
+          TextInput({
+            placeholder: this.searchType === SearchResultType.USER ?
+            $r('app.string.user_id_placeholder') :
+            $r('app.string.group_id_placeholder'),
+            text: this.userIdInput
+          })
+            .backgroundColor(Color.Transparent)
+            .border({ width: 0 })
+            .padding({ left: 6, right: 0 })
+            .height(36)
+            .fontSize(16)
+            .fontColor(this.themeState.colors.textColorPrimary)
+            .placeholderColor(this.themeState.colors.textColorTertiary)
+            .caretColor(this.themeState.colors.buttonColorPrimaryDefault)
+            .enterKeyType(EnterKeyType.Search)
+            .layoutWeight(1)
+            .defaultFocus(true)
+            .onChange((value: string) => {
+              this.userIdInput = value;
+              if (value.trim() === '') {
+                this.hasSearched = false;
+                this.searchResults = [];
+              }
+            })
+            .onSubmit(() => {
+              this.handleSearch();
+            })
+
+          if (this.userIdInput.length > 0) {
+            Text('×')
+              .fontSize(14)
+              .fontColor(Color.White)
+              .textAlign(TextAlign.Center)
+              .width(16)
+              .height(16)
+              .borderRadius(8)
+              .backgroundColor(this.themeState.colors.textColorTertiary)
+              .onClick(() => {
+                this.userIdInput = '';
+                this.hasSearched = false;
+                this.searchResults = [];
+              })
+          }
+        }
+        .width('100%')
+        .height('100%')
+        .padding({ left: 8, right: 8 })
+        .alignItems(VerticalAlign.Center)
       }
       .layoutWeight(1)
-      .height(74)
-      .justifyContent(FlexAlign.Center)
-      .alignItems(VerticalAlign.Center)
-
-      // Right spacer
-      Row()
-        .width(120)
-        .height(74)
+      .height(52)
+      .alignItems(HorizontalAlign.Start)
+      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .borderRadius(6)
     }
     .width('100%')
-    .height(74)
-
-    // Divider
-    this.SeparatorBuilder()
-  }
-
-  @Builder
-  SearchTypeSelectorBuilder() {
-    Row() {
-
-      Row() {
-        Text($r('app.string.search_users'))
-          .fontSize(14)
-          .fontColor(this.searchType === SearchResultType.USER ?
-          this.themeState.colors.textColorLink :
-          this.themeState.colors.textColorSecondary)
-          .fontFamily('PingFang SC')
-      }
-      .height(32)
-      .padding({ left: 16, right: 16 })
-      .backgroundColor(this.searchType === SearchResultType.USER ? '#E3F2FD' : 'transparent')
-      .borderRadius(16)
-      .onClick(() => {
-        this.searchType = SearchResultType.USER;
-        if (this.hasSearched) {
-          this.handleSearch();
-        }
-      })
-
-
-      Row() {
-        Text($r('app.string.search_groups'))
-          .fontSize(14)
-          .fontColor(this.searchType === SearchResultType.GROUP ? '#0365F9' : '#666666')
-          .fontFamily('PingFang SC')
-      }
-      .height(32)
-      .padding({ left: 16, right: 16 })
-      .backgroundColor(this.searchType === SearchResultType.GROUP ? '#E3F2FD' : 'transparent')
-      .borderRadius(16)
-      .margin({ left: 8 })
-      .onClick(() => {
-        this.searchType = SearchResultType.GROUP;
-        if (this.hasSearched) {
-          this.handleSearch();
-        }
-      })
-    }
-    .width('100%')
-    .justifyContent(FlexAlign.Center)
-    .margin({ top: 8, bottom: 8 })
-  }
-
-  @Builder
-  SearchFieldBuilder() {
-    Row() {
-      Image($rawfile('contactlist/search_icon.svg'))
-        .width(16)
-        .height(16)
-        .fillColor(this.themeState.colors.textColorTertiary)
-        .margin({ left: 16 })
-
-      TextInput({
-        placeholder: this.searchType === SearchResultType.USER ?
-        $r('app.string.user_id_placeholder') :
-        $r('app.string.group_id_placeholder'),
-        text: this.userIdInput
-      })
-        .backgroundColor(Color.Transparent)
-        .border({ width: 0 })
-        .fontSize(17)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .placeholderColor(this.themeState.colors.textColorTertiary)// Figma: rgba(255, 255, 255, 0.3)
-        .fontFamily('PingFang HK')
-        .layoutWeight(1)
-        .onChange((value: string) => {
-          this.userIdInput = value;
-
-          if (value.trim() === '') {
-            this.hasSearched = false;
-            this.searchResults = [];
-          }
-        })
-        .onSubmit(() => {
-          this.handleSearch();
-        })
-    }
-    .height(36)
-    .backgroundColor(this.themeState.colors.bgColorInput)
-    .borderRadius(10)
-    .padding({ left: 16, right: 16 })
-    .margin({
-      left: 16,
-      right: 16,
-      top: 16,
-      bottom: 16
-    })
+    .padding({ left: 8, right: 8 })
+    .alignItems(VerticalAlign.Center)
   }
 
   @Builder
   SearchResultsBuilder() {
     if (this.hasSearched) {
       if (this.isSearching) {
-
         Column() {
           LoadingProgress()
             .width(30)
             .height(30)
-            .color('#0365F9')
+            .color(this.themeState.colors.buttonColorPrimaryDefault)
 
           Text($r('app.string.searching'))
             .fontSize(14)
-            .fontColor('#999999')
+            .fontColor(this.themeState.colors.textColorSecondary)
             .margin({ top: 8 })
         }
         .width('100%')
@@ -256,8 +159,6 @@ export struct AddContactDialog {
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
       } else if (this.searchResults.length === 0) {
-        Blank();
-
         Column() {
           Image($rawfile('contactlist/contact_searchempty.svg'))
             .width(42)
@@ -266,136 +167,151 @@ export struct AddContactDialog {
 
           Text($r('app.string.no_users_found'))
             .fontSize(16)
-            .fontColor('#666666')
+            .fontColor(this.themeState.colors.textColorSecondary)
             .textAlign(TextAlign.Center)
             .margin({ top: 19 })
         }
         .width('100%')
-        .height(100)
+        .height(140)
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
         .padding({ left: 16, right: 16 })
-
-        Blank();
-
       } else {
-
-        List() {
-          ForEach(this.searchResults, (item: SearchResultItem) => {
-            ListItem() {
-              this.SearchResultItemBuilder(item)
-            }
-          })
-        }
-        .width('100%')
-        .layoutWeight(1)
-        .scrollBar(BarState.Off)
+        ForEach(this.searchResults, (item: SearchResultItem) => {
+          this.SearchResultItemBuilder(item)
+        })
       }
     }
   }
 
   @Builder
   SearchResultItemBuilder(item: SearchResultItem) {
-    Row() {
-      // Avatar
-      Avatar({
-        content: {
-          type: AvatarContentType.Image,
-          url: item.avatar,
-          name: item.name || item.id,
-        },
-        avatarSize: AvatarSize.M,
-      })
+    Column() {
+      Row() {
+        Avatar({
+          content: {
+            type: AvatarContentType.Image,
+            url: item.avatar,
+            name: item.name || item.id,
+          },
+          avatarSize: AvatarSize.XL,
+        })
 
-      Column() {
-        Row() {
-          Text(item.name)
-            .fontSize(16)
+        Column() {
+          Text(item.name || item.id)
+            .fontSize(18)
+            .fontWeight(600)
             .fontColor(this.themeState.colors.textColorPrimary)
-            .fontWeight(FontWeight.Medium)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-        }
-        .width('100%')
-        .alignItems(VerticalAlign.Center)
 
-        if (item.id) {
-          Text(`ID: ${item.id}`)
+          Text(item.type === SearchResultType.USER ?
+          $r('app.string.user_id_detail', item.id) : $r('app.string.group_id_detail', item.id))
             .fontSize(14)
             .fontColor(this.themeState.colors.textColorSecondary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .margin({ top: 4 })
+
+          if (item.type === SearchResultType.USER && item.rawData.aboutMe) {
+            Text($r('app.string.personal_signature_detail', item.rawData.aboutMe))
+              .fontSize(14)
+              .fontColor(this.themeState.colors.textColorSecondary)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .margin({ top: 4 })
+          }
         }
+        .layoutWeight(1)
+        .margin({ left: 8 })
+        .alignItems(HorizontalAlign.Start)
       }
-      .layoutWeight(1)
-      .margin({ left: 12, right: 12 })
-      .alignItems(HorizontalAlign.Start)
+      .width('100%')
+      .height(104)
+      .padding({ left: 16, right: 16 })
+      .alignItems(VerticalAlign.Center)
+      .onClick(() => {
+        this.handleItemClick(item, false);
+      })
+
+      Divider()
+        .strokeWidth(0.5)
+        .color(this.themeState.colors.strokeColorSecondary)
+        .margin({ left: 16, right: 0 })
+
+      if (item.type === SearchResultType.USER && item.rawData.isFriend) {
+        Text($r('app.string.already_is_friend'))
+          .fontSize(17)
+          .fontColor(this.themeState.colors.textColorSecondary)
+          .width('100%')
+          .height(56)
+          .textAlign(TextAlign.Center)
+      } else {
+        Text(item.type === SearchResultType.USER ? $r('app.string.add_contacts_title') : $r('app.string.join_group_chat'))
+          .fontSize(17)
+          .fontColor(this.themeState.colors.textColorLink)
+          .width('100%')
+          .height(56)
+          .textAlign(TextAlign.Center)
+          .onClick(() => {
+            this.handleItemClick(item, true);
+          })
+      }
     }
     .width('100%')
-    .padding({
-      left: 18,
-      right: 16,
-      top: 12,
-      bottom: 12
-    })
-    .onClick(() => {
-      this.handleItemClick(item);
-    })
+    .margin({ top: 4 })
+    .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 
   build() {
     Column() {
-
-      Column()
-        .height(88)
-        .backgroundColor(this.themeState.colors.bgColorMask)
-        .onClick(() => {
-          this.handleCancel();
+      if (this.showDetailPage) {
+        if (this.selectedUserInfo) {
+          ContactDetailPage({
+            userInfo: this.selectedUserInfo,
+            initialSendForm: this.detailSendForm,
+            onClose: () => {
+              this.handleBackToSearch();
+            }
+          })
+        } else if (this.selectedGroupInfo) {
+          GroupDetailPage({
+            groupInfo: this.selectedGroupInfo,
+            onClose: () => {
+              this.handleBackToSearch();
+            }
+          })
+        }
+      } else {
+        PageNavBar({
+          title: this.searchType === SearchResultType.USER ?
+          $r('app.string.add_contacts_title') : $r('app.string.join_group_chat'),
+          navBackground: this.themeState.colors.bgColorTopBar,
+          onBack: () => {
+            this.handleCancel();
+          }
         })
 
+        this.SearchBarBuilder()
 
-      Column() {
-        this.NavigationBarBuilder()
-
-
-        if (this.showDetailPage) {
-
-          if (this.selectedUserInfo) {
-              ContactDetailPage({
-                userInfo: this.selectedUserInfo,
-                onClose: () => {
-                  this.handleCancel();
-                }
-              })
-          } else if (this.selectedGroupInfo) {
-              GroupDetailPage({
-                groupInfo: this.selectedGroupInfo,
-                onClose: () => {
-                  this.handleCancel();
-                }
-              })
-          }
-        } else {
-
-
-          // this.SearchTypeSelectorBuilder()
-
-
-          this.SearchFieldBuilder()
-
-
-          this.SearchResultsBuilder()
+        if (this.searchType === SearchResultType.USER && this.userIdInput.trim().length === 0) {
+          Text(`${this.myUserIdLabel}${this.myUserID}`)
+            .fontSize(14)
+            .fontColor(this.themeState.colors.textColorSecondary)
+            .width('100%')
+            .textAlign(TextAlign.Center)
+            .margin({ top: 48 })
         }
 
+        this.SearchResultsBuilder()
       }
-      .layoutWeight(1)
-      .backgroundColor(this.themeState.colors.bgColorOperate) // Figma: #1F2024
-      .borderRadius({ topLeft: 10, topRight: 10 })
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('rgba(0, 0, 0, 0.6)')
+    .alignItems(HorizontalAlign.Start)
+    .padding({ top: this.topInset })
+    .backgroundColor(this.showDetailPage && this.selectedGroupInfo ? this.themeState.colors.bgColorOperate : this.themeState.colors.bgColorTopBar)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 
   private handleCancel() {
@@ -482,13 +398,18 @@ export struct AddContactDialog {
     this.groupStore.getGroupInfo(keyword, completion);
   }
 
-  private handleItemClick(item: SearchResultItem) {
+  private handleItemClick(item: SearchResultItem, sendForm: boolean) {
     console.info(`[AddContactDialog] Item clicked: ${item.name} (${item.type})`);
+
+    if (item.type === SearchResultType.USER && item.rawData.isFriend) {
+      return;
+    }
 
     if (item.type === SearchResultType.USER) {
 
       this.selectedUserInfo = item.rawData as ContactInfo;
       this.selectedGroupInfo = null;
+      this.detailSendForm = sendForm;
       this.showDetailPage = true;
     } else {
 

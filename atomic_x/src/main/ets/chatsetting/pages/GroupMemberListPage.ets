@@ -1,3 +1,4 @@
+import { ImmersiveMode, LevelMode } from '@kit.ArkUI';
 import {
   ActionItem,
   ActionSheet,
@@ -40,6 +41,7 @@ export struct GroupMemberListPage {
   onMemberSelect?: (member: GroupMember) => void;
   onSendMessageClick?: (newConversationID?: string, title?: string, avatarUrl?: string) => void;
   onBack?: () => void;
+  onAddMember?: () => void;
   dialogController?: CustomDialogController;
   private memberOptionsDialogController?: CustomDialogController;
   private userInteractionHelper: UserInteractionHelper = new UserInteractionHelper();
@@ -76,13 +78,13 @@ export struct GroupMemberListPage {
         }
         .width('100%')
         .layoutWeight(1)
-        .backgroundColor(this.themeState.colors.bgColorInput)
+        .backgroundColor(this.themeState.colors.bgColorOperate)
       }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorInput)
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 
   onBackPress(): boolean {
@@ -95,32 +97,29 @@ export struct GroupMemberListPage {
     Stack() {
       Row() {
         BackButton({
+          leadingInset: 12,
+          buttonHeight: 44,
           onBack: () => {
             this.closeDialog();
           }
         })
       }
       .width('100%')
-      .height(56)
+      .height(44)
       .justifyContent(FlexAlign.Start)
       .alignItems(VerticalAlign.Center)
 
       Text(this.groupName)
-        .fontSize(18)
-        .fontWeight(600)
-        .fontFamily('SF Pro Display')
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
         .fontColor(this.themeState.colors.textColorPrimary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .align(Alignment.Center)
     }
     .width('100%')
-    .height(56)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-
-    Divider()
-      .height(0.5)
-      .color(this.themeState.colors.strokeColorSecondary)
+    .height(44)
+    .backgroundColor(this.themeState.colors.bgColorDefault)
   }
 
   @Builder
@@ -146,28 +145,24 @@ export struct GroupMemberListPage {
   @Builder
   MemberListBuilder() {
     List() {
-      // 1. Show current user first (if exists in members)
       ForEach(this.getCurrentUserMembers(), (member: GroupMember) => {
         ListItem() {
           this.MemberRowBuilder(member)
         }
       })
 
-      // 2. Show group owner (if not current user)
       ForEach(this.getGroupOwnerMembers(), (member: GroupMember) => {
         ListItem() {
           this.MemberRowBuilder(member)
         }
       })
 
-      // 3. Show admin members (excluding current user and owner)
       ForEach(this.getAdminMembers(), (member: GroupMember) => {
         ListItem() {
           this.MemberRowBuilder(member)
         }
       })
 
-      // 4. Show ordinary members (excluding current user)
       ForEach(this.getOrdinaryMembers(), (member: GroupMember) => {
         ListItem() {
           this.MemberRowBuilder(member)
@@ -176,14 +171,24 @@ export struct GroupMemberListPage {
     }
     .width('100%')
     .layoutWeight(1)
-    .backgroundColor(this.themeState.colors.bgColorTopBar)
-    .margin({ left: 16, right: 16, bottom: 16 })
-    .divider({
-      strokeWidth: 1,
-      color: this.themeState.colors.strokeColorSecondary,
-      startMargin: GroupMemberListPage.HORIZONTAL_PADDING + GroupMemberListPage.MEMBER_AVATAR_SIZE + 12,
-      endMargin: GroupMemberListPage.HORIZONTAL_PADDING
-    })
+    .scrollBar(BarState.Off)
+    .backgroundColor(this.themeState.colors.bgColorOperate)
+  }
+
+  private withAlpha(color: string, alpha: string): string {
+    return `#${alpha}${color.substring(3)}`;
+  }
+
+  @Builder
+  RoleTagBuilder(label: Resource, color: string) {
+    Text(label)
+      .fontSize(11)
+      .fontColor(color)
+      .height(16)
+      .padding({ left: 6, right: 6 })
+      .margin({ left: 6 })
+      .backgroundColor(this.withAlpha(color, '1F'))
+      .borderRadius(3)
   }
 
   @Builder
@@ -198,73 +203,33 @@ export struct GroupMemberListPage {
         avatarSize: AvatarSize.M,
       })
 
-      Column({ space: 2 }) {
-        Row() {
-          Text((member.nameCard || member.nickname || member.userID).toString())
-            .fontSize(14)
-            .fontWeight(400)
-            .fontFamily('SF Pro Text')
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
+      Row() {
+        Text((member.nameCard || member.nickname || member.userID).toString())
+          .fontSize(17)
+          .fontColor(this.themeState.colors.textColorPrimary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .flexShrink(1)
 
-          if (member.role === GroupMemberRole.OWNER) {
-            Text($r('app.string.chatsetting_owner'))
-              .fontSize(10)
-              .fontWeight(400)
-              .fontFamily('SF Pro Text')
-              .fontColor(this.themeState.colors.textColorLink)
-              .padding({
-                left: 8,
-                right: 8,
-                top: 2,
-                bottom: 2
-              })
-              .margin({ left: 8 })
-              .backgroundColor(this.themeState.colors.buttonColorPrimaryDisabled)
-              .borderRadius(3)
-          } else if (member.role === GroupMemberRole.ADMIN) {
-            Text($r('app.string.chatsetting_admin'))
-              .fontSize(10)
-              .fontWeight(400)
-              .fontFamily('SF Pro Text')
-              .fontColor(this.themeState.colors.textColorLink)
-              .padding({
-                left: 8,
-                right: 8,
-                top: 2,
-                bottom: 2
-              })
-              .margin({ left: 8 })
-              .backgroundColor(this.themeState.colors.buttonColorPrimaryDisabled)
-              .borderRadius(3)
-          }
+        if (member.role === GroupMemberRole.OWNER) {
+          this.RoleTagBuilder($r('app.string.chatsetting_owner'), this.themeState.colors.tagColorLevel2)
+        } else if (member.role === GroupMemberRole.ADMIN) {
+          this.RoleTagBuilder($r('app.string.chatsetting_admin'), this.themeState.colors.tagColorLevel1)
         }
 
         if (member.muteUntil && member.muteUntil > Date.now() / 1000) {
-          Text($r('app.string.chatsetting_muted'))
-            .fontSize(12)
-            .fontWeight(500)
-            .fontFamily('SF Pro Text')
-            .fontColor(this.themeState.colors.textColorTertiary)
-            .padding({
-              left: 6,
-              right: 6,
-              top: 2,
-              bottom: 2
-            })
-            .backgroundColor('rgba(255, 88, 76, 0.1)')
-            .borderRadius(4)
+          this.RoleTagBuilder($r('app.string.chatsetting_muted'), this.themeState.colors.textColorTertiary)
         }
-
       }
-      .alignItems(HorizontalAlign.Start)
-      .margin({ left: 12 })
       .layoutWeight(1)
+      .height(56)
+      .margin({ left: 12 })
+      .alignItems(VerticalAlign.Center)
+      .border({ width: { bottom: 0.5 }, color: this.themeState.colors.strokeColorPrimary })
     }
     .width('100%')
     .height(GroupMemberListPage.CELL_HEIGHT)
-    .padding({ left: GroupMemberListPage.HORIZONTAL_PADDING, right: GroupMemberListPage.HORIZONTAL_PADDING })
+    .padding({ left: GroupMemberListPage.HORIZONTAL_PADDING })
     .onClick(() => {
       if (this.canManageMember(member)) {
         this.showMemberOptions(member);
@@ -404,53 +369,31 @@ export struct GroupMemberListPage {
   }
 
   private showMemberOptions(member: GroupMember): void {
-    console.log('[GroupMemberListPage] Show options for member:', member.userID);
     this.selectedMember = member;
 
+    const actionItems: ActionItem[] = [];
 
-    const options: ActionButtonConfig[] = [];
+    if (this.groupState?.currentUserRole === GroupMemberRole.OWNER && member.role === GroupMemberRole.MEMBER) {
+      actionItems.push({ text: $r('app.string.chatsetting_member_set_admin'), value: 'setAdmin' });
+    } else if (this.groupState?.currentUserRole === GroupMemberRole.OWNER && member.role === GroupMemberRole.ADMIN) {
+      actionItems.push({ text: $r('app.string.chatsetting_member_remove_admin'), value: 'removeAdmin' });
+    }
 
-
-    options.push({
-      text: $r('app.string.chatsetting_member_detail'),
-      action: 'detail',
-      showDivider: true
-    });
+    if (member.muteUntil && member.muteUntil > Date.now() / 1000) {
+      actionItems.push({ text: $r('app.string.chatsetting_unmute'), value: 'unmute' });
+    } else {
+      actionItems.push({ text: $r('app.string.chatsetting_mute'), value: 'mute' });
+    }
 
     if (this.canRemoveMember(member)) {
-      options.push({
-        text: $r('app.string.chatsetting_member_remove'),
-        action: 'removeMember',
-        showDivider: true
-      });
+      actionItems.push({ text: $r('app.string.chatsetting_member_remove'), value: 'removeMember', isDestructive: true });
     }
-
-    if (this.groupState?.currentUserRole === GroupMemberRole.OWNER &&
-      member.role === GroupMemberRole.MEMBER) {
-      options.push({
-        text: $r('app.string.chatsetting_member_set_admin'),
-        action: 'setAdmin',
-        showDivider: false
-      });
-    } else if (this.groupState?.currentUserRole === GroupMemberRole.OWNER &&
-      member.role === GroupMemberRole.ADMIN) {
-      options.push({
-        text: $r('app.string.chatsetting_member_remove_admin'),
-        action: 'removeAdmin',
-        showDivider: false
-      });
-    }
-
-    const actionItems: ActionItem[] = options.map((option: ActionButtonConfig): ActionItem => ({
-      text: option.text,
-      value: option.action,
-      isDestructive: false
-    }));
-
 
     this.memberOptionsDialogController = new CustomDialogController({
       builder: ActionSheet({
+        title: (member.nameCard || member.nickname || member.userID).toString(),
         options: actionItems,
+        controller: this.memberOptionsDialogController,
         onActionSelected: (item: ActionItem) => {
           this.handleMemberAction(item.value as string, member);
         },
@@ -460,8 +403,10 @@ export struct GroupMemberListPage {
       }),
       alignment: DialogAlignment.Bottom,
       customStyle: true,
-      maskColor: 'rgba(0, 0, 0, 0.6)',
-      autoCancel: true
+      maskColor: 'rgba(0, 0, 0, 0.5)',
+      autoCancel: true,
+      levelMode: LevelMode.EMBEDDED,
+      immersiveMode: ImmersiveMode.EXTEND
     });
 
     this.memberOptionsDialogController.open();
@@ -486,6 +431,12 @@ export struct GroupMemberListPage {
         break;
       case 'removeMember':
         this.removeMemberFromGroup(member);
+        break;
+      case 'mute':
+        this.setMemberMuted(member, true);
+        break;
+      case 'unmute':
+        this.setMemberMuted(member, false);
         break;
       default:
         console.warn('[GroupMemberListPage] Unknown action:', action);
@@ -529,6 +480,27 @@ export struct GroupMemberListPage {
       .catch((error: Error) => {
         console.error('[GroupMemberListPage] Failed to set member as admin:', error);
         Toast.info($r('app.string.chatsetting_member_setting_admin_fail'), this.getUIContext());
+      });
+  }
+
+  private setMemberMuted(member: GroupMember, muted: boolean): void {
+    if (!this.groupStore) {
+      Toast.info($r('app.string.chatsetting_group_info_unavailable_toast'), this.getUIContext());
+      return;
+    }
+
+    this.groupStore.setGroupMemberMuteTime(member.userID, muted ? 24 * 60 * 60 : 0)
+      .then(() => {
+        if (muted) {
+          Toast.info($r('app.string.chatsetting_mute_success', '1'), this.getUIContext());
+        } else {
+          Toast.info($r('app.string.chatsetting_unmute_success', (member.nameCard || member.nickname || member.userID).toString()), this.getUIContext());
+        }
+        this.loadGroupData();
+      })
+      .catch((error: Error) => {
+        console.error('[GroupMemberListPage] Failed to change member mute state:', error);
+        Toast.info(muted ? $r('app.string.chatsetting_mute_fail') : $r('app.string.chatsetting_unmute_fail'), this.getUIContext());
       });
   }
 

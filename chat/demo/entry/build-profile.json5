@@ -3,7 +3,8 @@
   "buildOption": {
     "nativeLib": {
       "filter": {
-        "pickFirsts": ["**/libaki_jsbind.so"]
+        "pickFirsts": ["**/libaki_jsbind.so"],
+        "excludes": ["**/x86_64/*.so", "**/x86_64/**/*.so", "**/x86_64/**/*.so.*"]
       }
     }
   },
@@ -18,6 +19,12 @@
               "./obfuscation-rules.txt"
             ]
           }
+        }
+      },
+      "nativeLib": {
+        "filter": {
+          "pickFirsts": ["**/libaki_jsbind.so"],
+          "excludes": ["**/x86_64/*.so", "**/x86_64/**/*.so", "**/x86_64/**/*.so.*"]
         }
       }
     },

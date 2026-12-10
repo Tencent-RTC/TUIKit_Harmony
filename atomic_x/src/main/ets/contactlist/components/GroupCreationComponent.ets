@@ -1,4 +1,4 @@
-import { Avatar, AvatarContentType, AvatarSize, ThemeState, Toast } from '../../basecomponent/Index';
+import { Avatar, AvatarContentType, AvatarSize, BackButton, ThemeState, Toast } from '../../basecomponent/Index';
 import { ContactInfo } from '@tencentcloud/atomicxcore';
 import { GroupCreateParams, GroupStore } from '@tencentcloud/atomicxcore';
 import { GroupType as CoreGroupType } from '@tencentcloud/atomicxcore';
@@ -24,6 +24,8 @@ export interface GroupInfo {
 
 @Component
 export struct GroupCreationComponent {
+  private static readonly RESERVED_GROUP_ID_PREFIX: string = '@TGS#';
+  private static readonly COMMUNITY_GROUP_ID_PREFIX: string = '@TGS#_';
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
   @Prop selectedContacts: ContactInfo[] = [];
   onCancel?: () => void;
@@ -35,9 +37,13 @@ export struct GroupCreationComponent {
   @State groupTypeDescription: string | Resource = $r('app.string.group_type_work_description');
   @State selectedPortraitIndex: number = 0;
   @State showGroupTypeSelector: boolean = false;
+  @State showPortraitGrid: boolean = false;
   private groupStore: GroupStore = GroupStore.shared;
 
   aboutToAppear() {
+    if (this.portraitOptions.length > 0) {
+      this.selectedPortraitIndex = Math.floor(Math.random() * this.portraitOptions.length);
+    }
 
     if (this.selectedContacts.length > 0) {
       const names = this.selectedContacts.slice(0, 3).map(contact =>
@@ -53,7 +59,6 @@ export struct GroupCreationComponent {
   build() {
     Stack() {
       if (this.showGroupTypeSelector) {
-
         GroupTypeSelector({
           selectedType: this.groupType,
           onCancel: () => {
@@ -67,43 +72,53 @@ export struct GroupCreationComponent {
           }
         })
       } else {
-
         Column() {
-
           this.TitleBarBuilder()
-
-          // Divider
-          Divider()
-            .color(this.themeState.colors.strokeColorSecondary)
-            .strokeWidth(0.5)
-            .width('100%')
-
 
           Scroll() {
             Column() {
-
-              this.GroupNameInputBuilder()
-
-
-              this.GroupIDInputBuilder()
-
-
-              this.GroupTypeSelectorBuilder()
-
-
-              this.GroupPortraitSelectorBuilder()
-
+              Column() {
+                this.GroupNameInputBuilder()
+                this.FieldDividerBuilder()
+                this.GroupIDInputBuilder()
+                this.FieldDividerBuilder()
+                this.GroupPortraitSelectorBuilder()
+                this.FieldDividerBuilder()
+                this.GroupTypeSelectorBuilder()
+              }
+              .width('100%')
+              .backgroundColor(this.themeState.colors.bgColorOperate)
 
               this.ParticipantsDisplayBuilder()
-
             }
+            .width('100%')
+            .constraintSize({ minHeight: '100%' })
+            .justifyContent(FlexAlign.Start)
           }
+          .layoutWeight(1)
+          .scrollBar(BarState.Off)
 
-          // .backgroundColor(this.themeState.currentTheme.bgColorOperate)
+          Button() {
+            Text($r('app.string.create_button'))
+              .fontSize(17)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.themeState.colors.textColorButton)
+          }
+          .type(ButtonType.Normal)
+          .width(184)
+          .height(48)
+          .borderRadius(8)
+          .backgroundColor(this.groupName.trim().length > 0 ?
+          this.themeState.colors.buttonColorPrimaryDefault : this.themeState.colors.buttonColorPrimaryDisabled)
+          .enabled(this.groupName.trim().length > 0)
+          .margin({ top: 16, bottom: 32 })
+          .onClick(() => {
+            this.handleCreateGroup();
+          })
         }
         .width('100%')
         .height('100%')
-        .backgroundColor(this.themeState.colors.bgColorOperate)
+        .backgroundColor(this.themeState.colors.bgColorTopBar)
       }
     }
     .width('100%')
@@ -112,339 +127,241 @@ export struct GroupCreationComponent {
 
   @Builder
   TitleBarBuilder() {
-    Row() {
-      // Back button
-      Text($r('app.string.back_button'))
-        .fontSize(16)
-        .fontWeight(400)
-        .fontFamily('PingFang SC')
-        .fontColor(this.themeState.colors.textColorLink)
-        .onClick(() => {
-          if (this.onCancel) {
-            this.onCancel();
+    Stack() {
+      Row() {
+        BackButton({
+          leadingInset: 0,
+          buttonHeight: 44,
+          onBack: () => {
+            if (this.onCancel) {
+              this.onCancel();
+            }
           }
         })
+      }
+      .width('100%')
+      .height(44)
+      .alignItems(VerticalAlign.Center)
 
-      Blank()
-
-      // Title
       Text($r('app.string.create_group_chat_title'))
-        .fontSize(20)
-        .fontWeight(600)
-        .fontFamily('PingFang HK')
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
         .fontColor(this.themeState.colors.textColorPrimary)
-        .letterSpacing(-0.41)
-
-      Blank()
-
-
-      Text($r('app.string.create_group_chat'))
-        .fontSize(16)
-        .fontWeight(400)
-        .fontFamily('PingFang SC')
-        .fontColor(this.themeState.colors.textColorLink)
-        .enabled(this.groupName.trim().length > 0)
-        .opacity(this.groupName.trim().length > 0 ? 1 : 0.4)
-        .onClick(() => {
-          this.handleCreateGroup();
-        })
     }
     .width('100%')
-    .height(74)
-    .padding({ left: 16, right: 16 })
-    .justifyContent(FlexAlign.SpaceBetween)
-    .alignItems(VerticalAlign.Center)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .height(44)
+    .padding({ left: 12, right: 16 })
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
+  }
+
+  @Builder
+  FieldDividerBuilder() {
+    Row()
+      .width('100%')
+      .height(0.5)
+      .margin({ left: 16 })
+      .backgroundColor(this.themeState.colors.strokeColorSecondary)
   }
 
   @Builder
   GroupNameInputBuilder() {
-    Column() {
-      Row() {
+    Row() {
+      Text($r('app.string.group_name_label'))
+        .fontSize(17)
+        .fontColor(this.themeState.colors.textColorPrimary)
 
-        Column() {
-          TextInput({ placeholder: 'Group Name', text: this.groupName })
-            .fontSize(14)
-            .fontFamily('PingFang SC')
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .backgroundColor('transparent')
-            .border({ width: 0 })
-            .padding(0)
-            .onChange((value: string) => {
-              this.groupName = value;
-            })
-        }
+      TextInput({ placeholder: $r('app.string.group_name_label'), text: this.groupName })
+        .fontSize(16)
+        .fontColor(this.themeState.colors.textColorPrimary)
+        .placeholderColor(this.themeState.colors.textColorTertiary)
+        .backgroundColor(Color.Transparent)
+        .textAlign(TextAlign.End)
+        .border({ width: 0 })
+        .padding(0)
         .layoutWeight(1)
-        .alignItems(HorizontalAlign.Start)
-      }
-      .width('100%')
-      .padding({
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: 16
-      })
-      .alignItems(VerticalAlign.Center)
-
-      // Divider
-      Divider()
-        .color(this.themeState.colors.strokeColorSecondary)
-        .strokeWidth(0.5)
-        .width('100%')
+        .margin({ left: 16 })
+        .onChange((value: string) => {
+          this.groupName = value;
+        })
     }
+    .width('100%')
+    .height(56)
+    .padding({ left: 16, right: 16 })
+    .alignItems(VerticalAlign.Center)
   }
 
   @Builder
   GroupIDInputBuilder() {
-    Column() {
-      Row() {
+    Row() {
+      Text($r('app.string.group_id_field_label'))
+        .fontSize(17)
+        .fontColor(this.themeState.colors.textColorPrimary)
 
-        Column() {
-          TextInput({ placeholder: 'Group ID（Certificate）', text: this.groupID })
-            .fontSize(14)
-            .fontFamily('PingFang SC')
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .backgroundColor('transparent')
-            .border({ width: 0 })
-            .padding(0)
-            .onChange((value: string) => {
-              this.groupID = value;
-            })
-        }
+      TextInput({ placeholder: $r('app.string.group_id_optional_placeholder'), text: this.groupID })
+        .fontSize(16)
+        .fontColor(this.themeState.colors.textColorPrimary)
+        .placeholderColor(this.themeState.colors.textColorTertiary)
+        .backgroundColor(Color.Transparent)
+        .textAlign(TextAlign.End)
+        .border({ width: 0 })
+        .padding(0)
         .layoutWeight(1)
-        .alignItems(HorizontalAlign.Start)
-      }
-      .width('100%')
-      .padding({
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: 16
-      })
-      .alignItems(VerticalAlign.Center)
-
-      // Divider
-      Divider()
-        .color(this.themeState.colors.strokeColorSecondary)
-        .strokeWidth(0.5)
-        .width('100%')
+        .margin({ left: 16 })
+        .onChange((value: string) => {
+          this.groupID = value;
+        })
     }
+    .width('100%')
+    .height(56)
+    .padding({ left: 16, right: 16 })
+    .alignItems(VerticalAlign.Center)
   }
 
   @Builder
   ParticipantsDisplayBuilder() {
     Column() {
+      Text($r('app.string.contact_list_selected_group_member'))
+        .fontSize(14)
+        .fontColor(this.themeState.colors.textColorSecondary)
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 24, bottom: 8 })
 
-      Row() {
-        Text($r('app.string.contact_list_selected_group_member'))
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
-          .fontFamily('PingFang SC')
-          .fontColor(this.themeState.colors.textColorPrimary)
-      }
-      .width('100%')
-      .padding({
-        left: 16,
-        right: 16,
-        top: 12,
-        bottom: 8
-      })
-
-
-      Row({ space: 8 }) {
-
-        ForEach(this.selectedContacts.slice(0, 5), (contact: ContactInfo) => {
-          this.ParticipantAvatarBuilder(contact, false)
-        })
-
-
-        if (this.selectedContacts.length > 5) {
-          Column({ space: 2 }) {
-            Text(`+${this.selectedContacts.length - 5}`)
-              .fontSize(12)
-              .fontWeight(400)
-              .fontFamily('PingFang SC')
-              .fontColor(this.themeState.colors.textColorPrimary)
-
-            Text($r('app.string.more'))
-              .fontSize(10)
-              .fontWeight(400)
-              .fontFamily('PingFang SC')
-              .fontColor(this.themeState.colors.textColorSecondary)
-          }
-          .width(34)
-          .height(34)
-          .backgroundColor(this.themeState.colors.bgColorOperate)
-          .borderRadius(17)
-          .justifyContent(FlexAlign.Center)
-          .alignItems(HorizontalAlign.Center)
+      Scroll() {
+        Row({ space: 20 }) {
+          ForEach(this.selectedContacts, (contact: ContactInfo) => {
+            this.ParticipantAvatarBuilder(contact)
+          }, (contact: ContactInfo) => contact.userID)
         }
+        .constraintSize({ minWidth: '100%' })
+        .justifyContent(FlexAlign.Start)
+        .padding({ left: 16, right: 16, top: 16, bottom: 16 })
       }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
       .width('100%')
-      .padding({ left: 16, right: 16, bottom: 16 })
+      .backgroundColor(this.themeState.colors.bgColorOperate)
     }
   }
 
   @Builder
-  ParticipantAvatarBuilder(contact: ContactInfo, showRemoveButton: boolean = true) {
-    Stack() {
+  ParticipantAvatarBuilder(contact: ContactInfo) {
+    Column({ space: 6 }) {
       Avatar({
         content: {
           type: AvatarContentType.Image,
           url: contact.avatarURL,
-          name: contact.nickname || contact.userID || '',
+          name: contact.friendRemark || contact.nickname || contact.userID || '',
         },
-        avatarSize: AvatarSize.S,
+        avatarSize: 54 as AvatarSize,
       })
 
-
-      Row() {
-        Image($rawfile('contactlist/contact_del.svg'))
-          .width(12)
-          .height(12)
-          .fillColor(this.themeState.colors.textColorButton)
-      }
-      .width(12)
-      .height(12)
-      .backgroundColor(this.themeState.colors.bgColorTopBar)
-      .borderRadius(8)
-      .justifyContent(FlexAlign.Center)
-      .position({ x: '100%', y: 0 })
-      .translate({ x: -8, y: -4 })
-      .onClick(() => {
-        this.removeParticipant(contact);
-      })
+      Text(contact.friendRemark || contact.nickname || contact.userID || '')
+        .fontSize(12)
+        .fontColor(this.themeState.colors.textColorSecondary)
+        .width(54)
+        .maxLines(1)
+        .textAlign(TextAlign.Center)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
-    .width(34)
-    .height(34)
+    .width(54)
   }
 
   @Builder
   GroupTypeSelectorBuilder() {
-    Column() {
+    Row() {
+      Text($r('app.string.group_type_label'))
+        .fontSize(17)
+        .fontColor(this.themeState.colors.textColorPrimary)
 
-      Row() {
-        Column() {
-          Text($r('app.string.group_type_selector_title'))
-            .fontSize(16)
-            .fontWeight(400)
-            .fontFamily('PingFang SC')
-            .fontColor(this.themeState.colors.textColorSecondary)
-            .alignSelf(ItemAlign.Start)
-        }
-        .layoutWeight(1)
+      Blank()
 
-        Row({ space: 16 }) {
-          Text(this.groupTypeTitle)
-            .fontSize(16)
-            .fontWeight(400)
-            .fontFamily('PingFang SC')
-            .fontColor(this.themeState.colors.textColorPrimary)
-
-          Image($r('sys.symbol.chevron_right'))
-            .width(16)
-            .height(16)
-            .fillColor(this.themeState.colors.textColorSecondary)
-        }
-        .onClick(() => {
-          this.showGroupTypeSelector = true;
-        })
-      }
-      .width('100%')
-      .padding({
-        left: 16,
-        right: 16,
-        top: 12,
-        bottom: 12
-      })
-      .justifyContent(FlexAlign.SpaceBetween)
-      .alignItems(VerticalAlign.Center)
-
-      // Divider
-      Divider()
-        .color(this.themeState.colors.strokeColorSecondary)
-        .strokeWidth(1)
-        .width('100%')
-
-
-      Text(this.groupTypeDescription)
-        .fontSize(12)
-        .fontWeight(400)
-        .fontFamily('PingFang SC')
+      Text(this.groupTypeTitle)
+        .fontSize(16)
         .fontColor(this.themeState.colors.textColorSecondary)
-        .width('100%')
-        .padding({
-          left: 16,
-          right: 16,
-          top: 8,
-          bottom: 16
-        })
+
+      Image($rawfile('contactlist/contact_arrow.svg'))
+        .width(12)
+        .height(24)
+        .fillColor(this.themeState.colors.textColorTertiary)
+        .margin({ left: 4 })
     }
+    .width('100%')
+    .height(56)
+    .padding({ left: 16, right: 16 })
+    .alignItems(VerticalAlign.Center)
+    .onClick(() => {
+      this.showGroupTypeSelector = true;
+    })
   }
 
   @Builder
   GroupPortraitSelectorBuilder() {
     Column() {
-      // Title
       Row() {
         Text($r('app.string.group_portrait'))
-          .fontSize(14)
-          .fontWeight(600)
-          .fontFamily('PingFang SC')
+          .fontSize(17)
           .fontColor(this.themeState.colors.textColorPrimary)
+
+        Blank()
+
+        Image(this.portraitOptions[this.selectedPortraitIndex])
+          .width(36)
+          .height(36)
+          .borderRadius(4)
+          .objectFit(ImageFit.Cover)
+          .backgroundColor(this.themeState.colors.bgColorAvatar)
+
+        Image($rawfile('contactlist/contact_arrow.svg'))
+          .width(12)
+          .height(24)
+          .fillColor(this.themeState.colors.textColorTertiary)
+          .margin({ left: 4 })
+          .rotate({ angle: this.showPortraitGrid ? 90 : 0 })
       }
       .width('100%')
-      .padding({
-        left: 16,
-        right: 16,
-        top: 12,
-        bottom: 8
+      .height(56)
+      .padding({ left: 16, right: 16 })
+      .alignItems(VerticalAlign.Center)
+      .onClick(() => {
+        this.showPortraitGrid = !this.showPortraitGrid;
       })
 
-
-      Grid() {
-
-        ForEach(this.portraitOptions, (avatarUrl: string, index: number) => {
-          GridItem() {
-            this.GroupAvatarItemBuilder(index)
-          }
-        })
+      if (this.showPortraitGrid) {
+        Grid() {
+          ForEach(this.portraitOptions, (avatarUrl: string, index: number) => {
+            GridItem() {
+              this.GroupAvatarItemBuilder(index)
+            }
+          })
+        }
+        .columnsTemplate('1fr 1fr 1fr 1fr 1fr')
+        .rowsGap(12)
+        .columnsGap(12)
+        .padding({ left: 12, right: 12, top: 4, bottom: 16 })
+        .width('100%')
       }
-      .columnsTemplate('1fr 1fr 1fr 1fr 1fr')
-      .rowsGap(12)
-      .columnsGap(12)
-      .margin({ top: 8 })
-      .padding({
-        left: 12,
-        right: 12,
-        top: 8,
-        bottom: 16
-      })
-      .width('100%')
     }
   }
 
   @Builder
   GroupAvatarItemBuilder(index: number) {
     Stack() {
-
       Image(this.portraitOptions[index])
         .width(50)
         .height(50)
-        .borderRadius(8)
+        .borderRadius(4)
         .objectFit(ImageFit.Cover)
-        .backgroundColor(this.themeState.colors.bgColorOperate)
+        .backgroundColor(this.themeState.colors.bgColorAvatar)
         .border({
           width: this.selectedPortraitIndex === index ? 2 : 0,
-          color: this.themeState.colors.textColorLink,
-          radius: 8
+          color: this.themeState.colors.buttonColorPrimaryDefault,
+          radius: 4
         })
     }
     .width(66)
     .height(66)
     .onClick(() => {
       this.selectedPortraitIndex = index;
-      console.log('[GroupCreationComponent] Avatar selected, index:', this.selectedPortraitIndex);
     })
   }
 
@@ -458,23 +375,29 @@ export struct GroupCreationComponent {
     return avatarUrlList;
   })();
 
-  private removeParticipant(contact: ContactInfo) {
-    const index = this.selectedContacts.findIndex(c => c.userID === contact.userID);
-    if (index > -1) {
-      this.selectedContacts.splice(index, 1);
-    }
-  }
-
   private handleCreateGroup() {
     if (this.groupName.trim().length === 0) {
       return;
+    }
+
+    const trimmedGroupID = this.groupID.trim();
+    if (trimmedGroupID.length > 0) {
+      if (this.groupType === GroupType.COMMUNITY) {
+        if (!trimmedGroupID.startsWith(GroupCreationComponent.COMMUNITY_GROUP_ID_PREFIX)) {
+          Toast.info($r('app.string.community_id_prefix_invalid'), this.getUIContext());
+          return;
+        }
+      } else if (trimmedGroupID.startsWith(GroupCreationComponent.RESERVED_GROUP_ID_PREFIX)) {
+        Toast.info($r('app.string.group_id_prefix_invalid'), this.getUIContext());
+        return;
+      }
     }
 
     const avatarUrl = this.getGroupAvatarUrl() || '';
     const params = new GroupCreateParams(
       this.groupName,
       this.mapGroupType(this.groupType),
-      this.groupID || undefined,
+      trimmedGroupID.length > 0 ? trimmedGroupID : undefined,
       avatarUrl,
       this.selectedContacts.map((c: ContactInfo): string => c.userID)
     );

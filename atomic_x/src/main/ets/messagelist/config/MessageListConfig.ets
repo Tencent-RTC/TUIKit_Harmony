@@ -263,11 +263,11 @@ export class ChatMessageListConfig implements MessageListStyleProtocol {
   }
 
   get horizontalPadding(): number {
-    return this.userHorizontalPadding ?? 16.0;
+    return this.userHorizontalPadding ?? 12.0;
   }
 
   get avatarSpacing(): number {
-    return this.userAvatarSpacing ?? 8.0;
+    return this.userAvatarSpacing ?? 10.0;
   }
 
   get enableReadReceipt(): boolean {
@@ -368,11 +368,11 @@ export class MergedMessageListConfig implements MessageListStyleProtocol {
   }
 
   get horizontalPadding(): number {
-    return 16;
+    return 12;
   }
 
   get avatarSpacing(): number {
-    return 8;
+    return 10;
   }
 
   get enableReadReceipt(): boolean {

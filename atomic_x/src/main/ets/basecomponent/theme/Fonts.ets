@@ -39,6 +39,19 @@ export class SemanticFontScheme {
   public caption3Regular: FontInfo;
   public caption4Regular: FontInfo;
 
+  public fontLargeTitle: FontInfo = { size: 24, weight: FontWeight.Bold };
+  public fontPageTitle: FontInfo = { size: 22, weight: FontWeight.Medium };
+  public fontProfileName: FontInfo = { size: 20, weight: FontWeight.Bold };
+  public fontNavTitle: FontInfo = { size: 17, weight: FontWeight.Medium };
+  public fontBody: FontInfo = { size: 17, weight: FontWeight.Normal };
+  public fontSubBody: FontInfo = { size: 16, weight: FontWeight.Normal };
+  public fontAction: FontInfo = { size: 15, weight: FontWeight.Medium };
+  public fontSummary: FontInfo = { size: 14, weight: FontWeight.Normal };
+  public fontTip: FontInfo = { size: 13, weight: FontWeight.Normal };
+  public fontCaption: FontInfo = { size: 12, weight: FontWeight.Normal };
+  public fontTag: FontInfo = { size: 11, weight: FontWeight.Normal };
+  public fontTab: FontInfo = { size: 10, weight: FontWeight.Normal };
+
   constructor(
     title1Bold: FontInfo,
     title2Bold: FontInfo,

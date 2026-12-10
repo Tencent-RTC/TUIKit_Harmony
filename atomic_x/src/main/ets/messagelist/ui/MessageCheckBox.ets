@@ -11,9 +11,9 @@ export struct MessageCheckBox {
   @Prop isEnabled: boolean = true;
   onTap?: () => void;
 
-  private readonly SIZE: number = 20;
-  private readonly BORDER_WIDTH: number = 1.5;
-  private readonly CHECK_SIZE: number = 12;
+  private readonly SIZE: number = 22;
+  private readonly BORDER_WIDTH: number = 1;
+  private readonly CHECK_SIZE: number = 13;
 
   build() {
     Stack() {
@@ -22,14 +22,14 @@ export struct MessageCheckBox {
         Circle()
           .width(this.SIZE)
           .height(this.SIZE)
-          .fill(this.isEnabled ? 
-            this.themeState.colors.buttonColorPrimaryDefault : 
+          .fill(this.isEnabled ?
+            this.themeState.colors.checkboxColorSelected :
             this.themeState.colors.textColorDisable)
         
         // Use text checkmark instead of image
         Text('✓')
           .fontSize(this.CHECK_SIZE)
-          .fontColor(Color.White)
+          .fontColor(this.themeState.colors.textColorButton)
           .fontWeight(FontWeight.Bold)
       } else {
         // Unselected state: empty circle with border
@@ -37,9 +37,7 @@ export struct MessageCheckBox {
           .width(this.SIZE)
           .height(this.SIZE)
           .fill(Color.Transparent)
-          .stroke(this.isEnabled ? 
-            this.themeState.colors.strokeColorPrimary : 
-            this.themeState.colors.textColorDisable)
+          .stroke(this.themeState.colors.textColorDisable)
           .strokeWidth(this.BORDER_WIDTH)
       }
     }

@@ -1,13 +1,23 @@
-import { window } from '@kit.ArkUI';
+import { window, LengthMetrics } from '@kit.ArkUI';
 import { ThemeState, Toast ,IMErrorCode } from '../../basecomponent/Index';
 import { EventBus } from '../../basecomponent/utils/EventBus';
 import { MessageQuoteEvent } from '../../messagelist/ui/MessageQuoteEvent';
-import {
-  MessageQuoteDisplayPolicy,
-  MessageQuoteLabels
-} from '../../messagelist/cells/MessageQuoteDisplayPolicy';
+import { MessageUtils } from '../../messagelist/utils/MessageUtils';
 import emitter from '@ohos.events.emitter';
-import { MessageInfo, MessageQuoteInfo, MessageType, OfflinePushInfo, TextMessagePayload } from '@tencentcloud/atomicxcore';
+import {
+  AudioMessagePayload,
+  CustomMessagePayload,
+  FaceMessagePayload,
+  FileMessagePayload,
+  ImageMessagePayload,
+  MergedMessagePayload,
+  MessageInfo,
+  MessageStatus,
+  MessageType,
+  OfflinePushInfo,
+  TextMessagePayload,
+  VideoMessagePayload
+} from '@tencentcloud/atomicxcore';
 import { MessageInputStore, SendMessagePayload, SendMessageOption, TextSendMessagePayload, ImageSendMessagePayload, VideoSendMessagePayload, AudioSendMessagePayload, FileSendMessagePayload, CustomSendMessagePayload, FaceSendMessagePayload } from '@tencentcloud/atomicxcore';
 import { ConversationListStore, ConversationInfo, ConversationType } from '@tencentcloud/atomicxcore';
 import { LoginStore } from '@tencentcloud/atomicxcore';
@@ -24,7 +34,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import photoAccessHelper from '@ohos.file.photoAccessHelper';
 import { dataSharePredicates } from '@kit.ArkData';
 import image from '@ohos.multimedia.image';
-import { MessageInputConfigProtocol, ChatMessageInputConfig, InputStyle, MessageInputActionIDs } from '../config/MessageInputConfig';
+import { MessageInputConfigProtocol, ChatMessageInputConfig, InputStyle, MessageInputActionIDs, MessageInputCustomAction } from '../config/MessageInputConfig';
 import { MentionInfo } from './MentionInfo';
 import { MentionMemberDialog } from './MentionMemberDialog';
 import { ClassicInputBar, ClassicInputBarCallbacks } from './ClassicInputBar';
@@ -45,6 +55,7 @@ import { ChatbotConversationControllers } from '../../chatbot/ChatbotConversatio
 import { ChatbotConversationController, ChatbotStateListener } from '../../chatbot/ChatbotConversationController';
 import { createChatbotMessageInputConfig } from '../../chatbot/ChatbotMessageInputConfig';
 import { TypingIndicatorController, TypingStateListener } from '../../messagelist/typing/TypingIndicatorController';
+import { V2TIMGroupListener, V2TIMManager } from '@tencentcloud/imsdk';
 
 interface VoiceActionTargetArea {
   x: number;
@@ -59,9 +70,11 @@ export struct MessageInput {
   // File size limits in bytes
   private static readonly IMAGE_AUDIO_MAX_SIZE = 28 * 1024 * 1024; // 28MB
   private static readonly VIDEO_FILE_MAX_SIZE = 100 * 1024 * 1024; // 100MB
+  private static readonly GROUP_CALL_ATTRIBUTE_KEY: string = 'inner_attr_kit_info';
   conversationID: string = '';
   config?: MessageInputConfigProtocol = undefined;
   keyboardPlaceholderBottomInset: number = -1;
+  recordingOverlayExtendToBottom: boolean = false;
   useUIContextFocus: boolean = false;
   onVoiceCallClick?: () => void;
   onVideoCallClick?: () => void;
@@ -117,9 +130,11 @@ export struct MessageInput {
   private parsedConversationType: ConversationType = ConversationType.UNKNOWN;
   // Dialog controller for the group call member picker (kept as field to avoid GC issues)
   private groupCallMemberPickerController?: CustomDialogController;
+  private hasOngoingGroupCall: boolean = false;
+  private isCheckingGroupCall: boolean = false;
+  private groupCallAttributeListener?: V2TIMGroupListener;
   // Quote message related properties
   @State private quotedMessage?: MessageInfo = undefined;
-  @State private quotedSummary: string = '';
   @State private quotedSenderPrefix: string = '';
   @State private quotedContentText: string = '';
   @State private isChatbotActive: boolean = false;
@@ -128,9 +143,16 @@ export struct MessageInput {
   // More menu entries whose red dot the user already consumed during this
   // session, so the dot stays gone even before the host persists it.
   @State private dismissedMoreActionRedDotIds: string[] = [];
+  @State private overlayBottomInset: number = 0;
 
   aboutToAppear() {
     this.observeKeyboardHeight();
+    window.getLastWindow(getContext(this)).then((win: window.Window) => {
+      const inset = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR).bottomRect.height;
+      this.overlayBottomInset = inset > 0 ? px2vp(inset) : 0;
+    }).catch(() => {
+      this.overlayBottomInset = 0;
+    });
     if (this.conversationID) {
       this.inputState = MessageInputStore.create(this.conversationID);
       // Parse conversationType and groupID from conversationID
@@ -170,6 +192,8 @@ export struct MessageInput {
       this.handleQuoteMessageEvent(eventData);
     };
     EventBus.getInstance().on(MessageQuoteEvent.QUOTE_MESSAGE, this.quoteMessageListener);
+
+    this.observeGroupCallStatus();
   }
 
   /**
@@ -233,7 +257,14 @@ export struct MessageInput {
       if (this.parsedGroupID.length === 0) {
         return;
       }
-      this.showGroupCallMemberPicker(this.parsedGroupID, mediaType);
+      if (this.hasOngoingGroupCall) {
+        this.showGroupCallInProgressToast();
+        return;
+      }
+      const targetGroupID = this.parsedGroupID;
+      this.checkGroupCallAvailability(targetGroupID, () => {
+        this.showGroupCallMemberPicker(targetGroupID, mediaType);
+      });
     }
   }
 
@@ -243,9 +274,15 @@ export struct MessageInput {
         groupID: chatGroupId,
         onConfirm: (selectedItems: UserPickerData<GroupMember>[]) => {
           if (selectedItems.length > 0) {
+            if (this.hasOngoingGroupCall) {
+              this.showGroupCallInProgressToast();
+              return;
+            }
             const participantIds: string[] =
               selectedItems.map((item: UserPickerData<GroupMember>): string => item.key);
-            AtomicCallEventPublisher.publishStartCall(participantIds, mediaType, chatGroupId);
+            this.checkGroupCallAvailability(chatGroupId, () => {
+              AtomicCallEventPublisher.publishStartCall(participantIds, mediaType, chatGroupId);
+            });
           }
         },
       }),
@@ -254,6 +291,142 @@ export struct MessageInput {
       customStyle: true,
     });
     this.groupCallMemberPickerController.open();
+  }
+
+  private observeGroupCallStatus(): void {
+    if (this.parsedConversationType !== ConversationType.GROUP || this.parsedGroupID.length === 0) {
+      return;
+    }
+    const targetGroupID = this.parsedGroupID;
+    const listener: V2TIMGroupListener = {
+      onGroupAttributeChanged: (groupID: string, groupAttributeMap: Map<string, string>): void => {
+        if (groupID !== this.parsedGroupID) {
+          return;
+        }
+        this.hasOngoingGroupCall = MessageInput.parseHasOngoingGroupCall(
+          groupAttributeMap?.get(MessageInput.GROUP_CALL_ATTRIBUTE_KEY)
+        );
+      }
+    };
+    this.groupCallAttributeListener = listener;
+    try {
+      V2TIMManager.getInstance().addGroupListener(listener);
+    } catch (_e) {
+    }
+    this.refreshGroupCallStatus(targetGroupID);
+  }
+
+  private removeGroupCallObserver(): void {
+    if (this.groupCallAttributeListener) {
+      try {
+        V2TIMManager.getInstance().removeGroupListener(this.groupCallAttributeListener);
+      } catch (_e) {
+      }
+      this.groupCallAttributeListener = undefined;
+    }
+  }
+
+  private refreshGroupCallStatus(groupId: string = this.parsedGroupID): void {
+    if (this.parsedConversationType !== ConversationType.GROUP || groupId.length === 0) {
+      return;
+    }
+    try {
+      V2TIMManager.getGroupManager()
+        .getGroupAttributes(groupId, [MessageInput.GROUP_CALL_ATTRIBUTE_KEY])
+        .then((attributes: Map<string, string>) => {
+          if (groupId !== this.parsedGroupID) {
+            return;
+          }
+          this.hasOngoingGroupCall = MessageInput.parseHasOngoingGroupCall(
+            attributes?.get(MessageInput.GROUP_CALL_ATTRIBUTE_KEY)
+          );
+        })
+        .catch(() => {
+        });
+    } catch (_e) {
+    }
+  }
+
+  private checkGroupCallAvailability(groupId: string, onAvailable: () => void): void {
+    if (groupId.length === 0 || this.isCheckingGroupCall) {
+      return;
+    }
+    this.isCheckingGroupCall = true;
+    try {
+      V2TIMManager.getGroupManager()
+        .getGroupAttributes(groupId, [MessageInput.GROUP_CALL_ATTRIBUTE_KEY])
+        .then((attributes: Map<string, string>) => {
+          this.isCheckingGroupCall = false;
+          if (groupId !== this.parsedGroupID) {
+            return;
+          }
+          this.hasOngoingGroupCall = MessageInput.parseHasOngoingGroupCall(
+            attributes?.get(MessageInput.GROUP_CALL_ATTRIBUTE_KEY)
+          );
+          if (this.hasOngoingGroupCall) {
+            this.showGroupCallInProgressToast();
+            return;
+          }
+          onAvailable();
+        })
+        .catch(() => {
+          this.isCheckingGroupCall = false;
+          if (groupId !== this.parsedGroupID) {
+            return;
+          }
+          if (this.hasOngoingGroupCall) {
+            this.showGroupCallInProgressToast();
+            return;
+          }
+          onAvailable();
+        });
+    } catch (_e) {
+      this.isCheckingGroupCall = false;
+      onAvailable();
+    }
+  }
+
+  private showGroupCallInProgressToast(): void {
+    Toast.warning($r('app.string.message_input_group_call_in_progress'), this.getUIContext());
+  }
+
+  private static parseHasOngoingGroupCall(rawAttribute?: string): boolean {
+    if (!rawAttribute || rawAttribute.length === 0) {
+      return false;
+    }
+    try {
+      const parsed = JSON.parse(rawAttribute) as Record<string, Object>;
+      if (!parsed) {
+        return false;
+      }
+      const businessType = parsed['business_type'];
+      const callId = parsed['call_id'];
+      const mediaType = parsed['call_media_type'];
+      if (businessType !== 'callkit' ||
+        typeof callId !== 'string' || callId.length === 0 ||
+        typeof mediaType !== 'string' || mediaType.length === 0) {
+        return false;
+      }
+      const userListObj = parsed['user_list'];
+      if (!Array.isArray(userListObj)) {
+        return false;
+      }
+      const userList = userListObj as Object[];
+      let validUserCount = 0;
+      for (let i = 0; i < userList.length; i++) {
+        const item = userList[i] as Record<string, Object>;
+        if (!item) {
+          continue;
+        }
+        const rawId = item['userid'] ?? item['userID'];
+        if (typeof rawId === 'string' && rawId.length > 0) {
+          validUserCount++;
+        }
+      }
+      return validUserCount > 1;
+    } catch (_e) {
+      return false;
+    }
   }
 
   /**
@@ -358,6 +531,7 @@ export struct MessageInput {
       EventBus.getInstance().off(MessageQuoteEvent.QUOTE_MESSAGE, this.quoteMessageListener);
       this.quoteMessageListener = undefined;
     }
+    this.removeGroupCallObserver();
   }
 
   private observeKeyboardHeight(): void {
@@ -621,7 +795,6 @@ export struct MessageInput {
         .color(this.themeState.colors.strokeColorPrimary)
 
       Column() {
-        this.QuotePreviewBar()
         if (this.effectiveConfig.inputStyle === 'classic') {
           this.buildClassicStyle()
         } else {
@@ -631,7 +804,8 @@ export struct MessageInput {
       .width('100%')
       .justifyContent(FlexAlign.End)
       .alignItems(HorizontalAlign.Center)
-      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .backgroundColor(this.themeState.colors.bgColorBottomBar)
+      .border({ width: { top: 0.5 }, color: this.themeState.colors.strokeColorSecondary })
       .bindContentCover(this.isVoiceRecording, this.VoiceRecordingOverlay, {
         backgroundColor: Color.Transparent,
         modalTransition: ModalTransition.NONE
@@ -652,6 +826,8 @@ export struct MessageInput {
       shouldTranscribeRecording: $shouldTranscribeRecording,
       primaryColor: this.themeState.colors.textColorLink || '#4A90E2',
       fullScreen: true,
+      extendToBottom: this.recordingOverlayExtendToBottom,
+      bottomInset: this.overlayBottomInset,
       allowReleaseToSendVoice: this.effectiveConfig.enableSendRecordedVoice ?? true,
       onTimeLimitReached: () => {
         this.finishVoiceRecording();
@@ -673,6 +849,8 @@ export struct MessageInput {
   @Builder
   private VoiceTranscriptionOverlay() {
     VoiceTranscriptionDraftView({
+      extendToBottom: this.recordingOverlayExtendToBottom,
+      bottomInset: this.overlayBottomInset,
       audioDuration: this.voiceTranscriptionAudioDuration,
       allowSendOriginalVoice: this.effectiveConfig.enableSendRecordedVoice ?? true,
       text: $voiceTranscriptionText,
@@ -696,41 +874,59 @@ export struct MessageInput {
   private QuotePreviewBar() {
     if (this.quotedMessage) {
       Row() {
-        Text() {
-          if (this.quotedSenderPrefix.length > 0) {
-            Span(this.quotedSenderPrefix)
+        Row() {
+          Text() {
+            if (this.quotedSenderPrefix.length > 0) {
+              Span(this.quotedSenderPrefix)
+            }
+            ForEach(EmojiDataManager.parseEmojiText(this.quotedContentText),
+              (segment: EmojiTextSegment, index: number) => {
+                if (segment.type === 'text') {
+                  Span(segment.content)
+                } else if (segment.type === 'emoji' && segment.imageFile) {
+                  ImageSpan(EmojiDataManager.getEmojiImageResource(segment.imageFile))
+                    .width(16)
+                    .height(16)
+                    .objectFit(ImageFit.Contain)
+                    .verticalAlign(ImageSpanAlignment.CENTER)
+                }
+              },
+              (segment: EmojiTextSegment, index: number) => `quote_preview_${segment.type}_${index}_${segment.content}`)
           }
-          ForEach(EmojiDataManager.parseEmojiText(this.quotedContentText),
-            (segment: EmojiTextSegment, index: number) => {
-              if (segment.type === 'text') {
-                Span(segment.content)
-              } else if (segment.type === 'emoji' && segment.imageFile) {
-                ImageSpan(EmojiDataManager.getEmojiImageResource(segment.imageFile))
-                  .width(18)
-                  .height(18)
-                  .objectFit(ImageFit.Contain)
-                  .verticalAlign(ImageSpanAlignment.CENTER)
-              }
-            },
-            (segment: EmojiTextSegment, index: number) => `quote_preview_${segment.type}_${index}_${segment.content}`)
-        }
-          .fontSize(13)
+          .fontSize(this.themeState.fonts.fontTip.size)
           .fontColor(this.themeState.colors.textColorSecondary)
           .layoutWeight(1)
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .padding({ top: 6, bottom: 6 })
 
-        Text('×')
-          .fontSize(20)
-          .fontColor(this.themeState.colors.textColorSecondary)
-          .padding({ left: 12, right: 4 })
+          Stack() {
+            Image($rawfile('messageinput/quote_close_icon.svg'))
+              .width(16)
+              .height(16)
+              .fillColor(this.themeState.colors.textColorButton)
+          }
+          .width(16)
+          .height(16)
+          .borderRadius(8)
+          .backgroundColor(this.themeState.colors.textColorTertiary)
+          .alignContent(Alignment.Center)
+          .margin({ start: LengthMetrics.vp(8) })
+          .responseRegion({ x: -8, y: -8, width: 32, height: 32 })
           .onClick(() => {
             this.clearQuotedMessage();
           })
+        }
+        .width('100%')
+        .constraintSize({ minHeight: 32 })
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: 8, right: 8 })
+        .borderRadius(this.themeState.metrics.chatBubbleRadius)
+        .backgroundColor(this.themeState.colors.bgColorTagMask)
       }
       .width('100%')
-      .padding({ left: 16, right: 12, top: 8, bottom: 8 })
-      .backgroundColor(this.themeState.colors.bgColorBubbleReciprocal)
+      .padding({ left: 12, right: 12, bottom: 8 })
+      .backgroundColor(this.themeState.colors.bgColorBottomBar)
     }
   }
 
@@ -748,69 +944,71 @@ export struct MessageInput {
       return;
     }
     this.quotedMessage = message;
-    this.quotedSummary = this.buildQuotedSummary(message);
     this.updateQuotedSummaryParts(message);
   }
 
   private clearQuotedMessage(): void {
     this.quotedMessage = undefined;
-    this.quotedSummary = '';
     this.quotedSenderPrefix = '';
     this.quotedContentText = '';
   }
 
   private updateQuotedSummaryParts(message: MessageInfo): void {
-    const quoteInfo = new MessageQuoteInfo();
-    quoteInfo.msgID = message.msgID;
-    quoteInfo.status = message.status;
-    quoteInfo.timestamp = message.timestamp ?? 0;
-    quoteInfo.sequence = message.sequence ?? 0;
-    quoteInfo.sender = message.from;
-    quoteInfo.messageType = message.messageType;
-    quoteInfo.messagePayload = message.messagePayload;
-    const labels: MessageQuoteLabels = {
-      deleted: this.getString($r('app.string.message_list_quote_deleted')),
-      revoked: this.getString($r('app.string.message_list_quote_revoked')),
-      image: this.getString($r('app.string.message_list_message_type_image')),
-      video: this.getString($r('app.string.message_list_message_type_video')),
-      voice: this.getString($r('app.string.message_list_message_type_voice')),
-      file: this.getString($r('app.string.message_list_message_type_file')),
-      face: this.getString($r('app.string.message_list_message_type_animate_emoji')),
-      custom: this.getString($r('app.string.message_list_message_type_custom')),
-      merged: this.getString($r('app.string.message_list_message_type_merged')),
-      unknown: this.getString($r('app.string.message_list_unsupported_message'))
-    };
-    const data = MessageQuoteDisplayPolicy.resolve(quoteInfo, labels);
-    this.quotedSenderPrefix = data.senderName.length > 0 ? `${data.senderName}: ` : '';
-    this.quotedContentText = data.contentText;
+    const senderName = MessageUtils.senderDisplayName(message);
+    const contentText = this.resolveQuotedSummaryContent(message);
+    this.quotedSenderPrefix = senderName.length > 0
+      ? (contentText.length > 0 ? `${senderName}：` : senderName)
+      : '';
+    this.quotedContentText = contentText;
   }
 
-  private buildQuotedSummary(message: MessageInfo): string {
-    const quoteInfo = new MessageQuoteInfo();
-    quoteInfo.msgID = message.msgID;
-    quoteInfo.status = message.status;
-    quoteInfo.timestamp = message.timestamp ?? 0;
-    quoteInfo.sequence = message.sequence ?? 0;
-    quoteInfo.sender = message.from;
-    quoteInfo.messageType = message.messageType;
-    quoteInfo.messagePayload = message.messagePayload;
-    const labels: MessageQuoteLabels = {
-      deleted: this.getString($r('app.string.message_list_quote_deleted')),
-      revoked: this.getString($r('app.string.message_list_quote_revoked')),
-      image: this.getString($r('app.string.message_list_message_type_image')),
-      video: this.getString($r('app.string.message_list_message_type_video')),
-      voice: this.getString($r('app.string.message_list_message_type_voice')),
-      file: this.getString($r('app.string.message_list_message_type_file')),
-      face: this.getString($r('app.string.message_list_message_type_animate_emoji')),
-      custom: this.getString($r('app.string.message_list_message_type_custom')),
-      merged: this.getString($r('app.string.message_list_message_type_merged')),
-      unknown: this.getString($r('app.string.message_list_unsupported_message'))
-    };
-    const data = MessageQuoteDisplayPolicy.resolve(quoteInfo, labels);
-    if (data.senderName.length > 0) {
-      return `${data.senderName}: ${data.contentText}`;
+  private resolveQuotedSummaryContent(message: MessageInfo): string {
+    if (message.status === MessageStatus.DELETED) {
+      return this.getString($r('app.string.message_list_quote_deleted'));
     }
-    return data.contentText;
+    if (message.status === MessageStatus.REVOKED) {
+      return this.getString($r('app.string.message_list_quote_revoked'));
+    }
+    const payload = message.messagePayload;
+    if (!payload) {
+      return '';
+    }
+    if (payload instanceof TextMessagePayload) {
+      return payload.text ?? '';
+    }
+    if (payload instanceof ImageMessagePayload) {
+      return this.getString($r('app.string.message_list_message_type_image'));
+    }
+    if (payload instanceof VideoMessagePayload) {
+      return this.getString($r('app.string.message_list_message_type_video'));
+    }
+    if (payload instanceof AudioMessagePayload) {
+      const voiceLabel = this.getString($r('app.string.message_list_message_type_voice'));
+      const duration = payload.audioDuration ?? 0;
+      return duration > 0 ? `${voiceLabel} ${duration}"` : voiceLabel;
+    }
+    if (payload instanceof FileMessagePayload) {
+      const filePrefix = this.getString($r('app.string.message_list_message_type_file'));
+      const fileName = payload.fileName ?? '';
+      return fileName.length > 0 ? `${filePrefix} ${fileName}` : filePrefix;
+    }
+    if (payload instanceof FaceMessagePayload) {
+      return this.getString($r('app.string.message_list_message_type_animate_emoji'));
+    }
+    if (payload instanceof MergedMessagePayload) {
+      return this.getString($r('app.string.message_list_message_type_merged'));
+    }
+    if (payload instanceof CustomMessagePayload) {
+      const abstractText = MessageUtils.getMessageAbstractString(message);
+      if (abstractText.length > 0) {
+        return abstractText;
+      }
+      if (payload.description && payload.description.length > 0) {
+        return payload.description;
+      }
+      return this.getString($r('app.string.message_list_message_type_custom'));
+    }
+    return this.getString($r('app.string.message_list_unsupported_message'));
   }
 
   private getString(resource: Resource): string {
@@ -841,12 +1039,18 @@ export struct MessageInput {
         richEditorController: this.richEditorController,
         actionMenuItems: this.getActionMenuItems(),
         isChatbotActive: this.isChatbotActive,
+        hasQuotedMessage: this.quotedMessage !== undefined,
+        quotedSenderPrefix: this.quotedSenderPrefix,
+        quotedContentText: this.quotedContentText,
         callbacks: {
           onSend: () => {
             this.sendTextMessage();
           },
           onChatbotStop: () => {
             this.handleChatbotStop();
+          },
+          onClearQuote: () => {
+            this.clearQuotedMessage();
           },
           onVoiceRecordStart: (fromTextInput?: boolean) => {
             this.isTextInputVoiceRecording = fromTextInput ?? false;
@@ -885,6 +1089,9 @@ export struct MessageInput {
           },
           onActionItemClick: (menuItem: MenuItem) => {
             menuItem.action();
+          },
+          onMorePanelExpand: () => {
+            this.refreshGroupCallStatus();
           },
           onDidChange: (rangeBefore: TextRange, rangeAfter: TextRange) => {
             // Save draft with debounce when content changes
@@ -947,6 +1154,7 @@ export struct MessageInput {
         hasMoreActionRedDot: this.hasPendingMoreActionRedDot(),
         callbacks: {
           onMoreClick: () => {
+            this.refreshGroupCallStatus();
             if (this.dialogController) {
               this.dialogController.open();
             }
@@ -1032,6 +1240,8 @@ export struct MessageInput {
           }
         } as MinimalistInputBarCallbacks
       })
+
+    this.QuotePreviewBar()
 
     Button()
       .width(0)
@@ -1178,6 +1388,15 @@ export struct MessageInput {
       }
     });
 
+    (this.effectiveConfig.customActions ?? []).forEach((action: MessageInputCustomAction) => {
+      menuItems.push({
+        id: action.id,
+        text: action.text,
+        icon: action.icon,
+        action: action.onClick
+      });
+    });
+
     return menuItems;
   }
 
@@ -1201,12 +1420,15 @@ export struct MessageInput {
         console.log('[MessageInput] sendTextLinkCustomMessage: sent successfully');
       }, (code: number, desc: string) => {
         console.error(`[MessageInput] sendTextLinkCustomMessage failed: code=${code}, message=${desc}`);
-        const localizedMessage = IMErrorCode.getErrorMessage(code ?? -1, '' + code + desc);
-        Toast.error(localizedMessage, this.getUIContext());
+        this.showSendFailedToast();
       }));
     } catch (error) {
       console.error(`[MessageInput] sendTextLinkCustomMessage exception: ${error}`);
     }
+  }
+
+  private showSendFailedToast(): void {
+    Toast.error($r('app.string.message_input_send_failed'), this.getUIContext());
   }
 
   private async sendTextMessage() {
@@ -1256,8 +1478,7 @@ export struct MessageInput {
         this.onTextMessageSent?.();
       }, (code: number, desc: string) => {
         console.error(`[MessageInput] Send failed: code=${code}, message=${desc}`);
-        const localizedMessage = IMErrorCode.getErrorMessage(code ?? -1, '' + code + desc);
-        Toast.error(localizedMessage, this.getUIContext());
+        this.showSendFailedToast();
       }));
     } catch (error) {
       console.error(`[MessageInput] sendTextMessage exception: ${error}`);
@@ -1479,8 +1700,8 @@ export struct MessageInput {
 
       if (this.inputState) {
         this.inputState.sendMessage(payload, option, new CompletionHandlerAdapter(undefined, (code: number, desc: string) => {
-          const localizedMessage = IMErrorCode.getErrorMessage(code ?? -1, '' + code + desc);
-          Toast.error(localizedMessage, this.getUIContext());
+          console.error(`[MessageInput] Send media failed: code=${code}, message=${desc}`);
+          this.showSendFailedToast();
         }));
       }
     } catch (error) {
@@ -1514,8 +1735,8 @@ export struct MessageInput {
     option.quotedMessage = this.quotedMessage;
     this.clearQuotedMessage();
     this.inputState.sendMessage(payload, option, new CompletionHandlerAdapter(undefined, (code: number, desc: string) => {
-      const localizedMessage = IMErrorCode.getErrorMessage(code ?? -1, '' + code + desc);
-      Toast.error(localizedMessage, this.getUIContext());
+      console.error(`[MessageInput] Send face failed: code=${code}, message=${desc}`);
+      this.showSendFailedToast();
     }));
   }
 
@@ -1744,9 +1965,10 @@ export struct MessageInput {
   }
 
   private updateVoiceRecordActionAt(x: number, y: number): void {
-    this.shouldCancelRecording = this.isPointInVoiceActionTarget(x, y, this.cancelActionTarget);
+    this.shouldCancelRecording = this.isPointInVoiceActionTarget(x, y, this.cancelActionTarget,
+      this.shouldCancelRecording ? 8 : 0);
     this.shouldTranscribeRecording = !this.shouldCancelRecording &&
-      this.isPointInVoiceActionTarget(x, y, this.transcribeActionTarget);
+      this.isPointInVoiceActionTarget(x, y, this.transcribeActionTarget, this.shouldTranscribeRecording ? 8 : 0);
   }
 
   private finishVoiceRecordingAt(x: number, y: number, forceCancel: boolean = false): void {
@@ -1760,13 +1982,14 @@ export struct MessageInput {
       : (this.shouldTranscribeRecording ? 'transcribe' : 'send'));
   }
 
-  private isPointInVoiceActionTarget(x: number, y: number, target?: VoiceActionTargetArea): boolean {
+  private isPointInVoiceActionTarget(x: number, y: number, target?: VoiceActionTargetArea,
+    extraRadius: number = 0): boolean {
     if (!target || target.width <= 0 || target.height <= 0) {
       return false;
     }
     const centerX = target.x + target.width / 2;
     const centerY = target.y + target.height / 2;
-    const radius = Math.min(target.width, target.height) / 2;
+    const radius = Math.min(target.width, target.height) / 2 + extraRadius;
     const deltaX = x - centerX;
     const deltaY = y - centerY;
     return deltaX * deltaX + deltaY * deltaY <= radius * radius;
@@ -1836,8 +2059,8 @@ export struct MessageInput {
       this.chatbotController?.onTextMessageSent();
       this.onTextMessageSent?.();
     }, (code: number, desc: string) => {
-      const localizedMessage = IMErrorCode.getErrorMessage(code ?? -1, '' + code + desc);
-      Toast.error(localizedMessage, this.getUIContext());
+      console.error(`[MessageInput] Send voice transcription text failed: code=${code}, message=${desc}`);
+      this.showSendFailedToast();
     }));
   }
 
@@ -1859,8 +2082,8 @@ export struct MessageInput {
       this.clearQuotedMessage();
 
       this.inputState.sendMessage(payload, option, new CompletionHandlerAdapter(undefined, (code: number, desc: string) => {
-        const localizedMessage = IMErrorCode.getErrorMessage(code ?? -1, '' + code + desc);
-        Toast.error(localizedMessage, this.getUIContext());
+        console.error(`[MessageInput] Send voice failed: code=${code}, message=${desc}`);
+        this.showSendFailedToast();
       }));
 
     } catch (error) {
@@ -1945,8 +2168,8 @@ export struct MessageInput {
       this.clearQuotedMessage();
 
       this.inputState.sendMessage(payload, option, new CompletionHandlerAdapter(undefined, (code: number, desc: string) => {
-        const localizedMessage = IMErrorCode.getErrorMessage(code ?? -1, '' + code + desc);
-        Toast.error(localizedMessage, this.getUIContext());
+        console.error(`[MessageInput] Send file failed: code=${code}, message=${desc}`);
+        this.showSendFailedToast();
       }));
 
     } catch (error) {

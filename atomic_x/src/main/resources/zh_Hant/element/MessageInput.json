@@ -145,6 +145,10 @@
       "value": "轉文字"
     },
     {
+      "name": "message_input_transcribe_glyph",
+      "value": "文"
+    },
+    {
       "name": "voice_transcription_send_original_voice",
       "value": "發送原語音"
     },
@@ -167,6 +171,18 @@
     {
       "name": "menu_video_call",
       "value": "影片通話"
+    },
+    {
+      "name": "message_input_group_call_in_progress",
+      "value": "目前群組已有正在進行的通話"
+    },
+    {
+      "name": "message_input_send_failed",
+      "value": "發送失敗"
+    },
+    {
+      "name": "voice_auto_stop_countdown",
+      "value": "%s秒後將停止錄音"
     }
   ]
 }

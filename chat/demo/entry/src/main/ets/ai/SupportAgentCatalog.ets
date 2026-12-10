@@ -31,12 +31,28 @@ interface HandoffStatusRequest {
 export class SupportAgentCatalog {
   private static readonly AGENTS_URL: string = 'https://md5.ltd/api/support/v1/agents';
   private static readonly HANDOFF_STATUS_PATH: string = '/api/im/handoff-status';
+  private static readonly QUICK_QUESTION_COUNT: number = 4;
   private static readonly CONNECT_TIMEOUT_MS: number = 10000;
   private static readonly READ_TIMEOUT_MS: number = 15000;
   private static agentList: AIAssistantAgent[] = [];
 
   static get agents(): AIAssistantAgent[] {
     return SupportAgentCatalog.agentList;
+  }
+
+  static quickQuestionsFor(agent: AIAssistantAgent | undefined): string[] {
+    if (!agent) {
+      return [];
+    }
+    const resourceManager = getContext().resourceManager;
+    const questions: string[] = [];
+    for (let index = 1; index <= SupportAgentCatalog.QUICK_QUESTION_COUNT; index++) {
+      const value = resourceManager.getStringByNameSync(`demo_ai_quick_question_${index}`);
+      if (value && value.length > 0) {
+        questions.push(value);
+      }
+    }
+    return questions;
   }
 
   static displayNameForConversation(conversationID: string): string | undefined {

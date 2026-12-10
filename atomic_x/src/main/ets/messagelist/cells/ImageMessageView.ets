@@ -3,9 +3,7 @@ import { MessageActionStore, MediaQuality } from '@tencentcloud/atomicxcore';
 import { ImageSizeUtil, ThemeState } from '../../basecomponent/Index';
 import { ImageSourceType, ImageElement, ImageViewerWidgetDialog } from '../../imageviewer/Index';
 import common from '@ohos.app.ability.common';
-import { AppBuilderConfig } from '../../basecomponent/utils/AppBuilderHelper';
 import { MessageListStyleProtocol } from '../config/MessageListConfig';
-import { MessageUtils } from '../utils/MessageUtils';
 import { MessageRenderContext } from '../context/MessageRenderContext';
 
 const IMAGE_BUBBLE_CORNER_RADIUS: number = 12;
@@ -37,6 +35,14 @@ function resolveDisplayImageSource(payload?: ImageMessagePayload): string {
     || takeNonBlank(payload.originalImageURL)
     || takeNonBlank(payload.thumbImagePath)
     || takeNonBlank(payload.thumbImageURL);
+}
+
+/**
+ * Display URI (local file:// or remote URL) of an image message, shared with previews outside the list
+ * (e.g. 02-13 read receipt detail).
+ */
+export function resolveImageMessageDisplayUri(payload?: ImageMessagePayload): string {
+  return toLocalUri(resolveDisplayImageSource(payload));
 }
 
 function isRemoteUrl(value?: string): boolean {
@@ -81,14 +87,6 @@ export struct ImageMessageViewContent {
           .backgroundColor('#F2F2F2')
       }
 
-      if (MessageUtils.shouldShowReadReceipt(this.message,
-        this.config?.enableReadReceipt ?? AppBuilderConfig.getInstance().enableReadReceipt,
-        this.isInMergedDetailView)) {
-        Image(MessageUtils.getReadReceiptIconResource(this.message))
-          .width(14)
-          .height(14)
-          .margin({ right: 8, bottom: 6 })
-      }
     }
     .size({ width: `${this.getImageSize().width}vp`, height: `${this.getImageSize().height}vp` })
     .borderRadius(IMAGE_BUBBLE_CORNER_RADIUS)

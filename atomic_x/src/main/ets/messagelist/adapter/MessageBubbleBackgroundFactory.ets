@@ -1,30 +1,43 @@
 import { MessageInfo, MessageType } from '@tencentcloud/atomicxcore';
 import { LengthMetrics } from '@kit.ArkUI';
 import { SemanticColorScheme } from '../../basecomponent/Index';
+import { MessageItemDisplayPolicy } from './MessageItemDisplayPolicy';
 
-const BUBBLE_CORNER_RADIUS: number = 10;
-const BUBBLE_POINTED_CORNER_RADIUS: number = 2;
+const BUBBLE_CORNER_RADIUS: number = 4;
+const BUBBLE_POINTED_CORNER_RADIUS: number = 4;
 const BUBBLE_BORDER_WIDTH: number = 1;
 
 export class MessageBubbleBackgroundFactory {
   static shouldHideBubbleBackground(message: MessageInfo): boolean {
+    if (message.messageType === MessageType.CUSTOM) {
+      return MessageItemDisplayPolicy.isRegisteredCustomCard(message);
+    }
     return message.messageType === MessageType.IMAGE || message.messageType === MessageType.VIDEO ||
       message.messageType === MessageType.FACE;
   }
 
   static resolveBackgroundColor(message: MessageInfo, isSelf: boolean,
-    colors: SemanticColorScheme): ResourceColor {
+    colors: SemanticColorScheme, isInMergedDetailView: boolean = false): ResourceColor {
     if (MessageBubbleBackgroundFactory.shouldHideBubbleBackground(message)) {
       return Color.Transparent;
+    }
+    // File and merged-record cards stay white on both sides (02-02 #268:97, aligned with WeChat).
+    // In the merged detail page whose light background is also white (bgColorOperate), fall back to bgColorDefault.
+    if (message.messageType === MessageType.FILE || message.messageType === MessageType.MERGED) {
+      if (isInMergedDetailView && colors.bgColorBubbleReciprocal === colors.bgColorOperate) {
+        return colors.bgColorDefault;
+      }
+      return colors.bgColorBubbleReciprocal;
     }
     return isSelf ? colors.bgColorBubbleOwn : colors.bgColorBubbleReciprocal;
   }
 
-  static resolveBorderColor(message: MessageInfo, isSelf: boolean, colors: SemanticColorScheme): ResourceColor {
+  static resolveBorderColor(message: MessageInfo, isSelf: boolean, colors: SemanticColorScheme,
+    isInMergedDetailView: boolean = false): ResourceColor {
     if (MessageBubbleBackgroundFactory.shouldHideBubbleBackground(message)) {
       return Color.Transparent;
     }
-    return MessageBubbleBackgroundFactory.resolveBackgroundColor(message, isSelf, colors);
+    return MessageBubbleBackgroundFactory.resolveBackgroundColor(message, isSelf, colors, isInMergedDetailView);
   }
 
   static resolveBorderWidth(message: MessageInfo): number {

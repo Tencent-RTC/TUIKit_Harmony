@@ -142,10 +142,6 @@ export struct MentionMemberDialog {
     Column() {
       // Custom Title Bar to replace UserPicker's internal one
       this.TitleBarBuilder()
-      Divider()
-        .height(1)
-        .color(this.themeState.colors.strokeColorSecondary)
-
       if (this.isLoading) {
         Column() {
           LoadingProgress()
@@ -165,11 +161,14 @@ export struct MentionMemberDialog {
           UserPicker({
             dataSource: this.dataSource,
             defaultSelectedItems: [],
-            showNavigationBar: false, 
-            showSelectedTags: false,  
+            maxCount: 1,
+            selectOnTap: true,
+            showNavigationBar: false,
+            showSelectedTags: false,
             onSelectedChanged: (items: UserPickerData<ESObject>[]) => {
               this.selectedItems = items as UserPickerData<GroupMember>[];
               this.selectedKeysOrder = items.map((i: UserPickerData<ESObject>): string => i.key);
+              this.handleConfirmClick();
             },
             onReachEnd: () => {
               this.loadMoreMembers();
@@ -195,16 +194,16 @@ export struct MentionMemberDialog {
     .width('100%')
     .height('70%')
     .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius({ topLeft: 16, topRight: 16 })
+    .borderRadius({ topLeft: 12, topRight: 12 })
   }
 
   @Builder
   TitleBarBuilder() {
     Row() {
       Text($r('app.string.cancel_button'))
-        .fontSize(16)
+        .fontSize(17)
         .fontWeight(400)
-        .fontColor(this.themeState.colors.textColorLink)
+        .fontColor(this.themeState.colors.textColorPrimary)
         .onClick(() => {
           this.handleCancelInternal();
         })
@@ -212,22 +211,15 @@ export struct MentionMemberDialog {
       Blank()
 
       Text($r('app.string.mention_select_member'))
-        .fontSize(18)
-        .fontWeight(600)
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
         .fontColor(this.themeState.colors.textColorPrimary)
 
       Blank()
 
-      Text($r('app.string.confirm'))
-        .fontSize(16)
-        .fontWeight(400)
-        .fontColor(this.selectedKeysOrder.length > 0 ? 
-          this.themeState.colors.textColorLink : 
-        this.themeState.colors.textColorSecondary)
-        .enabled(this.selectedKeysOrder.length > 0)
-        .onClick(() => {
-          this.handleConfirmClick();
-        })
+      Text($r('app.string.cancel_button'))
+        .fontSize(17)
+        .opacity(0)
     }
     .width('100%')
     .height(56)
@@ -241,22 +233,19 @@ export struct MentionMemberDialog {
       Row() {
         // @All icon
         Stack() {
-          Circle()
-            .width(40)
-            .height(40)
-            .fill(this.themeState.colors.textColorLink)
-
           Text('@')
-            .fontSize(18)
-            .fontWeight(FontWeight.Bold)
+            .fontSize(20)
+            .fontWeight(FontWeight.Medium)
             .fontColor(Color.White)
         }
         .width(40)
         .height(40)
+        .borderRadius(4)
+        .backgroundColor(this.themeState.colors.buttonColorPrimaryDefault)
 
         Text($r('app.string.mention_all'))
-          .fontSize(16)
-          .fontColor(this.themeState.colors.textColorLink)
+          .fontSize(17)
+          .fontColor(this.themeState.colors.textColorPrimary)
           .margin({ left: 12 })
           .layoutWeight(1)
       }

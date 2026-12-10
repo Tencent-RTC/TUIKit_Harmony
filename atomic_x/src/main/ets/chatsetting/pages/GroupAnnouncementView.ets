@@ -1,4 +1,6 @@
-import { BackButton, ThemeState, Toast, LanguageState } from '../../basecomponent/Index';
+import { ImmersiveMode } from '@kit.ArkUI';
+import { Avatar, AvatarContentType, AvatarSize, BackButton, TextUtils, ThemeState, Toast, LanguageState } from '../../basecomponent/Index';
+import { LoginStore } from '@tencentcloud/atomicxcore';
 import { GroupType } from '@tencentcloud/atomicxcore';
 import { GroupSettingState, GroupSettingStore } from '../viewmodel/GroupChatSettingViewModel';
 import { GroupPermission, GroupPermissionManager } from '../manager/GroupPermissionManager';
@@ -25,7 +27,11 @@ export struct GroupAnnouncementView {
   dialogController?: CustomDialogController;
   onDialogClose?: () => void;
 
+  private statusBarOverlayId: number = -1;
+
   aboutToAppear(): void {
+    this.statusBarOverlayId = this.themeState.pushStatusBarOverlay(
+      () => this.themeState.colors.bgColorOperate, () => this.themeState.colors.bgColorOperate);
     if (this.groupID) {
       this.groupStore = GroupSettingStore.create(this.groupID);
       // Bind first-level observable state to avoid deep observation
@@ -35,6 +41,10 @@ export struct GroupAnnouncementView {
   }
 
   aboutToDisappear(): void {
+    if (this.statusBarOverlayId >= 0) {
+      this.themeState.popStatusBarOverlay(this.statusBarOverlayId);
+      this.statusBarOverlayId = -1;
+    }
     this.groupStore = undefined;
     this.groupState = undefined;
   }
@@ -48,23 +58,14 @@ export struct GroupAnnouncementView {
         this.LoadingStateBuilder()
       } else {
         Scroll() {
-          Column({ space: 16 }) {
-
+          Column() {
             this.AnnouncementContentBuilder()
-
-
-            if (this.hasEditPermission()) {
-              this.HelpTextBuilder()
-            }
           }
           .width('100%')
-          .padding({
-            left: GroupAnnouncementView.HORIZONTAL_PADDING,
-            right: GroupAnnouncementView.HORIZONTAL_PADDING,
-            top: 16,
-            bottom: 16
-          })
         }
+        .layoutWeight(1)
+        .align(Alignment.Top)
+        .scrollBar(BarState.Off)
         .backgroundColor(this.themeState.colors.bgColorOperate)
       }
     }
@@ -99,217 +100,162 @@ export struct GroupAnnouncementView {
 
   @Builder
   NavigationBarBuilder() {
-    Row() {
-      BackButton({
-        leadingInset: 0,
-        onBack: () => {
-          this.handleBackClick();
-        }
-      })
-
-      Blank()
-
-      // Title
-      Text($r('app.string.chatsetting_group_announcement_title'))
-        .fontSize(18)
-        .fontWeight(600)
-        .fontFamily('SF Pro Display')
-        .fontColor(this.themeState.colors.textColorPrimary)
-
-      Blank()
-
-
-      if (this.hasEditPermission()) {
+    Stack() {
+      Row() {
         if (this.isEditing) {
-
-          Text($r('app.string.chatsetting_save'))
-            .fontSize(16)
-            .fontWeight(400)
-            .fontFamily('SF Pro Text')
-            .fontColor(this.canSave() ? this.themeState.colors.textColorLink :
-            this.themeState.colors.textColorSecondary)
+          Text($r('app.string.chatsetting_cancel_button'))
+            .fontSize(17)
+            .fontColor(this.themeState.colors.textColorPrimary)
+            .padding({ left: 16 })
+            .height(44)
             .onClick(() => {
-              if (this.canSave()) {
-                this.saveAnnouncement();
-              }
+              this.handleBackClick();
             })
         } else {
-
-          Text($r('app.string.chatsetting_edit'))
-            .fontSize(16)
-            .fontWeight(400)
-            .fontFamily('SF Pro Text')
-            .fontColor(this.themeState.colors.textColorLink)
-            .onClick(() => {
-              this.enterEditMode();
-            })
+          BackButton({
+            leadingInset: 12,
+            buttonHeight: 44,
+            onBack: () => {
+              this.handleBackClick();
+            }
+          })
         }
-      } else {
 
-        Text('')
-          .width(40)
+        Blank()
+
+        if (this.hasEditPermission()) {
+          if (this.isEditing) {
+            Text($r('app.string.chatsetting_complete'))
+              .fontSize(15)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.themeState.colors.textColorButton)
+              .textAlign(TextAlign.Center)
+              .width(54)
+              .height(32)
+              .borderRadius(4)
+              .backgroundColor(this.themeState.colors.buttonColorPrimaryDefault)
+              .opacity(this.canSave() ? 1 : 0.5)
+              .margin({ right: 16 })
+              .onClick(() => {
+                if (this.canSave()) {
+                  this.saveAnnouncement();
+                }
+              })
+          } else {
+            Text($r('app.string.chatsetting_edit'))
+              .fontSize(17)
+              .fontColor(this.themeState.colors.textColorLink)
+              .padding({ right: 16 })
+              .height(44)
+              .onClick(() => {
+                this.enterEditMode();
+              })
+          }
+        }
       }
+      .width('100%')
+      .height(44)
+      .alignItems(VerticalAlign.Center)
+
+      Text($r('app.string.chatsetting_group_announcement_title'))
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.themeState.colors.textColorPrimary)
     }
     .width('100%')
-    .height(56)
-    .padding({ left: 16, right: 16 })
+    .height(44)
     .backgroundColor(this.themeState.colors.bgColorOperate)
-    .justifyContent(FlexAlign.SpaceBetween)
-    .alignItems(VerticalAlign.Center)
+  }
 
-    // Divider
-    Divider()
-      .height(0.5)
-      .color(this.themeState.colors.strokeColorSecondary)
+  private formatNow(): string {
+    const now = new Date();
+    const pad = (n: number): string => n < 10 ? `0${n}` : `${n}`;
+    return `${now.getMonth() + 1}月${now.getDate()}日 ${pad(now.getHours())}:${pad(now.getMinutes())}`;
   }
 
   @Builder
   AnnouncementContentBuilder() {
-    Column({ space: 0 }) {
-
-      Row() {
-        Text($r('app.string.chatsetting_announcement_content'))
-          .fontSize(16)
-          .fontWeight(500)
-          .fontFamily('PingFang SC')
-          .fontColor(this.themeState.colors.textColorPrimary)
-
-        Blank()
-
-        if (this.isEditing) {
-          Text(`${this.announcement.length}/${GroupAnnouncementView.MAX_LENGTH}`)
-            .fontSize(14)
-            .fontWeight(400)
-            .fontFamily('SF Pro Text')
-            .fontColor(this.announcement.length > GroupAnnouncementView.MAX_LENGTH ? '#FF3B30' :
-            this.themeState.colors.textColorSecondary)
-        }
-      }
-      .width('100%')
-      .padding({
-        left: GroupAnnouncementView.HORIZONTAL_PADDING,
-        right: GroupAnnouncementView.HORIZONTAL_PADDING,
-        top: GroupAnnouncementView.VERTICAL_PADDING,
-        bottom: 8
-      })
-
-
+    Column() {
       if (this.isEditing) {
+        Row() {
+          Avatar({
+            content: {
+              type: AvatarContentType.Image,
+              url: LoginStore.shared().state.loginUserInfo?.avatarURL ?? '',
+              name: TextUtils.getAvatarLetter(LoginStore.shared().state.loginUserInfo?.nickname ??
+              LoginStore.shared().state.loginUserInfo?.userID ?? '') || ''
+            },
+            avatarSize: AvatarSize.M
+          })
+
+          Column() {
+            Text(LoginStore.shared().state.loginUserInfo?.nickname ?? LoginStore.shared().state.loginUserInfo?.userID ?? '')
+              .fontSize(15)
+              .fontColor(this.themeState.colors.textColorPrimary)
+              .maxLines(1)
+            Text(this.formatNow())
+              .fontSize(12)
+              .fontColor(this.themeState.colors.textColorTertiary)
+              .margin({ top: 2 })
+          }
+          .alignItems(HorizontalAlign.Start)
+          .margin({ left: 12 })
+        }
+        .width('100%')
+        .height(57)
+        .alignItems(VerticalAlign.Top)
+        .padding({ left: 16, right: 16 })
+        .margin({ top: 16 })
+
+        Divider()
+          .strokeWidth(0.5)
+          .color(this.themeState.colors.strokeColorPrimary)
+          .margin({ left: 16, right: 16 })
 
         TextArea({ text: this.announcement, placeholder: $r('app.string.chatsetting_input_announcement_placeholder') })
-          .fontSize(16)
-          .fontFamily('PingFang SC')
-          .fontWeight(400)
+          .fontSize(17)
+          .lineHeight(28)
           .fontColor(this.themeState.colors.textColorPrimary)
-          .backgroundColor('transparent')
+          .placeholderColor(this.themeState.colors.textColorTertiary)
+          .caretColor(this.themeState.colors.buttonColorPrimaryDefault)
+          .backgroundColor(Color.Transparent)
           .border({ width: 0 })
-          .padding({
-            left: GroupAnnouncementView.HORIZONTAL_PADDING,
-            right: GroupAnnouncementView.HORIZONTAL_PADDING,
-            top: 8,
-            bottom: GroupAnnouncementView.VERTICAL_PADDING
-          })
+          .padding({ left: 16, right: 16, top: 16, bottom: 16 })
           .width('100%')
-          .height(GroupAnnouncementView.MIN_HEIGHT)
+          .height(400)
           .onChange((value: string) => {
             this.announcement = value;
           })
-          .maxLength(GroupAnnouncementView.MAX_LENGTH + 50)
-          .backgroundColor(this.themeState.colors.bgColorInput)
+          .maxLength(GroupAnnouncementView.MAX_LENGTH)
       } else {
-
         if (this.announcement && this.announcement.length > 0) {
           Text(this.announcement)
-            .fontSize(16)
-            .fontFamily('PingFang SC')
-            .fontWeight(400)
+            .fontSize(17)
+            .lineHeight(28)
             .fontColor(this.themeState.colors.textColorPrimary)
-            .lineHeight(24)
             .width('100%')
-            .padding({
-              left: GroupAnnouncementView.HORIZONTAL_PADDING,
-              right: GroupAnnouncementView.HORIZONTAL_PADDING,
-              top: 8,
-              bottom: GroupAnnouncementView.VERTICAL_PADDING
-            })
+            .padding({ left: 16, right: 16, top: 16, bottom: 16 })
         } else {
-
           Column({ space: 12 }) {
-
-            Text('📢')
-              .fontSize(48)
-              .fontColor(this.themeState.colors.textColorTertiary)
-
             Text($r('app.string.chatsetting_group_announcement_empty'))
               .fontSize(16)
-              .fontFamily('PingFang SC')
-              .fontWeight(400)
               .fontColor(this.themeState.colors.textColorSecondary)
 
             if (this.hasEditPermission()) {
               Text($r('app.string.chatsetting_group_announcement_add_tip'))
                 .fontSize(14)
-                .fontFamily('PingFang SC')
-                .fontWeight(400)
                 .fontColor(this.themeState.colors.textColorTertiary)
             }
           }
           .width('100%')
-          .padding({
-            top: 40,
-            bottom: 40
-          })
+          .padding({ top: 40, bottom: 40 })
           .justifyContent(FlexAlign.Center)
           .alignItems(HorizontalAlign.Center)
-          .backgroundColor(this.themeState.colors.bgColorOperate)
         }
       }
     }
     .width('100%')
     .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius(GroupAnnouncementView.BORDER_RADIUS)
-  }
-
-  @Builder
-  HelpTextBuilder() {
-    Column({ space: 8 }) {
-      Text($r('app.string.chatsetting_edit_help'))
-        .fontSize(14)
-        .fontWeight(500)
-        .fontFamily('PingFang SC')
-        .fontColor(this.themeState.colors.textColorSecondary)
-        .alignSelf(ItemAlign.Start)
-
-      Text($r('app.string.chatsetting_announcement_notify_all'))
-        .fontSize(13)
-        .fontFamily('PingFang SC')
-        .fontWeight(400)
-        .fontColor(this.themeState.colors.textColorSecondary)
-        .alignSelf(ItemAlign.Start)
-
-      Text($r('app.string.chatsetting_announcement_max_length'))
-        .fontSize(13)
-        .fontFamily('PingFang SC')
-        .fontWeight(400)
-        .fontColor(this.themeState.colors.textColorSecondary)
-        .alignSelf(ItemAlign.Start)
-
-      Text($r('app.string.chatsetting_announcement_edit_permission'))
-        .fontSize(13)
-        .fontFamily('PingFang SC')
-        .fontWeight(400)
-        .fontColor(this.themeState.colors.textColorSecondary)
-        .alignSelf(ItemAlign.Start)
-    }
-    .width('100%')
-    .padding({
-      left: GroupAnnouncementView.HORIZONTAL_PADDING,
-      right: GroupAnnouncementView.HORIZONTAL_PADDING,
-      top: GroupAnnouncementView.VERTICAL_PADDING,
-      bottom: GroupAnnouncementView.VERTICAL_PADDING
-    })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius(GroupAnnouncementView.BORDER_RADIUS)
   }
 
   onBackPress(): boolean {
@@ -409,6 +355,7 @@ export struct GroupAnnouncementView {
     if (this.isEditing && this.announcement !== this.originalAnnouncement) {
 
       AlertDialog.show({
+        immersiveMode: ImmersiveMode.EXTEND,
         title: $r('app.string.chatsetting_leave_confirm'),
         message: $r('app.string.chatsetting_unsaved_changes_leave'),
         primaryButton: {

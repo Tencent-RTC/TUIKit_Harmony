@@ -85,7 +85,7 @@ struct StartConversationContent {
   // State management
   @State isLoading: boolean = true;
   @State friendList: UserPickerData<ContactInfo>[] = [];
-  @State currentPage: DialogPageState = DialogPageState.USER_PICKER;
+  @State @Watch('onPageChanged') currentPage: DialogPageState = DialogPageState.USER_PICKER;
   @State selectedContactsForGroup: ContactInfo[] = [];
   private contactStore: ContactStore = ContactStore.shared;
   @State private contactState: ContactState = this.contactStore.state as ContactState;
@@ -93,10 +93,36 @@ struct StartConversationContent {
   aboutToAppear() {
     console.info('[StartConversationDialog] Dialog about to appear, type:', this.dialogType);
     this.loadFriendList();
+    this.applyStatusBarOverlay();
   }
 
   aboutToDisappear() {
     console.info('[StartConversationDialog] Dialog about to disappear');
+    this.releaseStatusBarOverlay();
+  }
+
+  private statusBarOverlayId: number = -1;
+
+  onPageChanged(): void {
+    this.applyStatusBarOverlay();
+  }
+
+  private releaseStatusBarOverlay(): void {
+    if (this.statusBarOverlayId >= 0) {
+      this.themeState.popStatusBarOverlay(this.statusBarOverlayId);
+      this.statusBarOverlayId = -1;
+    }
+  }
+
+  private applyStatusBarOverlay(): void {
+    if (this.titleTopMargin !== 0) {
+      return;
+    }
+    this.releaseStatusBarOverlay();
+    const isPicker = this.currentPage === DialogPageState.USER_PICKER;
+    this.statusBarOverlayId = this.themeState.pushStatusBarOverlay(
+      () => isPicker ? this.themeState.colors.bgColorBottomBar : this.themeState.colors.bgColorTopBar,
+      () => isPicker ? this.themeState.colors.bgColorOperate : this.themeState.colors.bgColorTopBar);
   }
 
   build() {
@@ -109,7 +135,9 @@ struct StartConversationContent {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .backgroundColor(this.currentPage === DialogPageState.USER_PICKER ?
+      this.themeState.colors.bgColorOperate : this.themeState.colors.bgColorTopBar)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 
   @Builder
@@ -132,12 +160,14 @@ struct StartConversationContent {
           defaultSelectedItems: [],
           maxCount: this.getMaxSelectCount(),
           showNavigationBar: true,
-          showBackButton: true,
+          showBackButton: false,
           showSearchBar: true,
+          showSelectedTags: this.dialogType === DialogType.CREATE_GROUP,
+          selectOnTap: this.dialogType === DialogType.START_CONVERSATION,
           title: this.getDialogTitle(),
           confirmButtonText: this.getConfirmButtonText(),
-          showHeaderConfirm: this.dialogType !== DialogType.CREATE_GROUP,
-          showBottomConfirm: this.dialogType === DialogType.CREATE_GROUP,
+          showHeaderConfirm: this.dialogType === DialogType.CREATE_GROUP,
+          showBottomConfirm: false,
           onCancel: this.handleUserCancelComplete,
           onSelectedChanged: this.handleUserPickerComplete
         })
@@ -170,7 +200,7 @@ struct StartConversationContent {
 
   private getConfirmButtonText(): string | Resource {
     return this.dialogType === DialogType.CREATE_GROUP ?
-    $r('app.string.confirm') :
+    $r('app.string.next_step_button') :
     $r('app.string.start_conversation_button');
   }
 

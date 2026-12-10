@@ -106,6 +106,7 @@ export struct ReactionEmojiPicker {
   onEmojiClick?: (emoji: EmojiItem) => void;
   onExpandClick?: () => void;
   onCollapseClick?: () => void;
+  compact: boolean = false;
   @State private quickEmojis: EmojiItem[] = [];
   private updateListener: () => void = () => {
     this.loadQuickEmojis();
@@ -170,6 +171,26 @@ export struct ReactionEmojiPicker {
   }
 
   build() {
+    if (this.compact) {
+      Row() {
+        ForEach(this.quickEmojis.slice(0, 6), (emoji: EmojiItem) => {
+          this.CompactEmojiItem(emoji)
+        }, (emoji: EmojiItem) => emoji.id)
+        Image($rawfile('messagelist/menu_reaction_more.svg'))
+          .width(30)
+          .height(30)
+          .objectFit(ImageFit.Contain)
+          .onClick(() => {
+            if (this.onExpandClick) {
+              this.onExpandClick();
+            }
+          })
+      }
+      .width('100%')
+      .height(52)
+      .padding({ left: 8, right: 8 })
+      .justifyContent(FlexAlign.SpaceBetween)
+    } else {
     Column() {
       Row() {
         Text($r('app.string.action_reaction'))
@@ -224,6 +245,21 @@ export struct ReactionEmojiPicker {
     .width('100%')
     .backgroundColor(this.themeState.colors.dropdownColorDefault)
     .borderRadius(16)
+    }
+  }
+
+  @Builder
+  CompactEmojiItem(emoji: EmojiItem) {
+    Image(EmojiDataManager.getEmojiImageResource(emoji.imageFile))
+      .width(30)
+      .height(30)
+      .objectFit(ImageFit.Contain)
+      .onClick(() => {
+        RecentEmojiManager.getInstance().addRecentEmoji(emoji.id);
+        if (this.onEmojiClick) {
+          this.onEmojiClick(emoji);
+        }
+      })
   }
 
   @Builder

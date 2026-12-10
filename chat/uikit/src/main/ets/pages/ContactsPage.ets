@@ -3,17 +3,14 @@ import {
   AddContactDialog,
   SearchResultType
 } from '@tencentcloud/atomicx/src/main/ets/contactlist/Index'
-import { AppBuilderConfig, ThemeState } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index'
+import { AppBuilderConfig, FilterSearchBar, ThemeState } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index'
 import { ContactInfo, ContactStore } from '@tencentcloud/atomicxcore'
 import { GroupStore } from '@tencentcloud/atomicxcore'
 
 
 @Component
 export struct ContactsPage {
-  private static readonly HEADER_HEIGHT: number = 56;
-  private static readonly LARGE_TITLE_HEIGHT: number = 56;
-  private static readonly SEARCH_HEIGHT: number = 36;
-  private static readonly SEARCH_BAR_HEIGHT: number = 36;
+  private static readonly TITLE_HEIGHT: number = 44;
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
   @ObjectLink contactStore: ContactStore;
   @ObjectLink groupStore: GroupStore;
@@ -26,20 +23,16 @@ export struct ContactsPage {
 
   @Builder
   LargeTitleBuilder() {
-    Row() {
-      Row()
-        .width(24)
-        .height(24)
-
+    Stack() {
       Text($r('app.string.contacts_title'))
-        .fontSize(20)
-        .fontWeight(FontWeight.Bold)
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
         .fontColor(this.themeState.colors.textColorPrimary)
         .textAlign(TextAlign.Center)
-        .layoutWeight(1)
+        .width('100%')
 
       Row() {
-        Image($r('app.media.new_chat_icon'))
+        Image($r('app.media.contacts_nav_add'))
           .width(24)
           .height(24)
           .fillColor(this.themeState.colors.textColorPrimary)
@@ -47,143 +40,77 @@ export struct ContactsPage {
             this.showAddMenu = true;
           })
       }
-      .width(24)
-      .height(24)
+      .width('100%')
+      .height('100%')
+      .padding({ right: 16 })
+      .justifyContent(FlexAlign.End)
+      .alignItems(VerticalAlign.Center)
     }
     .width('100%')
-    .height(ContactsPage.LARGE_TITLE_HEIGHT)
-    .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .height(ContactsPage.TITLE_HEIGHT)
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
   }
 
   @Builder
-  SearchFieldBuilder() {
+  AddMenuItem(icon: Resource, text: Resource, onTap: () => void) {
     Row() {
-      Row() {
-        Image($rawfile('search/search_icon.svg'))
-          .width(20)
-          .height(20)
-          .fillColor(this.themeState.colors.textColorTertiary)
-          .margin({ right: 8 })
+      Image(icon)
+        .width(22)
+        .height(22)
+        .fillColor(this.themeState.colors.textColorFloating)
+        .margin({ right: 14 })
 
-        TextInput({
-          placeholder: $r('app.string.search_placeholder'),
-          text: $$this.searchKeyword
-        })
-          .placeholderColor(this.themeState.colors.textColorTertiary)
-          .fontSize(14)
-          .fontColor(this.themeState.colors.textColorPrimary)
-          .backgroundColor(Color.Transparent)
-          .border({ width: 0 })
-          .layoutWeight(1)
-
-        if (this.searchKeyword.length > 0) {
-          Image($rawfile('contactlist/contact_del.svg'))
-            .width(16)
-            .height(16)
-            .fillColor(this.themeState.colors.textColorSecondary)
-            .onClick(() => {
-              this.searchKeyword = '';
-            })
-        }
-      }
-      .width('100%')
-      .height(ContactsPage.SEARCH_HEIGHT)
-      .borderRadius(10)
-      .backgroundColor(this.themeState.colors.bgColorInput)
-      .padding({ left: 12, right: 12 })
+      Text(text)
+        .fontSize(17)
+        .fontColor(this.themeState.colors.textColorFloating)
     }
     .width('100%')
-    .padding({ left: 16, right: 16 })
-    .margin({ top: 8, bottom: 8 })
+    .height(56)
+    .alignItems(VerticalAlign.Center)
+    .padding({ left: 18, right: 18 })
+    .onClick(onTap)
   }
 
   @Builder
   AddMenuDialog() {
     Column() {
-
-      Polygon({ width: 12, height: 6 })
-        .points([[6, 0], [0, 6], [12, 6]])
-        .fill(this.themeState.colors.bgColorOperate)// .stroke('#E5E5E5')
-        .strokeWidth(1)
-        .margin({ bottom: -1 })
+      Polygon({ width: 16, height: 8 })
+        .points([[8, 0], [0, 8], [16, 8]])
+        .fill(this.themeState.colors.floatingColorDefault)
         .alignSelf(ItemAlign.End)
-        .margin({ right: 18 })
-
+        .margin({ right: 14 })
 
       Column() {
-
-        Row() {
-          Image($r('app.media.start_conversation_c2c'))
-            .width(24)
-            .height(24)
-            .margin({ right: 12 })
-            .fillColor(this.themeState.colors.textColorPrimary)
-
-          Text($r('app.string.add_friend'))
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .fontFamily('PingFang HK')
-        }
-        .width('100%')
-        .height(48)
-        .alignItems(VerticalAlign.Center)
-        .padding({ left: 16, right: 16 })
-        .onClick(() => {
+        this.AddMenuItem($r('app.media.contacts_add_menu_friend'), $r('app.string.add_friend'), () => {
           this.showAddMenu = false;
           this.handleAddFriend();
         })
 
-        // Divider
         Divider()
-          .color('#E5E5E5')
-          .strokeWidth(0.5)
-          .margin({ left: 52 })
+          .color(this.themeState.colors.textColorFloating)
+          .opacity(0.12)
+          .strokeWidth(1)
 
-
-        Row() {
-          Image($r('app.media.start_conversation_group'))
-            .width(24)
-            .height(24)
-            .margin({ right: 12 })
-            .fillColor(this.themeState.colors.textColorPrimary)
-
-          Text($r('app.string.add_group_chat'))
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .fontFamily('PingFang HK')
-        }
-        .width('100%')
-        .height(48)
-        .alignItems(VerticalAlign.Center)
-        .padding({ left: 16, right: 16 })
-        .onClick(() => {
+        this.AddMenuItem($r('app.media.contacts_add_menu_group'), $r('app.string.add_group_chat'), () => {
           this.showAddMenu = false;
           this.handleAddGroup();
         })
       }
-      .backgroundColor(this.themeState.colors.bgColorOperate)
-      .borderRadius(12)
-      .border({ width: 1, color: '#E5E5E5' })
-      .shadow({
-        radius: 8,
-        color: 'rgba(0, 0, 0, 0.1)',
-        offsetX: 0,
-        offsetY: 2
-      })
-      .width(160)
+      .backgroundColor(this.themeState.colors.floatingColorDefault)
+      .borderRadius(8)
+      .clip(true)
+      .width(156)
     }
-    .position({ x: '100%', y: ContactsPage.LARGE_TITLE_HEIGHT + 8 })
-    .markAnchor({ x: 168, y: 0 })
+    .position({ x: '100%', y: ContactsPage.TITLE_HEIGHT - 8 })
+    .markAnchor({ x: 156 + 8, y: 0 })
   }
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
       Column() {
-
         this.LargeTitleBuilder()
         if (!AppBuilderConfig.getInstance().hideSearch) {
-          this.SearchFieldBuilder()
+          FilterSearchBar({ text: $searchKeyword })
         }
         ContactList({
           contactStore: this.contactStore,
@@ -205,14 +132,12 @@ export struct ContactsPage {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .backgroundColor(this.themeState.colors.bgColorTopBar)
       .onClick(() => {
-
         if (this.showAddMenu) {
           this.showAddMenu = false;
         }
       })
-
 
       if (this.showAddMenu) {
         Row()
@@ -223,7 +148,6 @@ export struct ContactsPage {
             this.showAddMenu = false;
           })
       }
-
 
       if (this.showAddMenu) {
         this.AddMenuDialog()
@@ -252,6 +176,7 @@ export struct ContactsPage {
       autoCancel: true,
       alignment: DialogAlignment.Default,
       customStyle: true,
+      keyboardAvoidMode: KeyboardAvoidMode.NONE,
       cancel: () => {
         this.addContactDialogController = null;
       }
@@ -276,6 +201,7 @@ export struct ContactsPage {
       autoCancel: true,
       alignment: DialogAlignment.Default,
       customStyle: true,
+      keyboardAvoidMode: KeyboardAvoidMode.NONE,
       cancel: () => {
         this.addContactDialogController = null;
       }

@@ -6,8 +6,15 @@ const MAX_DISPLAY_REACTIONS = 5;
 const CHIP_MAX_WIDTH = 180;
 const CHIP_TEXT_MAX_WIDTH = 120;
 const MAX_REACTION_ROW_WIDTH = 220;
-const CHIP_HORIZONTAL_SPACING = 8;
-const MEDIA_REACTION_TOP_MARGIN = 6;
+const CHIP_HORIZONTAL_SPACING = 6;
+const REACTION_TOP_MARGIN = 4;
+// 02-04 (WeCom style): every chip shares one look — bgColorTagMask, height 26, radius 6, pad 9, gap 6,
+// 20 emoji, 1x12 strokeColorModule divider, 12 textColorSecondary label. No "reacted by me" highlight.
+const CHIP_HEIGHT = 26;
+const CHIP_CORNER_RADIUS = 6;
+const CHIP_HORIZONTAL_PADDING = 9;
+const CHIP_EMOJI_SIZE = 20;
+const CHIP_DIVIDER_HEIGHT = 12;
 
 @Component
 export struct MessageReactionBar {
@@ -37,8 +44,7 @@ export struct MessageReactionBar {
       .width('auto')
       .alignItems(this.isSentBySelf ? HorizontalAlign.End : HorizontalAlign.Start)
       .alignSelf(this.isSentBySelf ? ItemAlign.End : ItemAlign.Start)
-      .padding(this.isMediaBubble ? 0 : { left: 12, right: 12, bottom: 6 })
-      .margin({ top: this.isMediaBubble ? MEDIA_REACTION_TOP_MARGIN : 2 })
+      .margin({ top: REACTION_TOP_MARGIN })
       .onClick(() => {
         if (this.onClickCallback) {
           this.onClickCallback();
@@ -52,25 +58,24 @@ export struct MessageReactionBar {
     Row() {
       if (this.getEmoji(reaction)) {
         Image(EmojiDataManager.getEmojiImageResource(this.getEmoji(reaction)!.imageFile))
-          .width(16)
-          .height(16)
+          .width(CHIP_EMOJI_SIZE)
+          .height(CHIP_EMOJI_SIZE)
           .objectFit(ImageFit.Contain)
       }
 
       if (this.getEmoji(reaction) && this.getReactionLabel(reaction).length > 0) {
         Row()
           .width(1)
-          .height(14)
-          .backgroundColor(this.getDividerColor())
-          .margin({ left: 4, right: 4 })
+          .height(CHIP_DIVIDER_HEIGHT)
+          .backgroundColor(this.themeState.colors.strokeColorModule)
+          .margin({ left: CHIP_HORIZONTAL_SPACING, right: CHIP_HORIZONTAL_SPACING })
       }
 
       if (this.getReactionLabel(reaction).length > 0) {
         Text(this.getReactionLabel(reaction))
-          .fontSize(11)
-          .lineHeight(15.4)
-          .fontColor(this.isSentBySelf ? this.themeState.colors.textColorAntiPrimary :
-          this.themeState.colors.textColorSecondary)
+          .fontSize(this.themeState.fonts.fontCaption.size)
+          .fontWeight(this.themeState.fonts.fontCaption.weight)
+          .fontColor(this.themeState.colors.textColorSecondary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .constraintSize({ maxWidth: CHIP_TEXT_MAX_WIDTH })
@@ -78,10 +83,10 @@ export struct MessageReactionBar {
     }
     .alignItems(VerticalAlign.Center)
     .constraintSize({ maxWidth: CHIP_MAX_WIDTH })
-    .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-    .backgroundColor(this.getChipBackgroundColor())
-    .borderRadius(12)
-    .margin({ bottom: 0 })
+    .height(CHIP_HEIGHT)
+    .padding({ left: CHIP_HORIZONTAL_PADDING, right: CHIP_HORIZONTAL_PADDING })
+    .backgroundColor(this.themeState.colors.bgColorTagMask)
+    .borderRadius(CHIP_CORNER_RADIUS)
   }
 
   private getDisplayReactions(): MessageReaction[] {
@@ -116,9 +121,9 @@ export struct MessageReactionBar {
 
   private getReactionItemWidth(reaction: MessageReaction): number {
     const label = this.getReactionLabel(reaction);
-    const dividerWidth = this.getEmoji(reaction) && label.length > 0 ? 9 : 0;
+    const dividerWidth = this.getEmoji(reaction) && label.length > 0 ? 1 + CHIP_HORIZONTAL_SPACING * 2 : 0;
     const measuredTextWidth = this.measureLabelWidth(label);
-    const measuredWidth = 16 + dividerWidth + measuredTextWidth + 16;
+    const measuredWidth = CHIP_EMOJI_SIZE + dividerWidth + measuredTextWidth + CHIP_HORIZONTAL_PADDING * 2;
     return Math.min(CHIP_MAX_WIDTH, measuredWidth);
   }
 
@@ -147,24 +152,5 @@ export struct MessageReactionBar {
       return count.toString();
     }
     return count === 1 ? displayName : `${displayName}等${count}人`;
-  }
-
-  private getChipBackgroundColor(): string {
-    const baseColor = this.isSentBySelf ? this.themeState.colors.textColorAntiPrimary :
-      this.themeState.colors.textColorPrimary;
-    return this.withAlpha(baseColor, this.isSentBySelf ? '18' : '10');
-  }
-
-  private getDividerColor(): string {
-    const baseColor = this.isSentBySelf ? this.themeState.colors.textColorAntiPrimary :
-      this.themeState.colors.textColorPrimary;
-    return this.withAlpha(baseColor, this.isSentBySelf ? '40' : '20');
-  }
-
-  private withAlpha(color: string, alpha: string): string {
-    if (color.length === 9 && color.startsWith('#')) {
-      return `#${alpha}${color.substring(3)}`;
-    }
-    return color;
   }
 }

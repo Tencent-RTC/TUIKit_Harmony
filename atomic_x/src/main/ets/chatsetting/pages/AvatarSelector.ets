@@ -2,7 +2,7 @@ import { ThemeState, Toast, LanguageState } from '../../basecomponent/Index';
 @Component
 export struct AvatarSelector {
   
-  private static readonly IMAGE_SIZE: number = 66;
+  private static readonly IMAGE_SIZE: number = 56;
   private static readonly IMAGE_SPACING: number = 8;
   private static readonly BORDER_RADIUS: number = 8;
   private static readonly SELECTED_BORDER_WIDTH: number = 2;
@@ -28,9 +28,9 @@ export struct AvatarSelector {
       }
     }
     .width('100%')
-    .height('60%')
+    .height(56 + 150 + 34)
     .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius({ topLeft: 16, topRight: 16 })
+    .borderRadius({ topLeft: 12, topRight: 12 })
     .clip(true)
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
@@ -39,35 +39,39 @@ export struct AvatarSelector {
   HeaderBuilder() {
     Stack() {
       Text(this.title)
-        .fontSize(16)
-        .fontWeight(600)
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
         .fontColor(this.themeState.colors.textColorPrimary)
-        .textAlign(TextAlign.Center)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .align(Alignment.Center)
 
       Row() {
-        Text('✕')
-          .fontSize(18)
-          .fontColor(this.themeState.colors.textColorSecondary)
-          .width(44)
-          .height(44)
-          .textAlign(TextAlign.Center)
+        Text($r('app.string.chatsetting_cancel_button'))
+          .fontSize(17)
+          .fontColor(this.themeState.colors.textColorPrimary)
+          .height(56)
           .onClick(() => {
-            if (this.onBack) {
-              this.onBack();
-            }
+            this.closeDialog();
+          })
+
+        Blank()
+
+        Text($r('app.string.chatsetting_confirm'))
+          .fontSize(17)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.themeState.colors.buttonColorPrimaryDefault)
+          .height(56)
+          .onClick(() => {
+            this.handleConfirm();
           })
       }
       .width('100%')
-      .height(AvatarSelector.HEADER_HEIGHT)
-      .padding({ right: 16 })
-      .justifyContent(FlexAlign.End)
+      .height(56)
+      .padding({ left: 16, right: 16 })
       .alignItems(VerticalAlign.Center)
     }
     .width('100%')
-    .height(AvatarSelector.HEADER_HEIGHT)
+    .height(56)
     .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 
@@ -95,65 +99,44 @@ export struct AvatarSelector {
           }
         })
       }
-      .columnsTemplate('1fr 1fr 1fr 1fr') 
-      .rowsGap(12)
-      .columnsGap(12)
-      .margin({ top: 8 })
-      .padding({
-        left: 12,
-        right: 12,
-        top: 8,
-        bottom: 16
-      })
+      .columnsTemplate('1fr 1fr 1fr 1fr 1fr')
+      .rowsGap(14)
+      .padding({ left: 16, right: 16, top: 8, bottom: 8 })
     }
     .width('100%')
     .layoutWeight(1)
+    .scrollBar(BarState.Off)
     .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 
   @Builder
   ImageItemBuilder(url: string, index: number) {
-    Stack() {
-      
+    Stack({ alignContent: Alignment.TopStart }) {
       Image(url)
         .width(AvatarSelector.IMAGE_SIZE)
         .height(AvatarSelector.IMAGE_SIZE)
         .borderRadius(AvatarSelector.BORDER_RADIUS)
         .objectFit(ImageFit.Cover)
-        .backgroundColor('#FFFFFF')
-        .border({
-          width: this.selectedIndex === index ? AvatarSelector.SELECTED_BORDER_WIDTH : 0,
-          color: this.themeState.colors.textColorLink,
-          radius: AvatarSelector.BORDER_RADIUS
-        })
 
-      
       if (this.selectedIndex === index) {
-        Stack() {
-          Circle()
-            .width(20)
-            .height(20)
-            .fill(this.themeState.colors.textColorLink)
-
-          Text('✓')
-            .fontSize(12)
-            .fontColor('#FFFFFF')
-            .fontWeight(FontWeight.Bold)
-        }
-        .position({
-          x: AvatarSelector.IMAGE_SIZE - 10,
-          y: -10
-        })
+        Text('✓')
+          .fontSize(12)
+          .fontColor(Color.White)
+          .fontWeight(FontWeight.Bold)
+          .textAlign(TextAlign.Center)
+          .width(20)
+          .height(20)
+          .borderRadius(10)
+          .backgroundColor(this.themeState.colors.buttonColorPrimaryDefault)
+          .margin({ left: 40, top: 40 })
       }
     }
     .width(AvatarSelector.IMAGE_SIZE)
     .height(AvatarSelector.IMAGE_SIZE)
     .onClick(() => {
       this.selectedIndex = index;
-      this.handleConfirm();
     })
   }
-
 
   private closeDialog(): void {
     if (this.onBack) {

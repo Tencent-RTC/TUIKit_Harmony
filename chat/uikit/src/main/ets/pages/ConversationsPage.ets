@@ -1,3 +1,4 @@
+import { ChatRoomModule } from '../components/room/ChatRoomModule';
 import { AppBuilderConfig, ThemeState } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
 import { SearchBar } from '@tencentcloud/atomicx/src/main/ets/search/Index';
 import { FriendSearchInfo, GroupSearchInfo, MessageSearchResultItem } from '@tencentcloud/atomicxcore';
@@ -10,7 +11,7 @@ import { ImmersiveMode, LevelMode } from '@kit.ArkUI';
 
 @Component
 export struct ConversationsPage {
-  private static readonly LARGE_TITLE_HEIGHT: number = 56;
+  private static readonly LARGE_TITLE_HEIGHT: number = 44;
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
   @State showAddMenu: boolean = false;
   private startConversationDialogController: CustomDialogController | null = null;
@@ -20,20 +21,16 @@ export struct ConversationsPage {
 
   @Builder
   LargeTitleBuilder() {
-    Row() {
-      Row()
-        .width(24)
-        .height(24)
-
+    Stack() {
       Text($r('app.string.chat_title'))
-        .fontSize(20)
-        .fontWeight(FontWeight.Bold)
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
         .fontColor(this.themeState.colors.textColorPrimary)
         .textAlign(TextAlign.Center)
-        .layoutWeight(1)
+        .width('100%')
 
       Row() {
-        Image($r('app.media.new_chat_icon'))
+        Image($r('app.media.conversation_nav_add'))
           .width(24)
           .height(24)
           .fillColor(this.themeState.colors.textColorPrimary)
@@ -41,95 +38,75 @@ export struct ConversationsPage {
             this.showAddMenu = true;
           })
       }
-      .width(24)
-      .height(24)
+      .width('100%')
+      .height('100%')
+      .padding({ right: 16 })
+      .justifyContent(FlexAlign.End)
+      .alignItems(VerticalAlign.Center)
     }
     .width('100%')
     .height(ConversationsPage.LARGE_TITLE_HEIGHT)
-    .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
+  }
+
+  @Builder
+  AddMenuItem(icon: Resource, text: Resource, onTap: () => void) {
+    Row() {
+      Image(icon)
+        .width(22)
+        .height(22)
+        .fillColor(this.themeState.colors.textColorFloating)
+        .margin({ right: 14 })
+
+      Text(text)
+        .fontSize(17)
+        .fontColor(this.themeState.colors.textColorFloating)
+    }
+    .width('100%')
+    .height(56)
+    .alignItems(VerticalAlign.Center)
+    .padding({ left: 18, right: 18 })
+    .onClick(onTap)
   }
 
   @Builder
   AddMenuDialog() {
     Column() {
-
-      Polygon({ width: 12, height: 6 })
-        .points([[6, 0], [0, 6], [12, 6]])
-        .fill(this.themeState.colors.bgColorOperate)// .stroke('#E5E5E5')
-        .strokeWidth(1)
-        .margin({ bottom: -1 })
+      Polygon({ width: 16, height: 8 })
+        .points([[8, 0], [0, 8], [16, 8]])
+        .fill(this.themeState.colors.floatingColorDefault)
         .alignSelf(ItemAlign.End)
-        .margin({ right: 18 })
-
+        .margin({ right: 14 })
 
       Column() {
-
-        Row() {
-          Image($r('app.media.start_conversation_c2c'))
-            .width(24)
-            .height(24)
-            .margin({ right: 12 })
-            .fillColor(this.themeState.colors.textColorPrimary)
-
-          Text($r('app.string.start_conversation'))
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .fontFamily('PingFang HK')
-        }
-        .width('100%')
-        .height(48)
-        .alignItems(VerticalAlign.Center)
-        .padding({ left: 16, right: 16 })
-        .onClick(() => {
+        this.AddMenuItem($r('app.media.conversation_add_menu_chat'), $r('app.string.start_conversation'), () => {
           this.showAddMenu = false;
           this.handleStartConversation();
         })
 
-        // Divider
-        Divider()
-          .color('#E5E5E5')
-          .strokeWidth(0.5)
-          .margin({ left: 52 })
-
-
         if (AppBuilderConfig.getInstance().enableCreateConversation) {
-          Row() {
-            Image($r('app.media.start_conversation_group'))
-              .width(24)
-              .height(24)
-              .margin({ right: 12 })
-              .fillColor(this.themeState.colors.textColorPrimary)
+          Divider()
+            .color(this.themeState.colors.textColorFloating)
+            .opacity(0.12)
+            .strokeWidth(1)
 
-            Text($r('app.string.create_group_chat'))
-              .fontSize(16)
-              .fontColor(this.themeState.colors.textColorPrimary)
-              .fontFamily('PingFang HK')
-          }
-          .width('100%')
-          .height(48)
-          .alignItems(VerticalAlign.Center)
-          .padding({ left: 16, right: 16 })
-          .onClick(() => {
+          this.AddMenuItem($r('app.media.conversation_add_menu_group'), $r('app.string.create_group_chat'), () => {
             this.showAddMenu = false;
             this.handleCreateGroup();
           })
         }
-
       }
-      .backgroundColor(this.themeState.colors.bgColorOperate)
-      .borderRadius(12)
-      .border({ width: 1, color: '#E5E5E5' })
-      .shadow({
-        radius: 8,
-        color: 'rgba(0, 0, 0, 0.1)',
-        offsetX: 0,
-        offsetY: 2
-      })
-      .width(160)
+      .backgroundColor(this.themeState.colors.floatingColorDefault)
+      .borderRadius(8)
+      .clip(true)
+      .width(156)
     }
-    .position({ x: '100%', y: ConversationsPage.LARGE_TITLE_HEIGHT + 8 })
-    .markAnchor({ x: 168, y: 0 })
+    .position({ x: '100%', y: ConversationsPage.LARGE_TITLE_HEIGHT - 8 })
+    .markAnchor({ x: 156 + 8, y: 0 })
+  }
+
+  aboutToAppear(): void {
+    ChatRoomModule.ensureRegistered();
   }
 
   build() {
@@ -189,7 +166,7 @@ export struct ConversationsPage {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .backgroundColor(this.themeState.colors.bgColorTopBar)
       .onClick(() => {
 
         if (this.showAddMenu) {

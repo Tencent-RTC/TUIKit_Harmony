@@ -9,6 +9,34 @@
       "value": "群聊通知"
     },
     {
+      "name": "group_count_footer",
+      "value": "%d个群聊"
+    },
+    {
+      "name": "not_friend_yet",
+      "value": "你们还不是好友"
+    },
+    {
+      "name": "friend_apply_title",
+      "value": "申请添加好友"
+    },
+    {
+      "name": "user_id_detail",
+      "value": "用户 ID：%s"
+    },
+    {
+      "name": "group_id_detail",
+      "value": "群 ID：%s"
+    },
+    {
+      "name": "personal_signature_detail",
+      "value": "个性签名：%s"
+    },
+    {
+      "name": "apply_join_group",
+      "value": "申请加入群聊"
+    },
+    {
       "name": "my_group",
       "value": "我的群聊"
     },
@@ -193,6 +221,10 @@
       "value": "添加联系人"
     },
     {
+      "name": "already_is_friend",
+      "value": "对方已经是您的好友"
+    },
+    {
       "name": "contacts",
       "value": "联系人"
     },
@@ -330,11 +362,11 @@
     },
     {
       "name": "create_group_chat_title",
-      "value": "创建群组"
+      "value": "创建群聊"
     },
     {
       "name": "select_contacts_title",
-      "value": "创建聊天"
+      "value": "发起单聊"
     },
     {
       "name": "next_step_button",
@@ -374,7 +406,7 @@
     },
     {
       "name": "group_type_work_description",
-      "value": "好友工作群(work)：类似普通微信群，创建后仅支持已在群内的好友邀请加群，且无需被邀请方同意或群主审核。详见产品文档"
+      "value": "类似普通微信群，创建后仅支持已在群内的好友邀请加群，且无需被邀请方同意或群主审批。"
     },
     {
       "name": "group_type_public_title",
@@ -382,7 +414,7 @@
     },
     {
       "name": "group_type_public_description",
-      "value": "陌生人社交群(Public)：类似 QQ 群，创建后群主可以指定群管理员，用户搜索群 ID 发起加群申请后，需要群主或管理员审批通过才能入群。详见产品文档"
+      "value": "类似 QQ 群，创建后群主可以指定群管理员，用户搜索群 ID 发起加群申请后，需要群主或管理员审批通过才能入群。"
     },
     {
       "name": "group_type_meeting_title",
@@ -390,7 +422,7 @@
     },
     {
       "name": "group_type_meeting_description",
-      "value": "临时会议群(Meeting)：创建后可以随意进出，且支持查看入群前消息；适合用于音视频会议场景、在线教育场景等与实时音视频产品结合的场景。详见产品文档"
+      "value": "创建后可以随意进出，且支持查看入群前消息；适合用于音视频会议场景、在线教育场景等与实时音视频产品结合的场景。"
     },
     {
       "name": "group_type_avchatroom_title",
@@ -398,7 +430,7 @@
     },
     {
       "name": "group_type_avchatroom_description",
-      "value": "直播群(AVChatRoom)：创建后可以随意进出，没有群成员数量上限，但不支持历史消息存储；适合与直播产品结合，用于弹幕聊天场景。详见产品文档"
+      "value": "创建后可以随意进出，没有群成员数量上限，但不支持历史消息存储；适合与直播产品结合，用于弹幕聊天场景。"
     },
     {
       "name": "group_type_community_title",
@@ -406,7 +438,7 @@
     },
     {
       "name": "group_type_community_description",
-      "value": "社群(Community)：创建后可以随意进出，最多支持100000人，支持历史消息存储，用户搜索群 ID 发起加群申请后，无需管理员审批即可进群。"
+      "value": "创建后可以随意进出，最多支持100000人，支持历史消息存储，用户搜索群 ID 发起加群申请后，无需管理员审批即可进群。"
     },
     {
       "name": "view_product_documentation",
@@ -431,6 +463,10 @@
     {
       "name": "new_group_requests",
       "value": "群聊通知"
+    },
+    {
+      "name": "group_application_handled_by_others",
+      "value": "已被其他人处理"
     },
     {
       "name": "group_application_refused",
@@ -470,11 +506,11 @@
     },
     {
       "name": "new_group_request_title",
-      "value": "新的群组申请"
+      "value": "群申请"
     },
     {
       "name": "want_to_join_group",
-      "value": "想要加入群组: %s"
+      "value": "申请加入群组 %s"
     },
     {
       "name": "no_group_applications_desc",
@@ -483,6 +519,46 @@
     {
       "name": "create_group_failed",
       "value": "创建群聊失败，错误码：%s"
+    },
+    {
+      "name": "group_name_label",
+      "value": "群名称"
+    },
+    {
+      "name": "group_id_field_label",
+      "value": "群 ID"
+    },
+    {
+      "name": "group_id_optional_placeholder",
+      "value": "群ID (选填)"
+    },
+    {
+      "name": "group_id_prefix_invalid",
+      "value": "群ID 前缀不能为 @TGS#"
+    },
+    {
+      "name": "community_id_prefix_invalid",
+      "value": "社群 ID 前缀必须为 @TGS#_"
+    },
+    {
+      "name": "group_type_label",
+      "value": "群类型"
+    },
+    {
+      "name": "select_group_type_title",
+      "value": "选择群类型"
+    },
+    {
+      "name": "group_type_doc_prefix",
+      "value": "详见"
+    },
+    {
+      "name": "group_type_doc_link",
+      "value": "产品文档"
+    },
+    {
+      "name": "create_button",
+      "value": "创建"
     }
   ]
 }

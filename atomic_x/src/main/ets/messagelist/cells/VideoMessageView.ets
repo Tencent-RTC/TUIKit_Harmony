@@ -1,9 +1,7 @@
 import { MessageInfo, VideoMessagePayload, MessageListStore } from '@tencentcloud/atomicxcore';
 import { ImageSizeUtil, ThemeState } from '../../basecomponent/Index';
 import router from '@ohos.router';
-import { AppBuilderConfig } from '../../basecomponent/utils/AppBuilderHelper';
 import { MessageListStyleProtocol } from '../config/MessageListConfig';
-import { MessageUtils } from '../utils/MessageUtils';
 import {
   MediaType,
   MediaItem,
@@ -29,7 +27,7 @@ function takeNonBlank(value?: string): string {
   return value && value.length > 0 ? value : '';
 }
 
-function resolveDisplayVideoSnapshot(payload?: VideoMessagePayload): string {
+export function resolveDisplayVideoSnapshot(payload?: VideoMessagePayload): string {
   if (!payload) {
     return '';
   }
@@ -74,9 +72,9 @@ export struct VideoMessageViewContent {
 
 
       Column() {
-        Image($rawfile('videoplayer/ic_play.svg'))
-          .width('60vp')
-          .height('60vp')
+        Image($rawfile('messagelist/icon_video_play.svg'))
+          .width('44vp')
+          .height('44vp')
       }
       .width('100%')
       .height('100%')
@@ -100,14 +98,6 @@ export struct VideoMessageViewContent {
       .margin({ right: 8, bottom: 8 })
       .alignItems(VerticalAlign.Bottom)
 
-      if (this.message && MessageUtils.shouldShowReadReceipt(this.message,
-        this.config?.enableReadReceipt ?? AppBuilderConfig.getInstance().enableReadReceipt,
-        this.isInMergedDetailView)) {
-        Image(MessageUtils.getReadReceiptIconResource(this.message))
-          .width(14)
-          .height(14)
-          .margin({ right: 45, bottom: 6 })
-      }
     }
     .size({ width: `${this.getImageSize().width}vp`, height: `${this.getImageSize().height}vp` })
     .borderRadius(VIDEO_BUBBLE_CORNER_RADIUS)

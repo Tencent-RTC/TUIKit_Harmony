@@ -1,4 +1,4 @@
-import { ThemeState } from '../../basecomponent/Index';
+import { BackButton, ThemeState } from '../../basecomponent/Index';
 import common from '@ohos.app.ability.common';
 import Want from '@ohos.app.ability.Want';
 import { BusinessError } from '@ohos.base';
@@ -49,174 +49,128 @@ export struct GroupTypeSelector {
 
   build() {
     Column() {
-
       this.TitleBarBuilder()
 
-      // Divider
-      Divider()
-        .color(this.themeState.colors.strokeColorSecondary)
-        .strokeWidth(0.5)
-        .width('100%')
-
-
       Scroll() {
-        Column({ space: 16 }) {
-
-          ForEach(this.groupTypeOptions, (option: GroupTypeOption) => {
-            this.GroupTypeOptionBuilder(option)
-          })
-
+        Column() {
+          Column() {
+            ForEach(this.groupTypeOptions, (option: GroupTypeOption, index: number) => {
+              this.GroupTypeOptionBuilder(option, index)
+            })
+          }
+          .width('100%')
+          .backgroundColor(this.themeState.colors.bgColorOperate)
 
           Row() {
-            Text($r('app.string.view_product_documentation'))
-              .fontSize(16)
-              .fontWeight(400)
-              .fontFamily('PingFang SC')
+            Text($r('app.string.group_type_doc_prefix'))
+              .fontSize(14)
+              .fontColor(this.themeState.colors.textColorSecondary)
+            Text($r('app.string.group_type_doc_link'))
+              .fontSize(14)
               .fontColor(this.themeState.colors.textColorLink)
-              .textAlign(TextAlign.Center)
+              .onClick(() => {
+                let context = getContext(this) as common.UIAbilityContext;
+                let wantInfo: Want = {
+                  action: 'ohos.want.action.viewData',
+                  entities: ['entity.system.browsable'],
+                  uri: 'https://cloud.tencent.com/product/im'
+                }
+                context.startAbility(wantInfo).then(() => {
+                }).catch((err: BusinessError) => {
+                })
+              })
           }
-          .onClick(() => {
-            let context = getContext(this) as common.UIAbilityContext;
-            let wantInfo: Want = {
-              // uncomment line below if wish to implicitly query only in the specific bundle.
-              // bundleName: 'com.example.myapplication',
-              action: 'ohos.want.action.viewData',
-              // entities can be omitted.
-              entities: ['entity.system.browsable'],
-              uri: 'https://cloud.tencent.com/product/im'
-            }
-            context.startAbility(wantInfo).then(() => {
-              // ...
-            }).catch((err: BusinessError) => {
-              // ...
-            })
-          })
           .width('100%')
-          .padding({ top: 16, bottom: 32 })
-          .justifyContent(FlexAlign.Center)
+          .padding({ left: 16, right: 16, top: 12, bottom: 12 })
         }
-        .padding({ left: 16, right: 16, top: 16 })
+        .width('100%')
+        .constraintSize({ minHeight: '100%' })
+        .justifyContent(FlexAlign.Start)
       }
-      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
   }
 
   @Builder
   TitleBarBuilder() {
-    Row() {
-
-      Text($r('app.string.group_type_selector_cancel'))
-        .fontSize(16)
-        .fontWeight(400)
-        .fontFamily('PingFang SC')
-        .fontColor(this.themeState.colors.textColorLink)
-        .onClick(() => {
-          if (this.onCancel) {
-            this.onCancel();
+    Stack() {
+      Row() {
+        BackButton({
+          leadingInset: 0,
+          buttonHeight: 44,
+          onBack: () => {
+            if (this.onCancel) {
+              this.onCancel();
+            }
           }
         })
+      }
+      .width('100%')
+      .height(44)
+      .alignItems(VerticalAlign.Center)
 
-      Blank()
-
-      // Title
-      Text($r('app.string.group_type_selector_title'))
-        .fontSize(20)
-        .fontWeight(600)
-        .fontFamily('PingFang HK')
+      Text($r('app.string.select_group_type_title'))
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
         .fontColor(this.themeState.colors.textColorPrimary)
-        .letterSpacing(-0.41)
-
-      Blank()
-
-
-      Text('')
-        .width(60)
     }
     .width('100%')
-    .height(74)
-    .padding({ left: 16, right: 16 })
-    .justifyContent(FlexAlign.SpaceBetween)
-    .alignItems(VerticalAlign.Center)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .height(44)
+    .padding({ left: 12, right: 16 })
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
   }
 
   @Builder
-  GroupTypeOptionBuilder(option: GroupTypeOption) {
-    Column() {
+  GroupTypeOptionBuilder(option: GroupTypeOption, index: number) {
+    Stack({ alignContent: Alignment.TopStart }) {
       Row() {
-        Column() {
-
-          Row({ space: 8 }) {
-
-            if (option.isSelected) {
-              Stack() {
-                Circle()
-                  .width(20)
-                  .height(20)
-                  .fill(this.themeState.colors.textColorLink)
-                Image($rawfile('contactlist/check_on.svg'))
-                  .width(16)
-                  .height(16)
-              }
-            } else {
-              Circle()
-                .width(20)
-                .height(20)
-                .fill('transparent')
-                .border({
-                  radius: 10,
-                  width: 1,
-                  color: this.themeState.colors.strokeColorSecondary
-                })
-            }
-
-            Text(option.title)
-              .fontSize(16)
-              .fontWeight(400)
-              .fontFamily('PingFang SC')
-              .fontColor(this.themeState.colors.textColorPrimary)
-          }
-          .alignItems(VerticalAlign.Center)
-
+        Column({ space: 6 }) {
+          Text(option.title)
+            .fontSize(17)
+            .fontColor(this.themeState.colors.textColorPrimary)
+            .alignSelf(ItemAlign.Start)
 
           Text(option.description)
-            .fontSize(12)
-            .fontWeight(400)
-            .fontFamily('PingFang SC')
-            .fontColor(this.themeState.colors.textColorTertiary)
+            .fontSize(14)
+            .fontColor(this.themeState.colors.textColorSecondary)
             .textAlign(TextAlign.JUSTIFY)
-            .lineHeight(16.8)
-            .margin({ top: 8 })
+            .lineHeight(20)
         }
         .layoutWeight(1)
         .alignItems(HorizontalAlign.Start)
+
+        Row() {
+          if (option.isSelected) {
+            Image($rawfile('contactlist/ic_check.svg'))
+              .width(20)
+              .height(20)
+              .fillColor(this.themeState.colors.checkboxColorSelected)
+          }
+        }
+        .width(22)
+        .margin({ left: 12 })
+        .justifyContent(FlexAlign.End)
       }
       .width('100%')
-      .padding({
-        left: 16,
-        right: 16,
-        top: 12,
-        bottom: 12
-      })
+      .padding(16)
       .alignItems(VerticalAlign.Top)
+
+      if (index > 0) {
+        Row()
+          .width('100%')
+          .height(0.5)
+          .backgroundColor(this.themeState.colors.strokeColorSecondary)
+      }
     }
     .width('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .border({
-      width: option.isSelected ? 1 : 1,
-      color: option.isSelected ? this.themeState.colors.textColorLink :
-      this.themeState.colors.strokeColorSecondary,
-      radius: 16
-    })
     .onClick(() => {
-
       this.groupTypeOptions.forEach(opt => {
         opt.isSelected = opt.type === option.type;
       });
-
 
       if (this.onSelect) {
         this.onSelect({

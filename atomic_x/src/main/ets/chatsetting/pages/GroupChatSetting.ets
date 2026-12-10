@@ -1,4 +1,6 @@
 import {
+  ActionItem,
+  ActionSheet,
   AlertDialog,
   AtomicxNavigator,
   Avatar,
@@ -44,6 +46,7 @@ interface GroupMemberListRouteParams {
   groupID: string;
   groupName: string;
   onSendMessageClick?: (newConversationID?: string, title?: string, avatarUrl?: string) => void;
+  onAddMember?: () => void;
 }
 
 interface GroupManagementRouteParams {
@@ -71,6 +74,7 @@ function convertGroupMemberToUserPickerData(member: GroupMember): UserPickerData
     key: member.userID || '',
     label: member.nameCard || member.nickname || member.userID || '',
     avatarUrl: member.avatarURL || '',
+    tag: member.role === GroupMemberRole.ADMIN ? $r('app.string.chatsetting_admin') : undefined,
     extraData: member
   };
 }
@@ -133,6 +137,7 @@ struct GroupMemberListDialog {
   groupName: string = '';
   onMemberSelect?: (member: GroupMember) => void;
   onSendMessageClick?: (newConversationID?: string, title?: string, avatarUrl?: string) => void;
+  onAddMember?: () => void;
 
   build() {
     GroupMemberListPage({
@@ -140,6 +145,7 @@ struct GroupMemberListDialog {
       groupName: this.groupName,
       onMemberSelect: this.onMemberSelect,
       onSendMessageClick: this.onSendMessageClick,
+      onAddMember: this.onAddMember,
       dialogController: this.controller
     })
   }
@@ -212,13 +218,16 @@ struct UserPickerContent {
     Column() {
       UserPicker({
         titleTopMargin: this.titleTopMargin,
+        groupByLetter: this.action === 'addMember',
+        confirmAsButton: true,
+        showSearchBar: true,
         dataSource: this.dataSource,
         defaultSelectedItems: this.preSelectedUsers,
         lockedItems: [], // No locked items for now
         maxCount: this.maxSelectCount > 0 ? this.maxSelectCount : undefined,
         showNavigationBar: true,
         title: this.title,
-        confirmButtonText: this.confirmButtonText,
+        confirmButtonText: this.action === 'transferOwnership' ? $r('app.string.chatsetting_confirm') : this.confirmButtonText,
         onCancel: () => {
           this.onClose?.();
         },
@@ -281,6 +290,8 @@ export struct GroupChatSetting {
   };
   @State showJoinGroupDialog: boolean = false;
   @State showInviteGroupDialog: boolean = false;
+  @State joinMethodDisplayName: Resource = $r('app.string.chatsetting_join_method_need_approval');
+  @State inviteMethodDisplayName: Resource = $r('app.string.chatsetting_invite_method_anyone_can_invite');
   groupID: string = '';
   dialogController?: CustomDialogController;
   navPathStack?: NavPathStack;
@@ -301,6 +312,7 @@ export struct GroupChatSetting {
   private userPickerDialogController?: CustomDialogController;
   private groupManagementDialogController?: CustomDialogController;
   private chatBackgroundDialogController?: CustomDialogController;
+  private leaveGroupDialogController?: CustomDialogController;
 
   aboutToAppear(): void {
     console.info('[GroupSettingPage]aboutToAppear Param:', {
@@ -349,18 +361,18 @@ export struct GroupChatSetting {
             this.SettingsSectionBuilder()
             this.MyGroupNicknameSectionBuilder()
             this.NotificationSettingsSectionBuilder()
-            this.ChatBackgroundSectionBuilder()
             this.ActionButtonsSectionBuilder()
           }
           .width('100%')
         }
         .layoutWeight(1)
+        .backgroundColor(this.themeState.colors.bgColorDefault)
       }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorTopBar)
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 
   @Builder
@@ -438,6 +450,8 @@ export struct GroupChatSetting {
     Stack() {
       Row() {
         BackButton({
+          leadingInset: 12,
+          buttonHeight: 44,
           onBack: () => {
             if (this.onClose) {
               this.onClose();
@@ -450,24 +464,19 @@ export struct GroupChatSetting {
         })
       }
       .width('100%')
-      .height(56)
+      .height(44)
       .justifyContent(FlexAlign.Start)
       .alignItems(VerticalAlign.Center)
 
       Text($r('app.string.chatsetting_group_info'))
-        .fontSize(18)
-        .fontWeight(600)
-        .fontFamily('SF Pro Display')
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
         .fontColor(this.themeState.colors.textColorPrimary)
         .align(Alignment.Center)
     }
     .width('100%')
-    .height(56)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-
-    Divider()
-      .height(0.5)
-      .color(this.themeState.colors.strokeColorSecondary)
+    .height(44)
+    .backgroundColor(this.themeState.colors.bgColorDefault)
   }
 
   @Builder
@@ -479,30 +488,40 @@ export struct GroupChatSetting {
           url: this.groupState?.avatarURL,
           name: this.getGroupInitials() || '',
         },
-        avatarSize: AvatarSize.L,
+        avatarSize: 56 as AvatarSize,
       })
-        .width(40)
-        .height(40)
         .onClick(() => {
           if (this.hasPermission(GroupPermission.SET_GROUP_AVATAR)) {
             this.navigateToAvatarPicker();
           }
         })
 
-      Column({ space: 4 }) {
-        Text(this.groupState?.groupName || '')
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.themeState.colors.textColorPrimary)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .onClick(() => {
-            if (this.hasPermission(GroupPermission.SET_GROUP_NAME)) {
-              this.openGroupNameEditDialog();
-            }
-          })
+      Column({ space: 6 }) {
+        Row({ space: 6 }) {
+          Text(this.groupState?.groupName || '')
+            .fontSize(17)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.themeState.colors.textColorPrimary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .flexShrink(1)
 
-        Text(`ID: ${this.groupStore?.groupID || this.groupID}`)
+          if (this.hasPermission(GroupPermission.SET_GROUP_NAME)) {
+            Image($rawfile('chatsetting/setting_edit_icon.svg'))
+              .width(16)
+              .height(16)
+              .fillColor(this.themeState.colors.textColorTertiary)
+              .flexShrink(0)
+          }
+        }
+        .width('100%')
+        .onClick(() => {
+          if (this.hasPermission(GroupPermission.SET_GROUP_NAME)) {
+            this.openGroupNameEditDialog();
+          }
+        })
+
+        Text(`${getContext().resourceManager.getStringByNameSync('chatsetting_group_id_label')}${this.groupStore?.groupID || this.groupID}`)
           .fontSize(13)
           .fontColor(this.themeState.colors.textColorSecondary)
           .maxLines(1)
@@ -513,8 +532,7 @@ export struct GroupChatSetting {
       .alignItems(HorizontalAlign.Start)
     }
     .width('100%')
-    .height(64)
-    .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+    .padding({ left: 16, right: 16, top: 24, bottom: 28 })
     .backgroundColor(this.themeState.colors.bgColorOperate)
     .margin({ bottom: GroupChatSetting.SECTION_MARGIN })
   }
@@ -648,19 +666,23 @@ export struct GroupChatSetting {
   @Builder
   NotificationSettingsSectionBuilder() {
     Column({ space: 0 }) {
-
       if (this.hasPermission(GroupPermission.SET_DO_NOT_DISTURB)) {
         this.MuteNotificationRowBuilder()
-        this.DividerBuilder()
       }
 
-
       if (this.hasPermission(GroupPermission.PIN_GROUP)) {
+        if (this.hasPermission(GroupPermission.SET_DO_NOT_DISTURB)) {
+          this.DividerBuilder()
+        }
         this.PinConversationRowBuilder()
+      }
+
+      if (this.hasPermission(GroupPermission.SET_BACKGROUND)) {
+        this.DividerBuilder()
+        this.ChatBackgroundRowBuilder()
       }
     }
     .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius(GroupChatSetting.BORDER_RADIUS)
     .margin({
       bottom: GroupChatSetting.SECTION_MARGIN
     })
@@ -672,8 +694,7 @@ export struct GroupChatSetting {
       Text($r('app.string.chatsetting_mute_notifications'))
         .fontSize(17)
         .fontWeight(400)
-        .fontFamily('SF Pro Text')
-        .fontColor(this.themeState.colors.textColorPrimary)
+                .fontColor(this.themeState.colors.textColorPrimary)
 
       Blank()
 
@@ -704,8 +725,7 @@ export struct GroupChatSetting {
       Text($r('app.string.chatsetting_pin_conversation'))
         .fontSize(17)
         .fontWeight(400)
-        .fontFamily('SF Pro Text')
-        .fontColor(this.themeState.colors.textColorPrimary)
+                .fontColor(this.themeState.colors.textColorPrimary)
 
       Blank()
 
@@ -736,26 +756,19 @@ export struct GroupChatSetting {
     Row({ space: 12 }) {
       Text($r('app.string.chatsetting_group_announcement'))
         .fontSize(17)
-        .fontWeight(400)
-        .fontFamily('SF Pro Text')
         .fontColor(this.themeState.colors.textColorPrimary)
+        .flexShrink(0)
 
       Text(this.groupState?.notice || $r('app.string.chatsetting_group_announcement_empty'))
-        .fontSize(17)
-        .fontWeight(400)
-        .fontFamily('SF Pro Text')
+        .fontSize(16)
         .fontColor(this.themeState.colors.textColorSecondary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
         .textAlign(TextAlign.End)
+        .layoutWeight(1)
 
       if (this.hasPermission(GroupPermission.SET_GROUP_NOTICE)) {
-        Image($rawfile('chatsetting/setting_edit_icon.svg'))
-          .width(15)
-          .height(15)
-          .fillColor(this.themeState.colors.textColorSecondary)
-          .flexShrink(0)
+        this.EditIconBuilder()
       }
     }
     .width('100%')
@@ -770,16 +783,113 @@ export struct GroupChatSetting {
   }
 
   @Builder
+  ArrowBuilder() {
+    Image($rawfile('search/right_arrow_icon.svg'))
+      .width(8)
+      .height(16)
+      .fillColor(this.themeState.colors.textColorTertiary)
+      .flexShrink(0)
+  }
+
+  @Builder
+  EditIconBuilder() {
+    Image($rawfile('chatsetting/setting_edit_icon.svg'))
+      .width(16)
+      .height(16)
+      .fillColor(this.themeState.colors.textColorTertiary)
+      .flexShrink(0)
+  }
+
+  @Builder
+  SettingCellBuilder(title: ResourceStr, value: ResourceStr, showArrow: boolean, onTap: () => void) {
+    Row() {
+      Text(title)
+        .fontSize(17)
+        .fontColor(this.themeState.colors.textColorPrimary)
+        .flexShrink(0)
+
+      Text(value)
+        .fontSize(16)
+        .fontColor(this.themeState.colors.textColorSecondary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .textAlign(TextAlign.End)
+        .layoutWeight(1)
+        .margin({ left: 12, right: showArrow ? 4 : 0 })
+
+      if (showArrow) {
+        this.ArrowBuilder()
+      }
+    }
+    .width('100%')
+    .height(GroupChatSetting.CELL_HEIGHT)
+    .padding({ left: GroupChatSetting.HORIZONTAL_PADDING, right: GroupChatSetting.HORIZONTAL_PADDING })
+    .onClick(onTap)
+  }
+
+  @Builder
+  EditCellBuilder(title: ResourceStr, value: ResourceStr, showEditIcon: boolean, onTap: () => void) {
+    Row() {
+      Text(title)
+        .fontSize(17)
+        .fontColor(this.themeState.colors.textColorPrimary)
+        .flexShrink(0)
+
+      Text(value)
+        .fontSize(16)
+        .fontColor(this.themeState.colors.textColorSecondary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .textAlign(TextAlign.End)
+        .layoutWeight(1)
+        .margin({ left: 12, right: showEditIcon ? 4 : 0 })
+
+      if (showEditIcon) {
+        this.EditIconBuilder()
+      }
+    }
+    .width('100%')
+    .height(GroupChatSetting.CELL_HEIGHT)
+    .padding({ left: GroupChatSetting.HORIZONTAL_PADDING, right: GroupChatSetting.HORIZONTAL_PADDING })
+    .onClick(onTap)
+  }
+
+  @Builder
+  JoinInviteCellBuilder(title: ResourceStr, showArrow: boolean, isJoin: boolean, onTap: () => void) {
+    Row() {
+      Text(title)
+        .fontSize(17)
+        .fontColor(this.themeState.colors.textColorPrimary)
+        .flexShrink(0)
+
+      Text(isJoin ? this.joinMethodDisplayName : this.inviteMethodDisplayName)
+        .fontSize(16)
+        .fontColor(this.themeState.colors.textColorSecondary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .textAlign(TextAlign.End)
+        .layoutWeight(1)
+        .margin({ left: 12, right: showArrow ? 4 : 0 })
+
+      if (showArrow) {
+        this.ArrowBuilder()
+      }
+    }
+    .width('100%')
+    .height(GroupChatSetting.CELL_HEIGHT)
+    .padding({ left: GroupChatSetting.HORIZONTAL_PADDING, right: GroupChatSetting.HORIZONTAL_PADDING })
+    .onClick(onTap)
+  }
+
+  @Builder
   SettingsSectionBuilder() {
     Column({ space: 0 }) {
       this.GroupNoticeRowBuilder()
       this.DividerBuilder()
-
       if (this.hasPermission(GroupPermission.SET_GROUP_MANAGEMENT)) {
         this.GroupManagementRowBuilder()
         this.DividerBuilder()
       }
-
       this.GroupTypeRowBuilder()
       this.DividerBuilder()
       this.JoinMethodRowBuilder()
@@ -787,268 +897,117 @@ export struct GroupChatSetting {
       this.InviteMethodRowBuilder()
     }
     .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius(GroupChatSetting.BORDER_RADIUS)
     .margin({
       bottom: GroupChatSetting.SECTION_MARGIN
     })
-
   }
 
   @Builder
   GroupManagementRowBuilder() {
-    Row() {
-      Text($r('app.string.chatsetting_group_management'))
-        .fontSize(17)
-        .fontWeight(400)
-        .fontFamily('SF Pro Text')
-        .fontColor(this.themeState.colors.textColorPrimary)
-
-      Blank()
-
-      Row({ space: 8 }) {
-        Image($rawfile('search/right_arrow_icon.svg'))
-          .width(12)
-          .height(24)
-          .fillColor(this.themeState.colors.textColorSecondary)
-      }
-    }
-    .width('100%')
-    .height(GroupChatSetting.CELL_HEIGHT)
-    .padding({ left: GroupChatSetting.HORIZONTAL_PADDING, right: GroupChatSetting.HORIZONTAL_PADDING })
-    .onClick(() => {
+    this.SettingCellBuilder($r('app.string.chatsetting_group_management'), '', true, () => {
       this.navigateToGroupManagement();
     })
   }
 
   @Builder
   GroupTypeRowBuilder() {
-    Row() {
-      Text($r('app.string.chatsetting_group_type'))
-        .fontSize(17)
-        .fontWeight(400)
-        .fontFamily('SF Pro Text')
-        .fontColor(this.themeState.colors.textColorPrimary)
-
-      Blank()
-
-      Row({ space: 8 }) {
-        Text(this.getGroupTypeDisplayName())
-          .fontSize(17)
-          .fontWeight(400)
-          .fontFamily('SF Pro Text')
-          .fontColor(this.themeState.colors.textColorSecondary)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-      }
-    }
-    .width('100%')
-    .height(GroupChatSetting.CELL_HEIGHT)
-    .padding({ left: GroupChatSetting.HORIZONTAL_PADDING, right: GroupChatSetting.HORIZONTAL_PADDING })
+    this.SettingCellBuilder($r('app.string.chatsetting_group_type'), this.getGroupTypeDisplayName(), false, () => {})
   }
 
   @Builder
   JoinMethodRowBuilder() {
-    Row() {
-      Text($r('app.string.chatsetting_join_group_method'))
-        .fontSize(17)
-        .fontWeight(400)
-        .fontFamily('SF Pro Text')
-        .fontColor(this.themeState.colors.textColorPrimary)
-
-      Blank()
-
-      Row({ space: 8 }) {
-        Text(this.getJoinMethodDisplayName())
-          .fontSize(17)
-          .fontWeight(400)
-          .fontFamily('SF Pro Text')
-          .fontColor(this.themeState.colors.textColorSecondary)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-        if (this.hasPermission(GroupPermission.SET_JOIN_GROUP_APPROVAL_TYPE)) {
-          Image($rawfile('search/right_arrow_icon.svg'))
-            .width(12)
-            .height(24)
-            .fillColor(this.themeState.colors.textColorSecondary)
-        }
-      }
+    this.JoinInviteCellBuilder($r('app.string.chatsetting_join_group_method'),
+      this.hasPermission(GroupPermission.SET_JOIN_GROUP_APPROVAL_TYPE), true, () => {
+    if (!this.hasPermission(GroupPermission.SET_JOIN_GROUP_APPROVAL_TYPE)) {
+      return;
     }
-    .width('100%')
-    .height(GroupChatSetting.CELL_HEIGHT)
-    .padding({ left: GroupChatSetting.HORIZONTAL_PADDING, right: GroupChatSetting.HORIZONTAL_PADDING })
-    .onClick(() => {
-      if (!this.hasPermission(GroupPermission.SET_JOIN_GROUP_APPROVAL_TYPE)) {
-        return;
-      }
-      this.joinGroupDialogController = new CustomDialogController({
-        builder: JoinGroupMethodDialog({
-          currentOpt: this.groupState?.joinGroupApprovalType,
-          onSelect: (opt: GroupJoinOption) => {
-            this.groupStore?.setGroupJoinOption(opt);
-          },
-          onCancel: () => {
-            // Dialog will close automatically
+    this.joinGroupDialogController = new CustomDialogController({
+      builder: JoinGroupMethodDialog({
+        currentOpt: this.groupState?.joinGroupApprovalType,
+        onSelect: (opt: GroupJoinOption) => {
+          if (this.groupState) {
+            this.groupState.joinGroupApprovalType = opt;
+            this.refreshJoinInviteDisplay();
           }
-        }),
-        alignment: DialogAlignment.Bottom,
-        customStyle: true,
-        maskColor: 'rgba(0, 0, 0, 0.6)',
-        autoCancel: true
-      });
-      this.joinGroupDialogController.open();
+          this.groupStore?.setGroupJoinOption(opt).catch((error: Error) => {
+            console.error('[GroupSettingPage] set join option failed:', error.message);
+          });
+        },
+        onCancel: () => {
+          // Dialog will close automatically
+        }
+      }),
+      alignment: DialogAlignment.Bottom,
+      customStyle: true,
+      maskColor: 'rgba(0, 0, 0, 0.6)',
+      autoCancel: true
+    });
+    this.joinGroupDialogController.open();
     })
   }
 
   @Builder
   InviteMethodRowBuilder() {
-    Row() {
-      Text($r('app.string.chatsetting_invite_method'))
-        .fontSize(17)
-        .fontWeight(400)
-        .fontFamily('SF Pro Text')
-        .fontColor(this.themeState.colors.textColorPrimary)
-
-      Blank()
-
-      Row({ space: 8 }) {
-        Text(this.getInviteMethodDisplayName())
-          .fontSize(17)
-          .fontWeight(400)
-          .fontFamily('SF Pro Text')
-          .fontColor(this.themeState.colors.textColorSecondary)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-        if (this.hasPermission(GroupPermission.SET_INVITE_TO_GROUP_APPROVAL_TYPE)) {
-          Image($rawfile('search/right_arrow_icon.svg'))
-            .width(12)
-            .height(24)
-            .fillColor(this.themeState.colors.textColorSecondary)
-        }
-      }
+    this.JoinInviteCellBuilder($r('app.string.chatsetting_invite_method'),
+      this.hasPermission(GroupPermission.SET_INVITE_TO_GROUP_APPROVAL_TYPE), false, () => {
+    if (!this.hasPermission(GroupPermission.SET_INVITE_TO_GROUP_APPROVAL_TYPE)) {
+      return;
     }
-    .width('100%')
-    .height(GroupChatSetting.CELL_HEIGHT)
-    .padding({ left: GroupChatSetting.HORIZONTAL_PADDING, right: GroupChatSetting.HORIZONTAL_PADDING })
-    .onClick(() => {
-      if (!this.hasPermission(GroupPermission.SET_INVITE_TO_GROUP_APPROVAL_TYPE)) {
-        return;
-      }
-      this.inviteGroupDialogController = new CustomDialogController({
-        builder: InviteGroupMethodDialog({
-          currentOpt: this.groupState?.inviteToGroupApprovalType,
-          onSelect: (opt: GroupJoinOption) => {
-            console.log('Set invite method:', opt);
-            this.groupStore?.setGroupInviteOption(opt);
-          },
-          onCancel: () => {
-            // Dialog will close automatically
+    this.inviteGroupDialogController = new CustomDialogController({
+      builder: InviteGroupMethodDialog({
+        currentOpt: this.groupState?.inviteToGroupApprovalType,
+        onSelect: (opt: GroupJoinOption) => {
+          console.log('Set invite method:', opt);
+          if (this.groupState) {
+            this.groupState.inviteToGroupApprovalType = opt;
+            this.refreshJoinInviteDisplay();
           }
-        }),
-        alignment: DialogAlignment.Bottom,
-        customStyle: true,
-        maskColor: 'rgba(0, 0, 0, 0.6)',
-        autoCancel: true
-      });
-      this.inviteGroupDialogController.open();
+          this.groupStore?.setGroupInviteOption(opt).catch((error: Error) => {
+            console.error('[GroupSettingPage] set invite option failed:', error.message);
+          });
+        },
+        onCancel: () => {
+          // Dialog will close automatically
+        }
+      }),
+      alignment: DialogAlignment.Bottom,
+      customStyle: true,
+      maskColor: 'rgba(0, 0, 0, 0.6)',
+      autoCancel: true
+    });
+    this.inviteGroupDialogController.open();
     })
   }
 
   @Builder
   DividerBuilder() {
     Divider()
-      .height(0.4)
-      .color(this.themeState.colors.strokeColorSecondary)
+      .height(0.5)
+      .color(this.themeState.colors.strokeColorPrimary)
+      .margin({ left: GroupChatSetting.HORIZONTAL_PADDING })
   }
 
   @Builder
   MyGroupNicknameSectionBuilder() {
     Column({ space: 0 }) {
-      Row() {
-        Text($r('app.string.chatsetting_mygroup_nickname'))
-          .fontSize(17)
-          .fontWeight(400)
-          .fontFamily('SF Pro Text')
-          .fontColor(this.themeState.colors.textColorPrimary)
-
-        Blank()
-
-        Row({ space: 8 }) {
-          Text(this.getCurrentUserNickname())
-            .fontSize(17)
-            .fontWeight(400)
-            .fontFamily('SF Pro Text')
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-          if (this.hasPermission(GroupPermission.SET_GROUP_REMARK)) {
-            Image($rawfile('chatsetting/setting_edit_icon.svg'))
-              .width(15)
-              .height(15)
-              .fillColor(this.themeState.colors.textColorSecondary)
-          }
-        }
-      }
-      .width('100%')
-      .height(GroupChatSetting.CELL_HEIGHT)
-      .padding({ left: GroupChatSetting.HORIZONTAL_PADDING, right: GroupChatSetting.HORIZONTAL_PADDING })
-      .onClick(() => {
-        this.openGroupNicknameEditDialog();
-      })
+      this.EditCellBuilder($r('app.string.chatsetting_mygroup_nickname'), this.getCurrentUserNickname(),
+        this.hasPermission(GroupPermission.SET_GROUP_REMARK), () => {
+          this.openGroupNicknameEditDialog();
+        })
     }
     .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius(GroupChatSetting.BORDER_RADIUS)
     .margin({
       bottom: GroupChatSetting.SECTION_MARGIN
     })
   }
 
   @Builder
-  ChatBackgroundSectionBuilder() {
-    if (this.hasPermission(GroupPermission.SET_BACKGROUND)) {
-      Column({ space: 0 }) {
-        Row() {
-          Text($r('app.string.chatsetting_chat_background'))
-            .fontSize(17)
-            .fontWeight(400)
-            .fontFamily('SF Pro Text')
-            .fontColor(this.themeState.colors.textColorPrimary)
-
-          Blank()
-
-          Row({ space: 8 }) {
-            Text(this.groupState?.chatBackgroundImageUri
-              ? $r('app.string.chatsetting_custom')
-              : $r('app.string.chatsetting_default'))
-              .fontSize(17)
-              .fontWeight(400)
-              .fontFamily('SF Pro Text')
-              .fontColor(this.themeState.colors.textColorPrimary)
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-            Image($rawfile('search/right_arrow_icon.svg'))
-              .width(12)
-              .height(24)
-              .fillColor(this.themeState.colors.textColorSecondary)
-          }
-        }
-        .width('100%')
-        .height(GroupChatSetting.CELL_HEIGHT)
-        .padding({ left: GroupChatSetting.HORIZONTAL_PADDING, right: GroupChatSetting.HORIZONTAL_PADDING })
-        .onClick(() => {
-          this.openChatBackgroundPicker();
-        })
-      }
-      .backgroundColor(this.themeState.colors.bgColorOperate)
-      .borderRadius(GroupChatSetting.BORDER_RADIUS)
-      .margin({
-        bottom: GroupChatSetting.SECTION_MARGIN
+  ChatBackgroundRowBuilder() {
+    this.SettingCellBuilder($r('app.string.chatsetting_chat_background'),
+      this.groupState?.chatBackgroundImageUri ? $r('app.string.chatsetting_custom') : $r('app.string.chatsetting_default'),
+      true, () => {
+        this.openChatBackgroundPicker();
       })
-
-    }
   }
 
   private openChatBackgroundPicker(): void {
@@ -1063,10 +1022,12 @@ export struct GroupChatSetting {
           this.groupState = this.groupStore?.state;
         }
       }),
-      alignment: DialogAlignment.Bottom,
+      alignment: DialogAlignment.Center,
       customStyle: true,
-      maskColor: 'rgba(0, 0, 0, 0.6)',
-      autoCancel: true
+      maskColor: Color.Transparent,
+      autoCancel: false,
+      levelMode: LevelMode.EMBEDDED,
+      immersiveMode: ImmersiveMode.EXTEND
     });
     this.chatBackgroundDialogController.open();
   }
@@ -1075,29 +1036,27 @@ export struct GroupChatSetting {
   MemberPreviewSectionBuilder() {
     Column() {
       Row() {
-        Text($r('app.string.chatsetting_members'))
-          .fontSize(16)
-          .fontColor(this.themeState.colors.textColorSecondary)
+        Text($r('app.string.chatsetting_group_members'))
+          .fontSize(17)
+          .fontColor(this.themeState.colors.textColorPrimary)
 
         Blank()
 
-        Text($r('app.string.chatsetting_people_count', `${this.groupState?.memberCount ?? 0} `))
-          .fontSize(16)
-          .fontColor(this.themeState.colors.textColorPrimary)
+        Text(`${this.groupState?.memberCount ?? 0}`)
+          .fontSize(17)
+          .fontColor(this.themeState.colors.textColorSecondary)
+          .margin({ right: 8 })
 
-        Image($rawfile('search/right_arrow_icon.svg'))
-          .width(16)
-          .height(16)
-          .fillColor(this.themeState.colors.textColorSecondary)
+        this.ArrowBuilder()
       }
       .width('100%')
-      .height(48)
-      .padding({ left: 16, right: 16 })
+      .height(GroupChatSetting.CELL_HEIGHT)
+      .padding({ left: GroupChatSetting.HORIZONTAL_PADDING, right: GroupChatSetting.HORIZONTAL_PADDING })
       .onClick(() => {
         this.navigateToGroupMemberList();
       })
 
-      Column({ space: 12 }) {
+      Column({ space: 16 }) {
         Row() {
           ForEach(this.getFirstMemberPreviewRow(), (member: GroupMember) => {
             this.MemberPreviewItemBuilder(member)
@@ -1117,11 +1076,12 @@ export struct GroupChatSetting {
 
           ForEach(this.getFirstMemberPreviewPlaceholderIndexes(), (index: number) => {
             Blank()
-              .layoutWeight(1)
+              .width(56)
           }, (index: number) => `${index}`)
         }
         .width('100%')
         .justifyContent(FlexAlign.Start)
+        .alignItems(VerticalAlign.Top)
 
         if (this.hasSecondMemberPreviewRow()) {
           Row() {
@@ -1143,15 +1103,16 @@ export struct GroupChatSetting {
 
             ForEach(this.getSecondMemberPreviewPlaceholderIndexes(), (index: number) => {
               Blank()
-                .layoutWeight(1)
+                .width(56)
             }, (index: number) => `${index}`)
           }
           .width('100%')
           .justifyContent(FlexAlign.Start)
+          .alignItems(VerticalAlign.Top)
         }
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 16, bottom: 16 })
+      .padding({ left: 16, right: 16, top: 4, bottom: 16 })
     }
     .width('100%')
     .backgroundColor(this.themeState.colors.bgColorOperate)
@@ -1167,20 +1128,18 @@ export struct GroupChatSetting {
           url: member.avatarURL,
           name: (member.nameCard || member.nickname || member.userID).toString(),
         },
-        avatarSize: AvatarSize.M,
+        avatarSize: 40 as AvatarSize,
       })
-        .width(40)
-        .height(40)
 
       Text((member.nameCard || member.nickname || member.userID).toString())
-        .fontSize(12)
-        .fontColor(this.themeState.colors.textColorPrimary)
+        .fontSize(11)
+        .fontColor(this.themeState.colors.textColorSecondary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .textAlign(TextAlign.Center)
+        .width(40)
     }
-    .width('100%')
-    .layoutWeight(1)
+    .width(56)
     .alignItems(HorizontalAlign.Center)
     .onClick(() => {
       if (this.hasPermission(GroupPermission.GET_GROUP_MEMBER_INFO)) {
@@ -1195,20 +1154,22 @@ export struct GroupChatSetting {
       Row() {
         Text(symbol)
           .fontSize(22)
-          .fontColor(this.themeState.colors.textColorSecondary)
-          .fontWeight(FontWeight.Normal)
+          .fontColor(this.themeState.colors.textColorTertiary)
       }
       .width(40)
       .height(40)
       .justifyContent(FlexAlign.Center)
       .alignItems(VerticalAlign.Center)
-      .backgroundColor(this.themeState.colors.bgColorInput)
-      .borderRadius(8)
+      .border({
+        width: 1.5,
+        color: this.themeState.colors.textColorTertiary,
+        radius: 4,
+        style: BorderStyle.Dashed
+      })
 
-      Row().height(16)
+      Row().height(14)
     }
-    .width('100%')
-    .layoutWeight(1)
+    .width(56)
     .alignItems(HorizontalAlign.Center)
     .onClick(action)
   }
@@ -1396,73 +1357,69 @@ export struct GroupChatSetting {
 
   @Builder
   ActionButtonsSectionBuilder() {
-    Column({ space: 0 }) {
-      if (this.hasPermission(GroupPermission.TRANSFER_OWNER)) {
-        this.ActionButtonBuilder($r('app.string.chatsetting_transfer_ownership'),
-          this.themeState.colors.textColorLink, () => {
+    if (this.hasPermission(GroupPermission.CLEAR_HISTORY_MESSAGES) || this.hasPermission(GroupPermission.TRANSFER_OWNER)) {
+      Column({ space: 0 }) {
+        if (this.hasPermission(GroupPermission.TRANSFER_OWNER)) {
+          this.SettingCellBuilder($r('app.string.chatsetting_transfer_ownership'), '', true, () => {
             this.navigateToTransferOwnership();
           })
+        }
 
-        if (this.hasPermission(GroupPermission.CLEAR_HISTORY_MESSAGES) ||
-          this.hasPermission(GroupPermission.DELETE_AND_QUIT) ||
-          this.hasPermission(GroupPermission.DISMISS_GROUP) ||
-          this.hasPermission(GroupPermission.REPORT_GROUP)) {
+        if (this.hasPermission(GroupPermission.CLEAR_HISTORY_MESSAGES) &&
+          this.hasPermission(GroupPermission.TRANSFER_OWNER)) {
           this.DividerBuilder()
         }
-      }
 
-      if (this.hasPermission(GroupPermission.CLEAR_HISTORY_MESSAGES)) {
-        this.ActionButtonBuilder($r('app.string.chatsetting_clear_chat_history'),
-          this.themeState.colors.textColorError, () => {
+        if (this.hasPermission(GroupPermission.CLEAR_HISTORY_MESSAGES)) {
+          this.SettingCellBuilder($r('app.string.chatsetting_clear_chat_history'), '', true, () => {
             this.showClearHistoryConfirmDialog();
           })
-
-        if (this.hasPermission(GroupPermission.DELETE_AND_QUIT) ||
-          this.hasPermission(GroupPermission.DISMISS_GROUP) ||
-          this.hasPermission(GroupPermission.REPORT_GROUP)) {
-          this.DividerBuilder()
         }
       }
+      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .margin({
+        bottom: GroupChatSetting.SECTION_MARGIN
+      })
+    }
 
-      if (this.hasPermission(GroupPermission.DELETE_AND_QUIT)) {
-        this.ActionButtonBuilder($r('app.string.chatsetting_leave_group'),
-          this.themeState.colors.textColorError, () => {
-            this.showLeaveGroupConfirmDialog();
-          })
+    if (this.hasPermission(GroupPermission.DELETE_AND_QUIT) || this.hasPermission(GroupPermission.DISMISS_GROUP) ||
+      this.hasPermission(GroupPermission.REPORT_GROUP)) {
+      Column({ space: 0 }) {
+        if (this.hasPermission(GroupPermission.DELETE_AND_QUIT)) {
+          this.ActionButtonBuilder($r('app.string.chatsetting_leave_group'),
+            this.themeState.colors.textColorError, () => {
+              this.showLeaveGroupConfirmDialog();
+            })
 
-        if (this.hasPermission(GroupPermission.DISMISS_GROUP) ||
-          this.hasPermission(GroupPermission.REPORT_GROUP)) {
-          this.DividerBuilder()
+          if (this.hasPermission(GroupPermission.DISMISS_GROUP) ||
+            this.hasPermission(GroupPermission.REPORT_GROUP)) {
+            this.DividerBuilder()
+          }
         }
-      }
 
-      if (this.hasPermission(GroupPermission.DISMISS_GROUP)) {
-        this.ActionButtonBuilder($r('app.string.chatsetting_dismiss_group'),
-          this.themeState.colors.textColorError, () => {
-            this.showDismissGroupConfirmDialog();
-          })
+        if (this.hasPermission(GroupPermission.DISMISS_GROUP)) {
+          this.ActionButtonBuilder($r('app.string.chatsetting_dismiss_group'),
+            this.themeState.colors.textColorError, () => {
+              this.showDismissGroupConfirmDialog();
+            })
+
+          if (this.hasPermission(GroupPermission.REPORT_GROUP)) {
+            this.DividerBuilder()
+          }
+        }
 
         if (this.hasPermission(GroupPermission.REPORT_GROUP)) {
-          this.DividerBuilder()
+          this.ActionButtonBuilder($r('app.string.chatsetting_report_group'),
+            this.themeState.colors.textColorError, () => {
+              Toast.info($r('app.string.chatsetting_report_group_toast'), this.getUIContext());
+            })
         }
       }
-
-      if (this.hasPermission(GroupPermission.REPORT_GROUP)) {
-        this.ActionButtonBuilder($r('app.string.chatsetting_report_group'),
-          this.themeState.colors.textColorError, () => {
-            Toast.info($r('app.string.chatsetting_report_group_toast'), this.getUIContext());
-          })
-      }
+      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .margin({
+        bottom: GroupChatSetting.SECTION_MARGIN
+      })
     }
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius(GroupChatSetting.BORDER_RADIUS)
-    .padding({
-      left: GroupChatSetting.HORIZONTAL_PADDING,
-      right: GroupChatSetting.HORIZONTAL_PADDING
-    })
-    .margin({
-      bottom: GroupChatSetting.SECTION_MARGIN
-    })
   }
 
   @Builder
@@ -1470,8 +1427,7 @@ export struct GroupChatSetting {
     Row() {
       Text(title)
         .fontSize(17)
-        .fontWeight(400)
-        .fontFamily('SF Pro Text')
+        .fontWeight(FontWeight.Medium)
         .fontColor(textColor)
         .textAlign(TextAlign.Center)
     }
@@ -1530,6 +1486,7 @@ export struct GroupChatSetting {
   private async loadGroupInfo(): Promise<void> {
     try {
       await this.groupStore?.fetchGroupInfo();
+      this.refreshJoinInviteDisplay();
       this.loadingProgress.groupInfo = true;
       console.info('[GroupSettingPage] Group info loaded');
     } catch (error) {
@@ -1770,6 +1727,11 @@ export struct GroupChatSetting {
     }
   }
 
+  private refreshJoinInviteDisplay(): void {
+    this.joinMethodDisplayName = this.getJoinMethodDisplayName();
+    this.inviteMethodDisplayName = this.getInviteMethodDisplayName();
+  }
+
   private getJoinMethodDisplayName(): Resource {
     const joinOption = this.groupState?.joinGroupApprovalType;
     if (joinOption === undefined) {
@@ -1780,7 +1742,7 @@ export struct GroupChatSetting {
       case GroupJoinOption.AUTH:
         return $r('app.string.chatsetting_join_method_need_admin_approval');
       case GroupJoinOption.ANY:
-        return $r('app.string.chatsetting_join_method_anyone_can_join');
+        return $r('app.string.chatsetting_auto_approve');
       case GroupJoinOption.FORBID:
         return $r('app.string.chatsetting_forbid_add_group');
       default:
@@ -1864,6 +1826,8 @@ export struct GroupChatSetting {
     this.groupNameEditDialogController = new CustomDialogController({
       builder: GroupNameEditDialog({
         currentName: this.groupState?.groupName || '',
+        avatarUrl: this.groupState?.avatarURL || '',
+        avatarName: this.groupState?.groupName || '',
         onSave: (newName: string) => {
           if (newName && newName.trim().length > 0) {
             this.groupStore?.updateGroupProfile(newName.trim())
@@ -1899,6 +1863,7 @@ export struct GroupChatSetting {
       builder: GroupTextInputDialog({
         title: $r('app.string.chatsetting_edit_my_group_nickname'),
         initialText: this.groupState?.selfNameCard ?? '',
+        subtitle: $r('app.string.chatsetting_group_name_help_text'),
         placeholder: $r('app.string.chatsetting_input_group_nickname_placeholder'),
         onConfirm: (newNickname: string): void => {
           this.groupStore?.setSelfGroupNameCard(newNickname)
@@ -1913,8 +1878,10 @@ export struct GroupChatSetting {
       }),
       alignment: DialogAlignment.Center,
       customStyle: true,
-      maskColor: 'rgba(0, 0, 0, 0.6)',
-      autoCancel: true
+      maskColor: Color.Transparent,
+      autoCancel: false,
+      levelMode: LevelMode.EMBEDDED,
+      immersiveMode: ImmersiveMode.EXTEND
     });
     this.groupNicknameEditDialogController.open();
   }
@@ -2254,7 +2221,8 @@ export struct GroupChatSetting {
         console.log('[GroupSettingPage] User confirmed clear history');
         this.performClearHistory();
       },
-      this.getUIContext()
+      this.getUIContext(),
+      true
     );
   }
 
@@ -2283,25 +2251,30 @@ export struct GroupChatSetting {
   }
 
   private showLeaveGroupConfirmDialog(): void {
-    const groupName = this.groupState?.groupName || '';
-
-    AlertDialog.show(
-      $r('app.string.chatsetting_leave_group_title'),
-      $r('app.string.chatsetting_leave_group_confirm_format', groupName),
-      $r('app.string.chatsetting_cancel_leave'),
-      $r('app.string.chatsetting_confirm_leave'),
-      undefined, // onDismiss
-      () => {
-
-        console.log('[GroupSettingPage] User cancelled leave group');
-      },
-      () => {
-
-        console.log('[GroupSettingPage] User confirmed leave group');
-        this.performLeaveGroup();
-      },
-      this.getUIContext()
-    );
+    const options: ActionItem[] = [
+      {
+        text: $r('app.string.chatsetting_confirm_leave'),
+        value: 'leave'
+      }
+    ];
+    this.leaveGroupDialogController = new CustomDialogController({
+      builder: ActionSheet({
+        title: $r('app.string.chatsetting_leave_group_sheet_message'),
+        options: options,
+        showCancel: true,
+        cancelText: $r('app.string.chatsetting_cancel_leave'),
+        controller: this.leaveGroupDialogController,
+        onActionSelected: () => {
+          this.performLeaveGroup();
+        }
+      }),
+      alignment: DialogAlignment.Bottom,
+      customStyle: true,
+      maskColor: 'rgba(0, 0, 0, 0.5)',
+      levelMode: LevelMode.EMBEDDED,
+      immersiveMode: ImmersiveMode.EXTEND
+    });
+    this.leaveGroupDialogController.open();
   }
 
   private performLeaveGroup(): void {
@@ -2380,6 +2353,7 @@ export struct GroupChatSetting {
         customStyle: true,
         maskColor: 'rgba(0, 0, 0, 0.6)',
         autoCancel: true,
+        immersiveMode: ImmersiveMode.EXTEND,
         cancel: () => {
           this.avatarPickerDialogController = undefined;
         }
@@ -2447,7 +2421,10 @@ export struct GroupChatSetting {
         const params: GroupMemberListRouteParams = {
           groupID: this.groupStore.groupID,
           groupName: getContext(this).resourceManager.getStringSync($r('app.string.chatsetting_group_members_title').id),
-          onSendMessageClick: this.onSendMessageClick
+          onSendMessageClick: this.onSendMessageClick,
+          onAddMember: () => {
+            this.navigateToAddMember();
+          }
         };
         this.navPathStack.pushPathByName('groupMemberList', params, true);
         return;
@@ -2470,7 +2447,10 @@ export struct GroupChatSetting {
           onMemberSelect: (member: GroupMember) => {
             console.log('[GroupSettingPage] Select member:', member.userID);
           },
-          onSendMessageClick: this.onSendMessageClick
+          onSendMessageClick: this.onSendMessageClick,
+          onAddMember: () => {
+            this.navigateToAddMember();
+          }
         }),
         alignment: DialogAlignment.Default,
         customStyle: true,

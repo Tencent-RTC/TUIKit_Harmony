@@ -1,5 +1,6 @@
+import { ImmersiveMode } from '@kit.ArkUI';
 import { ContactInfo, ContactState, ContactStore } from '@tencentcloud/atomicxcore';
-import { Avatar, AvatarContentType, AvatarSize, BackButton, ThemeState } from '../../../basecomponent/Index';
+import { Avatar, AvatarContentType, AvatarSize, FilterSearchBar, PageNavBar, ThemeState } from '../../../basecomponent/Index';
 import { CompletionHandlerAdapter } from '../../../basecomponent/utils/CompletionHandlers';
 
 @Component
@@ -11,6 +12,7 @@ export struct BlackListView {
   @ObjectLink contactStore: ContactStore;
   @State private contactState: ContactState = this.contactStore.state as ContactState;
   @State private isLoading: boolean = true;
+  @State private searchKeyword: string = '';
 
   aboutToAppear() {
     console.info('BlackListPage aboutToAppear');
@@ -29,9 +31,13 @@ export struct BlackListView {
 
   build() {
     Column() {
-      // Navigation bar
-      this.buildNavigationBar()
-
+      PageNavBar({
+        title: $r('app.string.the_blacklist'),
+        onBack: () => {
+          this.handleBack();
+        }
+      })
+      FilterSearchBar({ text: $searchKeyword })
 
       if (this.isLoading) {
         this.buildLoadingState()
@@ -43,45 +49,23 @@ export struct BlackListView {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 
-  // Navigation bar
-  @Builder
-  buildNavigationBar() {
-    Column() {
-      Stack({ alignContent: Alignment.Center }) {
-
-        Text($r('app.string.the_blacklist'))
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.themeState.colors.textColorPrimary)
-          .textAlign(TextAlign.Center)
-
-        Row() {
-          BackButton({
-            onBack: () => {
-            this.handleBack();
-          }
-          })
-        }
-        .width('100%')
-        .justifyContent(FlexAlign.Start)
-      }
-      .width('100%')
-      .height(56)
-
-      // Divider
-      Divider()
-        .height(0.5)
-        .color(this.themeState.colors.strokeColorSecondary)
+  private filteredBlackList(): ContactInfo[] {
+    const keyword = this.searchKeyword.trim().toLowerCase();
+    if (!keyword) {
+      return this.contactState.blackList;
     }
+    return this.contactState.blackList.filter((info: ContactInfo): boolean =>
+    (info.nickname ?? '').toLowerCase().includes(keyword) || (info.userID ?? '').toLowerCase().includes(keyword));
   }
 
   @Builder
   buildBlackList() {
     List() {
-      ForEach(this.contactState.blackList, (blackListInfo: ContactInfo) => {
+      ForEach(this.filteredBlackList(), (blackListInfo: ContactInfo) => {
         ListItem() {
           this.buildBlackListItem(blackListInfo)
         }
@@ -89,47 +73,42 @@ export struct BlackListView {
     }
     .width('100%')
     .layoutWeight(1)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .divider({
-      strokeWidth: 1,
-      color: this.themeState.colors.shadowColor,
-      startMargin: 87,
-      endMargin: 0
-    })
+    .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
   }
 
   @Builder
   buildBlackListItem(blackListInfo: ContactInfo) {
-    Row() {
-      // Avatar
-      Avatar({
-        content: {
-          type: AvatarContentType.Image,
-          url: blackListInfo.avatarURL,
-          name: blackListInfo.nickname || blackListInfo.userID || '',
-        },
-        avatarSize: AvatarSize.M,
-      })
-      // User info
-      Column() {
+    Column() {
+      Row() {
+        Avatar({
+          content: {
+            type: AvatarContentType.Image,
+            url: blackListInfo.avatarURL,
+            name: blackListInfo.nickname || blackListInfo.userID || '',
+          },
+          avatarSize: AvatarSize.M,
+        })
         Text(blackListInfo.nickname || blackListInfo.userID || '')
-          .fontSize(14)
+          .fontSize(17)
           .fontColor(this.themeState.colors.textColorPrimary)
-          .fontWeight(FontWeight.Normal)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
-          .textAlign(TextAlign.Start)
+          .layoutWeight(1)
+          .margin({ left: 12 })
       }
-      .alignItems(HorizontalAlign.Start)
-      .justifyContent(FlexAlign.Center)
-      .layoutWeight(1)
-      .margin({ left: 13 })
+      .width('100%')
+      .height(55.5)
+      .padding({ left: 16, right: 16 })
+      .alignItems(VerticalAlign.Center)
+
+      Divider()
+        .strokeWidth(0.5)
+        .color(this.themeState.colors.strokeColorSecondary)
+        .margin({ left: 68 })
     }
     .width('100%')
-    .height(74)
-    .padding({ left: 16, right: 16 })
-    .alignItems(VerticalAlign.Center)
+    .backgroundColor(this.themeState.colors.bgColorOperate)
     .onClick(() => {
       if (this.onShowProfile) {
         this.onShowProfile(blackListInfo);
@@ -194,6 +173,7 @@ export struct BlackListView {
   private showUnblockDialog(blackListInfo: ContactInfo) {
     const userName = blackListInfo.nickname || blackListInfo.userID || '';
     AlertDialog.show({
+      immersiveMode: ImmersiveMode.EXTEND,
       title: $r('app.string.unblock_user_title'),
       message: `确定要解除黑名单 ${userName}？`,
       primaryButton: {

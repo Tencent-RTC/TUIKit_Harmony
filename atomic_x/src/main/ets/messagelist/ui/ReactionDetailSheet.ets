@@ -2,6 +2,7 @@ import { MessageReaction } from '@tencentcloud/atomicxcore';
 import { UserProfile } from '@tencentcloud/atomicxcore';
 import { ThemeState, Avatar, AvatarSize, AvatarContentType } from '../../basecomponent/Index';
 import { EmojiDataManager } from '../../emojipicker/data/EmojiData';
+import { LengthMetrics } from '@kit.ArkUI';
 
 @CustomDialog
 export struct ReactionDetailSheet {
@@ -33,24 +34,24 @@ export struct ReactionDetailSheet {
           .borderRadius(2)
       }
       .width('100%')
-      .height(28)
+      .height(16)
       .justifyContent(FlexAlign.Center)
 
       // Reaction tabs
       this.ReactionTabRow()
 
       Divider()
-        .height(1)
-        .color(this.themeState.colors.strokeColorPrimary)
-        .margin({ top: 16 })
+        .strokeWidth(0.5)
+        .color(this.themeState.colors.strokeColorSecondary)
+        .margin({ top: 12 })
 
       // User list
       this.ReactionUserList()
     }
     .width('100%')
-    .padding({ left: 16, right: 16, bottom: 32 })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .borderRadius({ topLeft: 16, topRight: 16 })
+    .padding({ bottom: 32 })
+    .backgroundColor(this.themeState.colors.bgColorDialog)
+    .borderRadius({ topLeft: this.themeState.metrics.sheetRadius, topRight: this.themeState.metrics.sheetRadius })
   }
 
   @Builder
@@ -65,6 +66,7 @@ export struct ReactionDetailSheet {
     .scrollable(ScrollDirection.Horizontal)
     .scrollBar(BarState.Off)
     .width('100%')
+    .padding({ left: 16, right: 16 })
   }
 
   @Builder
@@ -75,23 +77,22 @@ export struct ReactionDetailSheet {
           .width(18)
           .height(18)
           .objectFit(ImageFit.Contain)
-          .margin({ right: 4 })
+          .margin({ end: LengthMetrics.vp(8) })
       }
 
       Text((reaction.totalUserCount ?? 0).toString())
-        .fontSize(14)
+        .fontSize(this.themeState.fonts.fontAction.size)
         .fontColor(this.isSelected(reaction) ?
           this.themeState.colors.buttonColorPrimaryDefault :
           this.themeState.colors.textColorSecondary)
     }
-    .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+    .height(32)
+    .padding({ left: 14, right: 14 })
     .backgroundColor(this.isSelected(reaction) ?
-      this.themeState.colors.buttonColorPrimaryDefault + '1A' : // 10% opacity
-      this.themeState.colors.bgColorInput)
+      this.withAlpha(this.themeState.colors.buttonColorPrimaryDefault, '1F') :
+      this.themeState.colors.bgColorTagMask)
     .borderRadius(16)
-    .borderWidth(this.isSelected(reaction) ? 1 : 0)
-    .borderColor(this.themeState.colors.buttonColorPrimaryDefault)
-    .margin({ right: 8 })
+    .margin({ end: LengthMetrics.vp(8) })
     .onClick(() => {
       this.selectedReactionID = reaction.reactionID;
       if (this.onFetchUsers) {
@@ -113,11 +114,10 @@ export struct ReactionDetailSheet {
     }
     .width('100%')
     .height(this.getSelectedReaction() ? 300 : 200)
-    .margin({ top: 16 })
     .divider({
-      strokeWidth: 1,
-      color: this.themeState.colors.strokeColorPrimary,
-      startMargin: 44,
+      strokeWidth: 0.5,
+      color: this.themeState.colors.strokeColorSecondary,
+      startMargin: 68,
       endMargin: 0
     })
   }
@@ -131,13 +131,12 @@ export struct ReactionDetailSheet {
           name: user.nickname || user.userID || '',
           url: user.avatarURL || ''
         },
-        avatarSize: AvatarSize.S
+        avatarSize: AvatarSize.M
       })
 
       Column() {
         Text(user.nickname || user.userID || '')
-          .fontSize(14)
-          .fontWeight(500)
+          .fontSize(this.themeState.fonts.fontBody.size)
           .fontColor(this.themeState.colors.textColorPrimary)
         
         if (isSelf) {
@@ -148,11 +147,19 @@ export struct ReactionDetailSheet {
         }
       }
       .alignItems(HorizontalAlign.Start)
-      .margin({ left: 12 })
+      .margin({ start: LengthMetrics.vp(12) })
       .layoutWeight(1)
+
+      if (this.getEmoji(this.getSelectedReaction()!)) {
+        Image(EmojiDataManager.getEmojiImageResource(this.getEmoji(this.getSelectedReaction()!)!.imageFile))
+          .width(22)
+          .height(22)
+          .objectFit(ImageFit.Contain)
+      }
     }
     .width('100%')
-    .padding({ top: 8, bottom: 8 })
+    .height(this.themeState.metrics.contactItemH)
+    .padding({ left: 16, right: 16 })
     .onClick(() => {
       if (isSelf && this.onRemoveReaction) {
         this.onRemoveReaction(this.selectedReactionID);
@@ -185,6 +192,13 @@ export struct ReactionDetailSheet {
 
   private isCurrentUser(user: UserProfile, reaction: MessageReaction): boolean {
     return user.userID === this.currentUserID && (reaction.reactedByMyself ?? false);
+  }
+
+  private withAlpha(color: string, alpha: string): string {
+    if (color.length === 9 && color.startsWith('#')) {
+      return `#${alpha}${color.substring(3)}`;
+    }
+    return color;
   }
 
   private getEmoji(reaction: MessageReaction) {

@@ -12,8 +12,8 @@ export struct SystemMessageViewContent {
   build() {
     Row() {
       Text(this.formatSystemInfo())
-        .fontSize(12)
-        .fontColor(this.themeState.colors.textColorSecondary)
+        .fontSize(13)
+        .fontColor(this.themeState.colors.textColorTertiary)
         .padding({
           left: 8,
           right: 8,

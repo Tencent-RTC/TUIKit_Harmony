@@ -17,6 +17,8 @@ export class AtomicCallEventPublisher {
   static readonly MEDIA_TYPE_AUDIO: CallMediaType = CallMediaType.audio;
   static readonly MEDIA_TYPE_VIDEO: CallMediaType = CallMediaType.video;
 
+  static canStartCall?: () => boolean
+
   private static readonly EVENT_START_CALL: string = 'call.startCall';
   private static readonly EVENT_START_JOIN: string = 'call.startJoin';
   private static readonly KEY_PARTICIPANT_IDS: string = 'participantIds';
@@ -38,7 +40,8 @@ export class AtomicCallEventPublisher {
   static publishStartCall(participantIds: string[], mediaType: CallMediaType, chatGroupId?: string): void {
     DataReport.reportInteractionMetrics(InteractionMetrics.CHAT_INVOKE_CALL);
 
-    if (!participantIds || participantIds.length === 0) {
+    if (!participantIds || participantIds.length === 0 ||
+      (AtomicCallEventPublisher.canStartCall !== undefined && !AtomicCallEventPublisher.canStartCall())) {
       return;
     }
     // NOTE: `chatGroupId` MUST always be present in the payload (even as an

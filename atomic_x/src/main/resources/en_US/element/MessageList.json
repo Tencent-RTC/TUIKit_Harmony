@@ -213,6 +213,14 @@
       "value": "Select from Contacts"
     },
     {
+      "name": "forward_send_to",
+      "value": "Send to:"
+    },
+    {
+      "name": "reaction_all_emojis",
+      "value": "All"
+    },
+    {
       "name": "forward_recent_chats",
       "value": "Recent Chats"
     },

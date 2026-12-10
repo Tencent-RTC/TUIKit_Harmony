@@ -9,7 +9,7 @@ import { MessageUtils } from '../../messagelist/utils/MessageUtils';
 @Component
 export struct SearchMessageInOneConversationPage {
   private static readonly AVATAR_SIZE: number = 40;
-  private static readonly ITEM_HEIGHT: number = 68;
+  private static readonly ITEM_HEIGHT: number = 70;
   private static readonly SEARCH_BAR_HEIGHT: number = 56;
   private static readonly DIVIDER_HEIGHT: number = 0;
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
@@ -51,8 +51,7 @@ export struct SearchMessageInOneConversationPage {
         this.MessageListBuilder()
       } else {
         this.EmptyStateBuilder()
-      }
-    }
+      }    }
     .width('100%')
     .height('100%')
     .backgroundColor(this.themeState.colors.bgColorOperate)
@@ -60,79 +59,32 @@ export struct SearchMessageInOneConversationPage {
 
   @Builder
   SearchBarBuilder() {
-    Row() {
-      BackButton({
-        leadingInset: 0,
-        buttonHeight: 44,
-        onBack: () => {
-          if (this.onBack) {
-            this.onBack();
-          }
-        }
-      })
+    Stack() {
+      Text(this.conversationInfo?.conversationShowName ?? '')
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.themeState.colors.textColorPrimary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .constraintSize({ maxWidth: '60%' })
+        .onClick(() => {
+          this.handleConversationHeaderClick();
+        })
 
       Row() {
-        Image($rawfile('search/search_icon.svg'))
-          .width(20)
-          .height(20)
-          .fillColor(this.themeState.colors.textColorSecondary)
-          .margin({ right: 2 })
-
-        TextInput({
-          placeholder: $r('app.string.search_search_in_conversation_placeholder'),
-          text: $$this.searchKeyword
-        })
-          .placeholderColor(this.themeState.colors.textColorTertiary)
-          .fontSize(16)
-          .fontColor(this.themeState.colors.textColorPrimary)
-          .backgroundColor(Color.Transparent)
-          .border({ width: 0 })
-          .layoutWeight(1)
-          .onChange((value: string) => {
-            this.handleSearchInputChange(value);
-          })
-          .onSubmit(() => {
-            this.performSearch();
-          })
-
-        Button() {
-          Image($rawfile('contactlist/contact_del.svg'))
-            .width(16)
-            .height(16)
-            .fillColor(this.themeState.colors.textColorSecondary)
-        }
-        .type(ButtonType.Normal)
-        .backgroundColor(Color.Transparent)
-        .width(32)
-        .height(32)
-        .visibility(this.searchKeyword.length > 0 ? Visibility.Visible : Visibility.Hidden)
-        .onClick(() => {
-          this.searchKeyword = '';
-          this.clearSearch();
-        })
-      }
-      .backgroundColor(this.themeState.colors.bgColorInput)
-      .borderRadius(20)
-      .padding({ left: 12, right: 8 })
-      .height(40)
-      .layoutWeight(1)
-      .margin({ left: 8 })
-
-      Text($r('app.string.search_cancel'))
-        .fontSize(16)
-        .fontWeight(400)
-        .fontFamily('PingFang SC')
-        .fontColor('#1C66E5')
-        .margin({ left: 14, right: 16 })
-        .onClick(() => {
-          if (this.onBack) {
-            this.onBack();
+        BackButton({
+          leadingInset: 12,
+          buttonHeight: 44,
+          onBack: () => {
+            this.onBack?.();
           }
         })
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.Start)
     }
     .width('100%')
-    .height(SearchMessageInOneConversationPage.SEARCH_BAR_HEIGHT)
-    .padding({ left: 8, right: 0 })
+    .height(44)
     .margin({ top: this.topInset })
     .backgroundColor(this.themeState.colors.bgColorOperate)
   }
@@ -185,36 +137,49 @@ export struct SearchMessageInOneConversationPage {
 
   @Builder
   ConversationHeaderBuilder() {
-    Row() {
-      Avatar({
-        content: {
-          type: AvatarContentType.Image,
-          url: this.conversationInfo?.conversationAvatarURL ?? '',
-          name: this.conversationInfo?.conversationShowName ?? '',
-        },
-        avatarSize: AvatarSize.M,
-      }).margin({ right: 12 })
+    Column() {
+      Row() {
+        Avatar({
+          content: {
+            type: AvatarContentType.Image,
+            url: this.conversationInfo?.conversationAvatarURL || '',
+            name: this.conversationInfo?.conversationShowName ?? '',
+          },
+          avatarSize: AvatarSize.M,
+        })
 
-      Text(this.conversationInfo?.conversationShowName ?? '')
-        .fontSize(16)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
+        Text(this.conversationInfo?.conversationShowName ?? '')
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.themeState.colors.textColorPrimary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+          .margin({ left: 12 })
 
-      Image($rawfile('search/right_arrow_icon.svg'))
-        .width(8)
-        .height(12)
-        .fillColor(this.themeState.colors.textColorTertiary)
+        Image($rawfile('search/right_arrow_icon.svg'))
+          .width(16)
+          .height(16)
+          .fillColor(this.themeState.colors.textColorTertiary)
+      }
+      .width('100%')
+      .height(64)
+      .padding({ left: 16, right: 16 })
+      .alignItems(VerticalAlign.Center)
+      .onClick(() => {
+        this.handleConversationHeaderClick();
+      })
+
+      Text(getContext().resourceManager.getStringByNameSync('search_keyword_related_records',
+        this.searchKeyword, this.messageDataSource.totalCount().toString()))
+        .width('100%')
+        .height(34)
+        .fontSize(14)
+        .fontColor(this.themeState.colors.textColorSecondary)
+        .padding({ left: 16, right: 16, top: 4 })
     }
     .width('100%')
-    .height(SearchMessageInOneConversationPage.ITEM_HEIGHT)
-    .padding({ left: 16, right: 16 })
     .backgroundColor(this.themeState.colors.bgColorOperate)
-    .onClick(() => {
-      this.handleConversationHeaderClick();
-    })
   }
 
   @Builder
@@ -227,40 +192,47 @@ export struct SearchMessageInOneConversationPage {
           name: this.getSenderDisplayName(message),
         },
         avatarSize: AvatarSize.M,
-      }).margin({ right: 12 })
+      })
+        .width(SearchMessageInOneConversationPage.AVATAR_SIZE)
+        .height(SearchMessageInOneConversationPage.AVATAR_SIZE)
+        .margin({ right: 12 })
 
       Column() {
         Row() {
           Text(this.getSenderDisplayName(message))
-            .fontSize(14)
-            .fontWeight(FontWeight.Bold)
+            .fontSize(15)
             .fontColor(this.themeState.colors.textColorSecondary)
-        }.margin({ bottom: 5 })
-
-        Row() {
-          HighlightText({
-            text: MessageUtils.getMessageAbstractString(message),
-            keyword: this.searchKeyword,
-            fontSize: 14,
-            fontWeight: FontWeight.Normal,
-            textColor: this.themeState.colors.textColorSecondary,
-            maxLines: 2
-          })
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
 
           Text(this.formatTime(message.timestamp ?? 0))
             .fontSize(12)
-            .fontColor(this.themeState.colors.textColorSecondary)
+            .fontColor(this.themeState.colors.textColorTertiary)
             .margin({ left: 8 })
         }
         .width('100%')
+
+        HighlightText({
+          text: MessageUtils.getMessageAbstractString(message),
+          keyword: this.searchKeyword,
+          fontSize: 16,
+          fontWeight: FontWeight.Normal,
+          textColor: this.themeState.colors.textColorPrimary,
+          maxLines: 1
+        })
+          .margin({ top: 3 })
       }
       .layoutWeight(1)
+      .height('100%')
+      .justifyContent(FlexAlign.Center)
       .alignItems(HorizontalAlign.Start)
+      .padding({ right: 16 })
+      .border({ width: { bottom: 0.5 }, color: this.themeState.colors.strokeColorSecondary })
     }
     .width('100%')
     .height(SearchMessageInOneConversationPage.ITEM_HEIGHT)
-    .padding({ left: 16, right: 16 })
+    .padding({ left: 16 })
     .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 
@@ -286,20 +258,21 @@ export struct SearchMessageInOneConversationPage {
   @Builder
   EmptyStateBuilder() {
     Column() {
-      Image($rawfile('search/empty_chat_icon.svg'))
-        .width(80)
-        .height(80)
-        .fillColor(this.themeState.colors.textColorSecondary)
-        .margin({ bottom: 16 })
+      Image($rawfile('search/search_icon.svg'))
+        .width(56)
+        .height(56)
+        .fillColor(this.themeState.colors.textColorTertiary)
+        .margin({ bottom: 12 })
 
-      Text($r('app.string.search_no_matched_messages'))
-        .fontSize(16)
-        .fontColor(this.themeState.colors.textColorSecondary)
+      Text($r('app.string.search_no_results'))
+        .fontSize(15)
+        .fontColor(this.themeState.colors.textColorTertiary)
         .textAlign(TextAlign.Center)
     }
     .width('100%')
     .layoutWeight(1)
-    .justifyContent(FlexAlign.Center)
+    .padding({ top: 160 })
+    .alignItems(HorizontalAlign.Center)
     .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 

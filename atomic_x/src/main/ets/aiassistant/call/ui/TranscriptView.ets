@@ -19,8 +19,9 @@ export struct TranscriptView {
       ForEach(this.entries, (entry: TranscriptEntry) => {
         ListItem() {
           Text(entry.text)
-            .fontSize(16)
+            .fontSize(17)
             .lineHeight(24)
+            .textAlign(TextAlign.Center)
             .fontColor(entry.isFailed ? TranscriptView.COLOR_FAILED :
               (entry.isFromUser ? TranscriptView.COLOR_USER : TranscriptView.COLOR_ASSISTANT))
             .width('100%')

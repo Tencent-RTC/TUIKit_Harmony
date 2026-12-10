@@ -1,6 +1,6 @@
 import router from '@ohos.router';
 import hilog from '@ohos.hilog';
-import { genTestUserSig, SDKAPPID } from '../signature/GenerateTestUserSig';
+import { LoginSession } from '../utils/LoginSession';
 import Prompt from '@system.prompt';
 import window from '@ohos.window';
 import common from '@ohos.app.ability.common';
@@ -41,11 +41,12 @@ struct SplashScreenPage {
   aboutToAppear() {
     let mmkv = MMKV.defaultMMKV();
     let autoLogin = mmkv.decodeBool(DemoConstants.AUTO_LOGIN, false);
-    if (autoLogin) {
+    const sdkAppId = LoginSession.resolveSdkAppId();
+    if (autoLogin && sdkAppId > 0) {
       let userID = mmkv.decodeString(DemoConstants.LOGIN_USER_ID);
       let userSig = mmkv.decodeString(DemoConstants.LOGIN_USER_SIG);
       const handler = new SplashLoginCompletionHandler(userID!!, userSig!!);
-      LoginStore.shared().login(SDKAPPID, userID!!, userSig!!, getContext())
+      LoginStore.shared().login(sdkAppId, userID!!, userSig!!, getContext())
         .then(() => {
           handler.onSuccess();
         })

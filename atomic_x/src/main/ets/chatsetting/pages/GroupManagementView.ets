@@ -9,7 +9,9 @@ import {
   TextUtils,
   ThemeState,
   Toast,
-  LanguageState
+  LanguageState,
+  ActionSheet,
+  ActionItem
 } from '../../basecomponent/Index';
 import { GroupMember, GroupMemberRole } from '@tencentcloud/atomicxcore';
 import { LoginStore } from '@tencentcloud/atomicxcore';
@@ -94,6 +96,9 @@ struct ManagementUserPickerContent {
         lockedItems: [], // No locked items for now
         maxCount: this.maxSelectCount > 0 ? this.maxSelectCount : undefined,
         showNavigationBar: true,
+        showSearchBar: true,
+        groupByLetter: false,
+        confirmAsButton: true,
         title: this.title,
         confirmButtonText: this.confirmButtonText,
         allowEmptyConfirm: true,
@@ -132,6 +137,7 @@ export struct GroupManagementView {
   dialogController?: CustomDialogController;
   onDialogClose?: () => void;
   private userPickerDialogController?: CustomDialogController;
+  private mutedMemberSheetController?: CustomDialogController;
 
   aboutToAppear(): void {
     if (this.groupID) {
@@ -158,15 +164,17 @@ export struct GroupManagementView {
             this.GroupManagementSectionBuilder()
           }
           .width('100%')
-          .padding({ left: 16, right: 16, top: 16 })
         }
-        .backgroundColor(this.themeState.colors.bgColorInput)
+        .layoutWeight(1)
+        .align(Alignment.Top)
+        .scrollBar(BarState.Off)
+        .backgroundColor(this.themeState.colors.bgColorDefault)
       }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorInput)
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 
   @Builder
@@ -174,30 +182,27 @@ export struct GroupManagementView {
     Stack() {
       Row() {
         BackButton({
+          leadingInset: 12,
+          buttonHeight: 44,
           onBack: () => {
             this.closeDialog();
           }
         })
       }
       .width('100%')
-      .height(56)
+      .height(44)
       .justifyContent(FlexAlign.Start)
       .alignItems(VerticalAlign.Center)
 
       Text($r('app.string.chatsetting_group_management_title'))
-        .fontSize(18)
-        .fontWeight(600)
-        .fontFamily('SF Pro Display')
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
         .fontColor(this.themeState.colors.textColorPrimary)
         .align(Alignment.Center)
     }
     .width('100%')
-    .height(56)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-
-    Divider()
-      .height(0.5)
-      .color(this.themeState.colors.strokeColorSecondary)
+    .height(44)
+    .backgroundColor(this.themeState.colors.bgColorDefault)
   }
 
   @Builder
@@ -210,8 +215,6 @@ export struct GroupManagementView {
 
       Text($r('app.string.chatsetting_loading_group_management'))
         .fontSize(16)
-        .fontWeight(400)
-        .fontFamily('SF Pro Text')
         .fontColor(this.themeState.colors.textColorSecondary)
     }
     .width('100%')
@@ -222,161 +225,113 @@ export struct GroupManagementView {
 
   @Builder
   GroupManagementSectionBuilder() {
+    Row().height(8)
+
     if (this.canManageAdmins()) {
       this.GroupAdminSectionBuilder()
+      Row().height(8)
     }
 
-    Column({ space: 0 }) {
+    this.MuteAllMembersRowBuilder()
 
-      this.MuteAllMembersRowBuilder()
+    this.MuteAllTipsBuilder()
 
-      this.MuteAllTipsBuilder()
-
-      this.DividerBuilder()
-
-      this.AddMutedMemberRowBuilder()
+    if (!(this.groupState?.isAllMuted ?? false)) {
+      Row().height(8)
+      this.MutedMembersListBuilder()
     }
-    .backgroundColor(this.themeState.colors.bgColorTopBar)
-    .borderRadius(GroupManagementView.BORDER_RADIUS)
-    .margin({
-      bottom: GroupManagementView.SECTION_MARGIN
-    })
-
-    this.MutedMembersListBuilder()
   }
 
   @Builder
   GroupAdminSectionBuilder() {
-    Column({ space: 0 }) {
-      Row() {
-        Text($r('app.string.chatsetting_group_admins'))
-          .fontSize(14)
-          .fontWeight(400)
-          .fontFamily('SF Pro Text')
-          .fontColor(this.themeState.colors.textColorSecondary)
-
-        Blank()
-      }
-      .width('100%')
-      .padding({
-        left: GroupManagementView.HORIZONTAL_PADDING,
-        right: GroupManagementView.HORIZONTAL_PADDING,
-        top: 16,
-        bottom: 8
-      })
-
-      Scroll() {
-        Row({ space: 8 }) {
-          ForEach(this.getAdminMembers(), (member: GroupMember) => {
-            this.AdminMemberItemBuilder(member)
-          }, (member: GroupMember) => member.userID)
-
-          this.AdminActionItemBuilder(true)
-
-          if (this.getAdminMembers().length > 0) {
-            this.AdminActionItemBuilder(false)
-          }
-        }
+    Column() {
+      Text($r('app.string.chatsetting_group_admins'))
+        .fontSize(16)
+        .fontColor(this.themeState.colors.textColorSecondary)
         .padding({
           left: GroupManagementView.HORIZONTAL_PADDING,
           right: GroupManagementView.HORIZONTAL_PADDING,
           top: 12,
-          bottom: 12
+          bottom: 14
         })
+        .width('100%')
+
+      Scroll() {
+        Row({ space: 12 }) {
+          ForEach(this.getAdminMembers(), (member: GroupMember) => {
+            Column({ space: 4 }) {
+              Avatar({
+                content: {
+                  type: AvatarContentType.Image,
+                  url: member.avatarURL,
+                  name: TextUtils.getAvatarLetter(member.nameCard || member.nickname || member.userID) || '',
+                },
+                avatarSize: AvatarSize.M,
+              })
+
+              Text(member.nameCard || member.nickname || member.userID)
+                .fontSize(12)
+                .fontColor(this.themeState.colors.textColorSecondary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .constraintSize({ maxWidth: 48 })
+            }
+            .onClick(() => {
+              this.showRevokeAdminConfirmDialog(member);
+            })
+          }, (member: GroupMember) => member.userID)
+
+          this.AdminActionButtonBuilder('+', () => {
+            this.navigateToSetAdminPicker();
+          })
+
+          if (this.getAdminMembers().length > 0) {
+            this.AdminActionButtonBuilder('−', () => {
+              this.navigateToRevokeAdminPicker();
+            })
+          }
+        }
+        .justifyContent(FlexAlign.Start)
+        .constraintSize({ minWidth: '100%' })
+        .padding({ left: GroupManagementView.HORIZONTAL_PADDING, right: GroupManagementView.HORIZONTAL_PADDING })
       }
-      .align(Alignment.Start)
+      .width('100%')
       .scrollable(ScrollDirection.Horizontal)
       .scrollBar(BarState.Off)
-      .width('100%')
+      .padding({ bottom: 16 })
     }
     .width('100%')
-    .backgroundColor(this.themeState.colors.bgColorTopBar)
-    .borderRadius(GroupManagementView.BORDER_RADIUS)
-    .margin({
-      bottom: GroupManagementView.SECTION_MARGIN
-    })
+    .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 
   @Builder
-  AdminMemberItemBuilder(member: GroupMember) {
-    Column({ space: 6 }) {
-      Avatar({
-        content: {
-          type: AvatarContentType.Image,
-          url: member.avatarURL,
-          name: TextUtils.getAvatarLetter(member.nameCard || member.nickname || member.userID) || '',
-        },
-        avatarSize: AvatarSize.M,
-      })
-
-      Text(member.nameCard || member.nickname || member.userID)
-        .fontSize(12)
-        .fontWeight(400)
-        .fontFamily('SF Pro Text')
-        .fontColor(this.themeState.colors.textColorPrimary)
-        .textAlign(TextAlign.Center)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .width(56)
+  AdminActionButtonBuilder(label: string, action: () => void) {
+    Row() {
+      Text(label)
+        .fontSize(22)
+        .fontColor(this.themeState.colors.textColorTertiary)
     }
-    .width(56)
-    .alignItems(HorizontalAlign.Center)
-    .onClick(() => {
-      this.showRevokeAdminConfirmDialog(member);
+    .width(40)
+    .height(40)
+    .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center)
+    .border({
+      width: 1.5,
+      color: this.themeState.colors.textColorTertiary,
+      radius: 4,
+      style: BorderStyle.Dashed
     })
-  }
-
-  @Builder
-  AdminActionItemBuilder(isAdd: boolean) {
-    Column({ space: 6 }) {
-      Stack() {
-        Text(isAdd ? '+' : '−')
-          .fontSize(22)
-          .fontWeight(400)
-          .fontColor(this.themeState.colors.textColorSecondary)
-      }
-      .width(40)
-      .height(40)
-      .borderRadius(8)
-      .backgroundColor(this.themeState.colors.bgColorInput)
-
-      Row()
-        .width(56)
-        .height(18)
-    }
-    .width(56)
-    .alignItems(HorizontalAlign.Center)
-    .onClick(() => {
-      if (isAdd) {
-        this.navigateToSetAdminPicker();
-      } else {
-        this.navigateToRevokeAdminPicker();
-      }
-    })
+    .alignSelf(ItemAlign.Start)
+    .onClick(action)
   }
 
   @Builder
   MuteAllMembersRowBuilder() {
     Row() {
-      Column({ space: 4 }) {
-        Text($r('app.string.chatsetting_mute_all_members'))
-          .fontSize(17)
-          .fontWeight(400)
-          .fontFamily('SF Pro Text')
-          .fontColor(this.themeState.colors.textColorPrimary)
-          .alignSelf(ItemAlign.Start)
-
-        Text($r('app.string.chatsetting_mute_all_members_description'))
-          .fontSize(13)
-          .fontWeight(400)
-          .fontFamily('SF Pro Text')
-          .fontColor(this.themeState.colors.textColorSecondary)
-          .alignSelf(ItemAlign.Start)
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-
-      Blank()
+      Text($r('app.string.chatsetting_mute_all_members'))
+        .fontSize(17)
+        .fontColor(this.themeState.colors.textColorPrimary)
+        .layoutWeight(1)
 
       Switch({
         checked: this.groupState?.isAllMuted ?? false,
@@ -387,190 +342,119 @@ export struct GroupManagementView {
       })
     }
     .width('100%')
-    .height(GroupManagementView.CELL_HEIGHT + 16)
-    .padding({
-      left: GroupManagementView.HORIZONTAL_PADDING,
-      right: GroupManagementView.HORIZONTAL_PADDING,
-      top: 8,
-      bottom: 8
-    })
-    .alignItems(VerticalAlign.Center)
+    .height(GroupManagementView.CELL_HEIGHT)
+    .padding({ left: GroupManagementView.HORIZONTAL_PADDING, right: GroupManagementView.HORIZONTAL_PADDING })
+    .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 
   @Builder
   MuteAllTipsBuilder() {
     Text($r('app.string.chatsetting_mute_all_tips'))
-      .fontSize(12)
-      .fontWeight(400)
-      .fontFamily('SF Pro Text')
-      .fontColor(this.themeState.colors.textColorPrimary)
-      .padding({
-        left: GroupManagementView.HORIZONTAL_PADDING,
-        right: GroupManagementView.HORIZONTAL_PADDING,
-        top: 16,
-        bottom: 16
-      })
+      .fontSize(14)
+      .lineHeight(20)
+      .fontColor(this.themeState.colors.textColorSecondary)
+      .padding({ left: GroupManagementView.HORIZONTAL_PADDING, right: GroupManagementView.HORIZONTAL_PADDING, top: 8 })
+      .height(28)
       .width('100%')
-      .alignSelf(ItemAlign.Start)
   }
 
   @Builder
   AddMutedMemberRowBuilder() {
     Row() {
-      Text('+')
-        .fontSize(20)
-        .fontWeight(400)
-        .fontFamily('SF Pro Text')
-        .fontColor(this.themeState.colors.textColorLink)
+      Row() {
+        Text('+')
+          .fontSize(20)
+          .fontColor(this.themeState.colors.textColorSecondary)
+      }
+      .width(24)
+      .height(56)
+      .justifyContent(FlexAlign.Center)
 
-      Text($r('app.string.chatsetting_add_muted_members'))
-        .fontSize(12)
-        .fontWeight(400)
-        .fontFamily('SF Pro Text')
-        .fontColor(this.themeState.colors.textColorLink)
-        .margin({ left: 8 })
+      Row() {
+        Text($r('app.string.chatsetting_select_members_to_mute'))
+          .fontSize(12)
+          .fontColor(this.themeState.colors.textColorSecondary)
+      }
+      .layoutWeight(1)
+      .height(56)
+      .margin({ left: 8 })
     }
     .width('100%')
-    .padding({
-      left: GroupManagementView.HORIZONTAL_PADDING,
-      right: GroupManagementView.HORIZONTAL_PADDING,
-      top: 16,
-      bottom: 16
-    })
-    .alignItems(VerticalAlign.Center)
+    .height(56)
+    .padding({ left: GroupManagementView.HORIZONTAL_PADDING })
     .onClick(() => {
       this.navigateToMutedMemberList();
     })
   }
 
   @Builder
-  DividerBuilder() {
-    Divider()
-      .height(1)
-      .color(this.themeState.colors.strokeColorSecondary)
-      .margin({ left: GroupManagementView.HORIZONTAL_PADDING })
-  }
-
-  @Builder
   MutedMembersListBuilder() {
-    if (this.getMutedMembers().length > 0) {
-      Column({ space: 0 }) {
-
-        Row() {
-          Text($r('app.string.chatsetting_mute_title',this.getMutedMembers().length.toString()))
-            .fontSize(15)
-            .fontWeight(600)
-            .fontFamily('SF Pro Text')
-            .fontColor(this.themeState.colors.textColorPrimary)
-
-          Blank()
-        }
-        .width('100%')
-        .height(44)
-        .padding({
-          left: GroupManagementView.HORIZONTAL_PADDING,
-          right: GroupManagementView.HORIZONTAL_PADDING
-        })
-        .alignItems(VerticalAlign.Center)
-        .backgroundColor(this.themeState.colors.bgColorTopBar)
-
-
-        List({ space: 0 }) {
-          ForEach(this.getMutedMembers(), (member: GroupMember, index: number) => {
-            ListItem() {
-              this.MutedMemberRowBuilder(member, index === this.getMutedMembers().length - 1)
-            }
-            .swipeAction({
-              end: this.UnmuteActionBuilder(member)
-            })
-          })
-        }
-        .backgroundColor(this.themeState.colors.bgColorTopBar)
-        .divider({
-          strokeWidth: 0
-        })
-      }
-      .backgroundColor(this.themeState.colors.bgColorTopBar)
-      .borderRadius(GroupManagementView.BORDER_RADIUS)
-      .margin({
-        bottom: GroupManagementView.SECTION_MARGIN
-      })
-    }
-  }
-
-  @Builder
-  MutedMemberRowBuilder(member: GroupMember, isLast: boolean) {
     Column() {
-      Row({ space: 12 }) {
-        // Avatar
-        Avatar({
-          content: {
-            type: AvatarContentType.Image,
-            url: member.avatarURL,
-            name: TextUtils.getAvatarLetter(member.nameCard || member.nickname || member.userID) || '',
-          },
-          avatarSize: AvatarSize.M,
-        })
-        // User info
-        Column({ space: 2 }) {
-          Text(member.nameCard || member.nickname || member.userID)
-            .fontSize(17)
-            .fontWeight(400)
-            .maxLines(1)
-            .fontFamily('SF Pro Text')
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .alignSelf(ItemAlign.Start)
+      this.AddMutedMemberRowBuilder()
 
-          Text(this.getMuteTimeText(member.muteUntil))
-            .fontSize(13)
-            .fontWeight(400)
-            .fontFamily('SF Pro Text')
-            .fontColor(this.themeState.colors.textColorSecondary)
-            .alignSelf(ItemAlign.Start)
-        }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
-
-        Blank()
-      }
-      .width('100%')
-      .height(GroupManagementView.CELL_HEIGHT)
-      .padding({
-        left: GroupManagementView.HORIZONTAL_PADDING,
-        right: GroupManagementView.HORIZONTAL_PADDING
-      })
-      .alignItems(VerticalAlign.Center)
-
-
-      if (!isLast) {
-        Divider()
-          .height(1)
-          .color(this.themeState.colors.strokeColorSecondary)
-          .margin({ left: GroupManagementView.HORIZONTAL_PADDING + 52 })
-      }
+      ForEach(this.getMutedMembers(), (member: GroupMember) => {
+        this.MutedMemberRowBuilder(member)
+      }, (member: GroupMember) => member.userID)
     }
+    .width('100%')
+    .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 
   @Builder
-  UnmuteActionBuilder(member: GroupMember) {
-    Button() {
-      Column() {
+  MutedMemberRowBuilder(member: GroupMember) {
+    Row() {
+      Avatar({
+        content: {
+          type: AvatarContentType.Image,
+          url: member.avatarURL,
+          name: TextUtils.getAvatarLetter(member.nameCard || member.nickname || member.userID) || '',
+        },
+        avatarSize: AvatarSize.M,
+      })
 
-        Text($r('app.string.chatsetting_unmute'))
-          .fontSize(12)
-          .fontColor(Color.White)
-          .margin({ top: 4 })
+      Row() {
+        Text(member.nameCard || member.nickname || member.userID)
+          .fontSize(17)
+          .fontColor(this.themeState.colors.textColorPrimary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
       }
-      .alignItems(HorizontalAlign.Center)
-      .justifyContent(FlexAlign.Center)
+      .layoutWeight(1)
+      .height(56)
+      .margin({ left: 12 })
+      .border({ width: { bottom: 0.5 }, color: this.themeState.colors.strokeColorPrimary })
     }
-    .type(ButtonType.Normal)
-    .backgroundColor(this.themeState.colors.textColorLink)
-    .width(80)
-    .height(GroupManagementView.CELL_HEIGHT)
+    .width('100%')
+    .height(56)
+    .padding({ left: GroupManagementView.HORIZONTAL_PADDING })
     .onClick(() => {
-      this.showUnmuteConfirmDialog(member);
+      this.showMutedMemberActionSheet(member);
     })
+  }
+
+  private showMutedMemberActionSheet(member: GroupMember): void {
+    this.mutedMemberSheetController = new CustomDialogController({
+      builder: ActionSheet({
+        title: member.nameCard || member.nickname || member.userID,
+        options: [{
+          text: $r('app.string.chatsetting_unmute'),
+          value: 'unmute'
+        }],
+        cancelText: $r('app.string.cancel'),
+        controller: this.mutedMemberSheetController,
+        onActionSelected: (item: ActionItem) => {
+          if (item.value === 'unmute') {
+            this.showUnmuteConfirmDialog(member);
+          }
+        }
+      }),
+      autoCancel: true,
+      alignment: DialogAlignment.Bottom,
+      customStyle: true,
+      maskColor: 'rgba(0, 0, 0, 0.5)'
+    });
+    this.mutedMemberSheetController.open();
   }
 
   private closeDialog(): void {
@@ -667,6 +551,7 @@ export struct GroupManagementView {
       return;
     }
     AlertDialog.show({
+      immersiveMode: ImmersiveMode.EXTEND,
       title: $r('app.string.chatsetting_remove_admin'),
       message: member.nameCard || member.nickname || member.userID,
       primaryButton: {
@@ -708,16 +593,8 @@ export struct GroupManagementView {
     }
 
 
-    const loadingMessage = isOn ? $r('app.string.chatsetting_muting_all_members_start') :
-    $r('app.string.chatsetting_unmuting_all_members_start');
-    Toast.info(loadingMessage, this.getUIContext());
-
-
     this.groupStore.setMuteAllMembers(isOn)
       .then(() => {
-        const successMessage = isOn ? $r('app.string.chatsetting_mute_all_members_success') :
-        $r('app.string.chatsetting_unmute_all_members_success');
-        Toast.info(successMessage, this.getUIContext());
         console.log(`[GroupManagementPage] Mute all members ${isOn ? 'enabled' : 'disabled'} successfully`);
       })
       .catch((error: Error) => {
@@ -818,6 +695,7 @@ export struct GroupManagementView {
 
 
     AlertDialog.show({
+      immersiveMode: ImmersiveMode.EXTEND,
       title: $r('app.string.chatsetting_mute_confirm'),
       message: $r('app.string.chatsetting_mute_confirm_message',selectedMembers.length.toString()),
       primaryButton: {
@@ -840,8 +718,6 @@ export struct GroupManagementView {
       return;
     }
 
-    Toast.info($r('app.string.chatsetting_muting_members'), this.getUIContext());
-
     try {
 
       const muteTime = 24 * 60 * 60;
@@ -851,7 +727,6 @@ export struct GroupManagementView {
 
       await Promise.all(mutePromises);
 
-      Toast.info(($r('app.string.chatsetting_mute_success',selectedMembers.length.toString())), this.getUIContext());
       console.log('[GroupManagementPage] Successfully muted selected users');
 
       await this.loadGroupData();
@@ -889,6 +764,7 @@ export struct GroupManagementView {
 
   private showUnmuteConfirmDialog(member: GroupMember): void {
     AlertDialog.show({
+      immersiveMode: ImmersiveMode.EXTEND,
       title: $r('app.string.chatsetting_unmute_confirm'),
       message: $r('app.string.chatsetting_unmute_confirm_message', member.nameCard || member.nickname || member.userID),
       primaryButton: {
@@ -911,12 +787,9 @@ export struct GroupManagementView {
       return;
     }
 
-    Toast.info($r('app.string.chatsetting_unmuting_member'), this.getUIContext());
-
     try {
       await this.groupStore.setGroupMemberMuteTime(member.userID, 0);
 
-      Toast.info($r('app.string.chatsetting_unmute_success',member.nameCard || member.nickname || member.userID), this.getUIContext());
       console.log(`[GroupManagementPage] Successfully unmuted member: ${member.userID}`);
       await this.loadGroupData();
 

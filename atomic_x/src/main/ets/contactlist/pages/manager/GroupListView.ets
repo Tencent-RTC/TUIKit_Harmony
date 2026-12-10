@@ -2,8 +2,15 @@ import { ContactInfo } from '@tencentcloud/atomicxcore';
 import { GroupInfo, GroupState, GroupStore } from '@tencentcloud/atomicxcore';
 import { PinyinUtils } from '../../../basecomponent/utils/PinyinUtils';
 import { CompletionHandlerAdapter } from '../../../basecomponent/utils/CompletionHandlers';
-import { AppBuilderConfig, BackButton, TextUtils, ThemeState } from '../../../basecomponent/Index';
-import { AZOrderedList, AZOrderedListItem, AZOrderedListConfig } from '../../../basecomponent/components/AZOrderedList';
+import {
+  Avatar,
+  AvatarContentType,
+  AvatarSize,
+  FilterSearchBar,
+  PageNavBar,
+  ThemeState
+} from '../../../basecomponent/Index';
+import { AZOrderedListItem } from '../../../basecomponent/components/AZOrderedList';
 
 @Component
 export struct GroupListView {
@@ -37,8 +44,18 @@ export struct GroupListView {
 
   build() {
     Column() {
-      this.buildNavigationBar()
-      this.buildSearchBar()
+      PageNavBar({
+        title: $r('app.string.my_group'),
+        onBack: () => {
+          this.handleBack();
+        }
+      })
+      FilterSearchBar({
+        text: $searchKeyword,
+        onTextChange: () => {
+          this.performSearch();
+        }
+      })
       Stack() {
         if (this.isLoading) {
           this.buildLoadingState()
@@ -52,121 +69,84 @@ export struct GroupListView {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate) // Figma: #FFFFFF
-  }
-
-  // Navigation bar
-  @Builder
-  buildNavigationBar() {
-    Column() {
-      Stack({ alignContent: Alignment.Center }) {
-
-        Text($r('app.string.my_group'))
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.themeState.colors.textColorPrimary)
-          .textAlign(TextAlign.Center)
-
-        Row() {
-          BackButton({
-            onBack: () => {
-            this.handleBack();
-          }
-          })
-        }
-        .width('100%')
-        .justifyContent(FlexAlign.Start)
-      }
-      .width('100%')
-      .height(56)
-
-      // Divider
-      Divider()
-        .height(0.5)
-        .color(this.themeState.colors.strokeColorSecondary) // Figma: #E0E0E0
-    }
-  }
-
-  @Builder
-  buildSearchBar() {
-    Row() {
-      Row() {
-        Image($rawfile('search/search_icon.svg'))
-          .width(20)
-          .height(20)
-          .fillColor(this.themeState.colors.textColorTertiary)
-          .margin({ right: 8 })
-
-        TextInput({
-          placeholder: $r('app.string.search_placeholder'),
-          text: $$this.searchKeyword
-        })
-          .placeholderColor(this.themeState.colors.textColorTertiary)
-          .fontSize(14)
-          .fontColor(this.themeState.colors.textColorPrimary)
-          .backgroundColor(Color.Transparent)
-          .border({ width: 0 })
-          .layoutWeight(1)
-          .onChange((value: string) => {
-            this.searchKeyword = value;
-            this.performSearch();
-          })
-
-        if (this.searchKeyword.length > 0) {
-          Image($rawfile('contactlist/contact_del.svg'))
-            .width(16)
-            .height(16)
-            .fillColor(this.themeState.colors.textColorSecondary)
-            .onClick(() => {
-              this.searchKeyword = '';
-              this.clearSearch();
-            })
-        }
-      }
-      .width('100%')
-      .height(36)
-      .backgroundColor(this.themeState.colors.bgColorInput)
-      .borderRadius(10)
-      .padding({ left: 12, right: 12 })
-    }
-    .width('100%')
-    .padding({ left: 16, right: 16 })
-    .margin({ top: 8, bottom: 8 })
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 
   @Builder
   buildGroupContent() {
-    if (this.showSearchResults) {
-      if (this.searchResults.length > 0) {
-        AZOrderedList({
-          dataSource: this.searchResults,
-          config: { showIndexBar: false },
-          onItemClick: (item: AZOrderedListItem<ContactInfo>) => {
-            this.handleSelectGroup(item.extraData);
-          }
-        })
-      } else {
-        Column() {
-          Text($r('app.string.no_results_found'))
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorSecondary)
-            .margin({ top: 50 })
-        }
-        .width('100%')
-        .height('100%')
-        .justifyContent(FlexAlign.Center)
+    if (this.showSearchResults && this.searchResults.length === 0) {
+      Column() {
+        Text($r('app.string.no_results_found'))
+          .fontSize(16)
+          .fontColor(this.themeState.colors.textColorSecondary)
+          .margin({ top: 50 })
       }
+      .width('100%')
+      .height('100%')
+      .justifyContent(FlexAlign.Center)
     } else {
-      AZOrderedList({
-        dataSource: this.groupListItems,
-        config: { showIndexBar: true },
-        onItemClick: (item: AZOrderedListItem<ContactInfo>) => {
-          this.handleSelectGroup(item.extraData);
+      List() {
+        ForEach(this.showSearchResults ? this.searchResults : this.groupListItems,
+          (item: AZOrderedListItem<ContactInfo>) => {
+            ListItem() {
+              this.GroupRowBuilder(item)
+            }
+          }, (item: AZOrderedListItem<ContactInfo>) => item.key)
+
+        ListItem() {
+          Text($r('app.string.group_count_footer', (this.showSearchResults ? this.searchResults : this.groupListItems).length))
+            .fontSize(14)
+            .fontColor(this.themeState.colors.textColorTertiary)
+            .width('100%')
+            .textAlign(TextAlign.Center)
+            .padding({ top: 16, bottom: 16 })
         }
-      })
+      }
+      .width('100%')
+      .height('100%')
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
     }
   }
 
+  @Builder
+  GroupRowBuilder(item: AZOrderedListItem<ContactInfo>) {
+    Column() {
+      Row() {
+        Avatar({
+          content: {
+            type: AvatarContentType.Image,
+            url: item.avatarUrl,
+            name: item.label,
+          },
+          avatarSize: AvatarSize.M
+        })
+
+        Text(item.label)
+          .fontSize(17)
+          .fontColor(this.themeState.colors.textColorPrimary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+          .margin({ left: 12 })
+      }
+      .width('100%')
+      .height(55.5)
+      .padding({ left: 16, right: 16 })
+      .alignItems(VerticalAlign.Center)
+
+      Divider()
+        .strokeWidth(0.5)
+        .color(this.themeState.colors.strokeColorSecondary)
+        .margin({ left: 68 })
+    }
+    .width('100%')
+    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .onClick(() => {
+      this.handleSelectGroup(item.extraData);
+    })
+  }
 
   // Empty state
   @Builder

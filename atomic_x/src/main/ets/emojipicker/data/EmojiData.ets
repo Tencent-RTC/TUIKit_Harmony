@@ -115,6 +115,16 @@ export class EmojiDataManager {
     return $rawfile(`emojipicker/${imageFile}.png`);
   }
 
+  /**
+   * Inline emoji in text (bubbles, input field, summaries): same artwork with the transparent
+   * padding and soft glow cropped, so the face fills the slot and neighbouring emoji sit almost
+   * edge to edge (WeChat on-device: face ≈ 1.3x the CJK glyph, advance ≈ 1.4x).
+   * The file name is unchanged, so getEmojiNameByResourceString still maps it back to the code.
+   */
+  static getInlineEmojiImageResource(imageFile: string): Resource {
+    return $rawfile(`emojipicker/inline/${imageFile}.png`);
+  }
+
   static getEmojiDisplayName(emoji: EmojiItem): Resource {
     return $r(`app.string.${emoji.name}`);
   }

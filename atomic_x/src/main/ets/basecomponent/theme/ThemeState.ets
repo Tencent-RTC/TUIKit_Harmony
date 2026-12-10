@@ -2,12 +2,14 @@ import { SemanticColorScheme, LightSemanticScheme, DarkSemanticScheme } from './
 import { FontScheme, SemanticFontScheme } from './Fonts'
 import { RadiusScheme, SemanticRadiusScheme } from './Radius'
 import { SpacingScheme, SemanticSpacingScheme } from './Spacing'
+import { MetricsScheme, SemanticMetricsScheme } from './Metrics'
 import { ConfigurationConstant } from '@kit.AbilityKit'
 import { window } from '@kit.ArkUI'
 import common from '@ohos.app.ability.common'
 import { AppBuilderConfig } from '../Index'
 import { MMKV } from '@tencent/mmkv'
 import { ContextProvider, getAppContext } from '../utils/ContextProvider'
+import { ThemeColorPresets } from './ThemeColorPresets';
 
 export enum ThemeMode {
   system = 'system',
@@ -18,6 +20,18 @@ export enum ThemeMode {
 export interface ThemeConfig {
   mode: ThemeMode;
   primaryColor?: string;
+}
+
+class StatusBarOverlay {
+  id: number;
+  resolver: () => string;
+  navigationResolver?: () => string;
+
+  constructor(id: number, resolver: () => string, navigationResolver?: () => string) {
+    this.id = id;
+    this.resolver = resolver;
+    this.navigationResolver = navigationResolver;
+  }
 }
 
 @Observed
@@ -58,6 +72,10 @@ export class ThemeState {
     return SpacingScheme;
   }
 
+  get metrics(): SemanticMetricsScheme {
+    return MetricsScheme;
+  }
+
   get currentMode(): ThemeMode {
     return this.currentTheme.mode;
   }
@@ -68,6 +86,10 @@ export class ThemeState {
 
   get hasCustomPrimaryColor(): boolean {
     return this.currentTheme.primaryColor !== undefined;
+  }
+
+  get isDarkTheme(): boolean {
+    return this.isDarkMode;
   }
 
   static getInstance(): ThemeState {
@@ -203,22 +225,84 @@ export class ThemeState {
     }
   }
 
-  settingStatusBarAuto() {
-    this.settingStatusBar({
+  private statusBarColorResolver?: () => string;
+  private navigationBarColorResolver?: () => string;
+  private statusBarOverlays: StatusBarOverlay[] = [];
+  private statusBarOverlaySeed: number = 0;
+  private systemBarApplyVersion: number = 0;
 
-      statusBarColor: this.colors.bgColorOperate,
+  setStatusBarColorResolver(resolver?: () => string): void {
+    this.statusBarColorResolver = resolver;
+    this.settingStatusBarAuto();
+  }
+
+  setNavigationBarColorResolver(resolver?: () => string): void {
+    this.navigationBarColorResolver = resolver;
+    this.settingStatusBarAuto();
+  }
+
+  setSystemBarColorResolvers(resolver?: () => string): void {
+    this.statusBarColorResolver = resolver;
+    this.navigationBarColorResolver = resolver;
+    this.settingStatusBarAuto();
+  }
+
+  pushStatusBarOverlay(resolver: () => string, navigationResolver?: () => string): number {
+    this.statusBarOverlaySeed++;
+    this.statusBarOverlays.push(new StatusBarOverlay(this.statusBarOverlaySeed, resolver, navigationResolver));
+    this.settingStatusBarAuto();
+    return this.statusBarOverlaySeed;
+  }
+
+  popStatusBarOverlay(id: number): void {
+    const index = this.statusBarOverlays.findIndex((item: StatusBarOverlay): boolean => item.id === id);
+    if (index < 0) {
+      return;
+    }
+    this.statusBarOverlays.splice(index, 1);
+    this.settingStatusBarAuto();
+  }
+
+  private resolveStatusBarColor(): string {
+    if (this.statusBarOverlays.length > 0) {
+      return this.statusBarOverlays[this.statusBarOverlays.length - 1].resolver();
+    }
+    return this.statusBarColorResolver ? this.statusBarColorResolver() : this.colors.bgColorTopBar;
+  }
+
+  settingStatusBarAuto() {
+    const statusColor = this.resolveStatusBarColor();
+    const topOverlay = this.statusBarOverlays.length > 0 ?
+      this.statusBarOverlays[this.statusBarOverlays.length - 1] : undefined;
+    let navigationResolver = topOverlay?.navigationResolver;
+    if (!navigationResolver) {
+      navigationResolver = this.navigationBarColorResolver;
+    }
+    const navigationColor = navigationResolver ? navigationResolver() : this.colors.bgColorBottomBar;
+    const windowColor = navigationResolver ? navigationColor : statusColor;
+    this.settingStatusBarWithWindowColor({
+      statusBarColor: statusColor,
       statusBarContentColor: this.colors.textColorPrimary,
       navigationBarContentColor: this.colors.textColorPrimary,
-      navigationBarColor: this.colors.bgColorOperate,
-    })
+      navigationBarColor: navigationColor,
+    }, windowColor)
   }
 
 
   settingStatusBar(config: window.SystemBarProperties) {
+    this.settingStatusBarWithWindowColor(config, this.colors.bgColorTopBar);
+  }
+
+  private settingStatusBarWithWindowColor(config: window.SystemBarProperties, windowColor: string) {
+    this.systemBarApplyVersion++;
+    const version = this.systemBarApplyVersion;
     this.getWindowStage()
       .then((windowStage: window.Window) => {
+        if (version !== this.systemBarApplyVersion) {
+          return;
+        }
         windowStage.setWindowSystemBarProperties(config)
-        windowStage.setWindowBackgroundColor(this.colors.bgColorOperate);
+        windowStage.setWindowBackgroundColor(windowColor);
       })
   }
 
@@ -305,7 +389,6 @@ export class ThemeState {
     const lightPalette = ThemeColorGenerator.generateColorPalette(hexColor, 'light');
     const darkPalette = ThemeColorGenerator.generateColorPalette(hexColor, 'dark');
 
-    const themeLight1 = lightPalette[0];
     const themeLight2 = lightPalette[1];
     const themeLight5 = lightPalette[4];
     const themeLight6 = lightPalette[5];
@@ -327,24 +410,20 @@ export class ThemeState {
     }
 
 
-    customScheme.textColorLink = isLight ? themeLight6 : themeDark6;
-    customScheme.textColorLinkHover = isLight ? themeLight5 : themeDark5;
-    customScheme.textColorLinkActive = isLight ? themeLight7 : themeDark7;
-    customScheme.textColorLinkDisabled = isLight ? themeLight2 : themeDark2;
-    customScheme.bgColorBubbleOwn = isLight ? themeLight2 : themeDark7;
-    customScheme.bgColorAvatar = isLight ? themeLight2 : themeDark7;
-    customScheme.listColorFocused = isLight ? themeLight1 : themeDark2;
+    // 微信风格的三种颜色角色：
+    // - 品牌色（按钮、开关、勾选、滑块、Tab 选中）跟随主色色板；
+    // - 自己的气泡保持微信气泡的明度与鲜艳度，色相取主色（预设手调值或推算）；
+    // - 中性色（链接 #576B95、头像底色、列表/下拉选中、Toast）保持微信值，不随主色变化。
+    customScheme.bgColorBubbleOwn = ThemeColorPresets.ownBubbleHex(hexColor, isLight);
     customScheme.buttonColorPrimaryDefault = isLight ? themeLight6 : themeDark6;
     customScheme.buttonColorPrimaryHover = isLight ? themeLight5 : themeDark5;
     customScheme.buttonColorPrimaryActive = isLight ? themeLight7 : themeDark7;
     customScheme.buttonColorPrimaryDisabled = isLight ? themeLight2 : themeDark2;
-    customScheme.dropdownColorActive = isLight ? themeLight1 : themeDark2;
     customScheme.checkboxColorSelected = isLight ? themeLight6 : themeDark5;
-    customScheme.toastColorDefault = isLight ? themeLight1 : themeDark2;
     customScheme.tagColorLevel2 = baseScheme.tagColorLevel2;
     customScheme.switchColorOn = isLight ? themeLight6 : themeDark5;
     customScheme.sliderColorFilled = isLight ? themeLight6 : themeDark5;
-    customScheme.tabColorSelected = isLight ? themeLight2 : themeDark5;
+    customScheme.tabColorSelected = isLight ? themeLight6 : themeDark6;
     return customScheme;
   }
 

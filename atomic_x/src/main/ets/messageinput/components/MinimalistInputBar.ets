@@ -2,6 +2,10 @@ import { ThemeState, EventBus } from '../../basecomponent/Index';
 import { EmojiItem, EmojiDataManager } from '../../emojipicker/Index';
 import { MessageInputConfigProtocol } from '../config/MessageInputConfig';
 
+// Inline emoji in the input field: same size as in the text bubble (WeChat on-device proportions),
+// padding-cropped artwork from EmojiDataManager.getInlineEmojiImageResource.
+const INPUT_INLINE_EMOJI_SIZE: number = 22;
+
 interface VoiceTouchPoint {
   x: number;
   y: number;
@@ -493,11 +497,11 @@ export struct MinimalistInputBar {
         currentOffset += segment.content.length;
       } else if (segment.type === 'emoji' && segment.imageFile) {
         // Insert emoji as image
-        const emojiResource = EmojiDataManager.getEmojiImageResource(segment.imageFile);
+        const emojiResource = EmojiDataManager.getInlineEmojiImageResource(segment.imageFile);
         this.richEditorController.addImageSpan(emojiResource, {
           offset: currentOffset,
           imageStyle: {
-            size: [20, 20],
+            size: [INPUT_INLINE_EMOJI_SIZE, INPUT_INLINE_EMOJI_SIZE],
             verticalAlign: ImageSpanAlignment.CENTER,
             objectFit: ImageFit.Contain
           }

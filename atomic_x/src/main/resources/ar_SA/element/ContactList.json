@@ -201,6 +201,10 @@
       "value": "إضافة جهات اتصال"
     },
     {
+      "name": "already_is_friend",
+      "value": "\u200Fهذا الشخص صديقك بالفعل\u200F"
+    },
+    {
       "name": "my_user_id_label",
       "value": "معرف المستخدم الخاص بي: "
     },
@@ -483,6 +487,46 @@
     {
       "name": "create_group_failed",
       "value": "فشل في إنشاء المجموعة، رمز الخطأ: %s"
+    },
+    {
+      "name": "group_name_label",
+      "value": "اسم المجموعة"
+    },
+    {
+      "name": "group_id_field_label",
+      "value": "معرّف المجموعة"
+    },
+    {
+      "name": "group_id_optional_placeholder",
+      "value": "معرّف المجموعة (اختياري)"
+    },
+    {
+      "name": "group_id_prefix_invalid",
+      "value": "‏لا يمكن أن تبدأ بادئة معرف المجموعة بـ @TGS#‏"
+    },
+    {
+      "name": "community_id_prefix_invalid",
+      "value": "‏يجب أن تبدأ بادئة معرف المجتمع بـ @TGS#_‏"
+    },
+    {
+      "name": "group_type_label",
+      "value": "نوع المجموعة"
+    },
+    {
+      "name": "select_group_type_title",
+      "value": "اختر نوع المجموعة"
+    },
+    {
+      "name": "group_type_doc_prefix",
+      "value": "راجع "
+    },
+    {
+      "name": "group_type_doc_link",
+      "value": "وثائق المنتج"
+    },
+    {
+      "name": "create_button",
+      "value": "إنشاء"
     }
   ]
 }

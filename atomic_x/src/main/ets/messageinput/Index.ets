@@ -15,4 +15,5 @@ export {
   MessageInputConfigProtocol,
   ChatMessageInputConfig,
   MessageInputActionIDs,
+  MessageInputCustomAction,
 } from './config/MessageInputConfig';

@@ -172,6 +172,202 @@
     {
       "name": "setting_title",
       "value": "Setting"
+    },
+    {
+      "name": "demo_meeting_meeting",
+      "value": "Meeting"
+    },
+    {
+      "name": "demo_meeting_ended",
+      "value": "Meeting ended"
+    },
+    {
+      "name": "demo_meeting_join",
+      "value": "Join"
+    },
+    {
+      "name": "demo_meeting_joined",
+      "value": "Joined"
+    },
+    {
+      "name": "demo_meeting_quick_start",
+      "value": "Quick meeting"
+    },
+    {
+      "name": "demo_meeting_waiting",
+      "value": "Waiting for others"
+    },
+    {
+      "name": "demo_meeting_count_format",
+      "value": "%d in meeting"
+    },
+    {
+      "name": "demo_meeting_checking",
+      "value": "Checking meeting…"
+    },
+    {
+      "name": "demo_meeting_invitation_failed",
+      "value": "Invitation failed"
+    },
+    {
+      "name": "demo_meeting_starting",
+      "value": "Starting…"
+    },
+    {
+      "name": "demo_meeting_joining",
+      "value": "Joining…"
+    },
+    {
+      "name": "demo_meeting_ended_format",
+      "value": "%s has ended"
+    },
+    {
+      "name": "demo_meeting_invalid",
+      "value": "Invalid meeting invitation"
+    },
+    {
+      "name": "demo_meeting_count_unavailable",
+      "value": "Participant count unavailable"
+    },
+    {
+      "name": "demo_meeting_query_failed",
+      "value": "Unable to check status. Try again."
+    },
+    {
+      "name": "demo_meeting_retry",
+      "value": "Retry"
+    },
+    {
+      "name": "demo_meeting_call_incoming",
+      "value": "You have a meeting invitation"
+    },
+    {
+      "name": "demo_meeting_call_inviter_format",
+      "value": "%s invited you to a meeting"
+    },
+    {
+      "name": "demo_meeting_call_host_format",
+      "value": "Host: %s"
+    },
+    {
+      "name": "demo_meeting_call_slide",
+      "value": "Slide to join"
+    },
+    {
+      "name": "demo_meeting_call_decline",
+      "value": "Not now"
+    },
+    {
+      "name": "demo_meeting_invite",
+      "value": "Invite"
+    },
+    {
+      "name": "demo_meeting_return_meeting",
+      "value": "Return to meeting"
+    },
+    {
+      "name": "demo_meeting_confirm_description",
+      "value": "A meeting invitation will also be sent to this chat"
+    },
+    {
+      "name": "demo_meeting_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "demo_meeting_start",
+      "value": "Start a quick meeting"
+    },
+    {
+      "name": "demo_meeting_group_people",
+      "value": "Group members"
+    },
+    {
+      "name": "demo_meeting_other_contacts",
+      "value": "Other contacts"
+    },
+    {
+      "name": "demo_meeting_search_loaded",
+      "value": "Search loaded members or contacts"
+    },
+    {
+      "name": "demo_meeting_search_participants",
+      "value": "Search participants"
+    },
+    {
+      "name": "demo_meeting_recent_contacts",
+      "value": "Recent contacts"
+    },
+    {
+      "name": "demo_meeting_select_all_format",
+      "value": "Select all (%d)"
+    },
+    {
+      "name": "demo_meeting_select_all_loaded_format",
+      "value": "Select loaded (%d)"
+    },
+    {
+      "name": "demo_meeting_confirm_selection_format",
+      "value": "Confirm (%d)"
+    },
+    {
+      "name": "demo_meeting_empty_participants",
+      "value": "No members or contacts to display"
+    },
+    {
+      "name": "demo_meeting_limit_format",
+      "value": "Invite up to %d people at a time. You can invite more later."
+    },
+    {
+      "name": "demo_meeting_partial_failure_format",
+      "value": "%d invitations failed. Please retry."
+    },
+    {
+      "name": "demo_meeting_sending",
+      "value": "Sending"
+    },
+    {
+      "name": "demo_meeting_title_format",
+      "value": "%s\\'s quick meeting"
+    },
+    {
+      "name": "demo_meeting_login_required",
+      "value": "Sign in to use meetings"
+    },
+    {
+      "name": "demo_meeting_login_info_loading",
+      "value": "Your sign-in details are loading. Please try again shortly."
+    },
+    {
+      "name": "demo_meeting_busy",
+      "value": "A call or meeting is active. End it before starting another."
+    },
+    {
+      "name": "demo_meeting_start_failed",
+      "value": "Unable to create the meeting. Please start again."
+    },
+    {
+      "name": "demo_meeting_still_in_meeting",
+      "value": "You are still in the meeting. Return and try leaving again."
+    },
+    {
+      "name": "demo_meeting_meeting_created",
+      "value": "Your meeting has not started. Retry sending the invitation, or cancel."
+    },
+    {
+      "name": "demo_meeting_select_participants",
+      "value": "Select participants"
+    },
+    {
+      "name": "demo_meeting_load_more",
+      "value": "Load more / retry"
+    },
+    {
+      "name": "demo_meeting_running",
+      "value": "In progress"
+    },
+    {
+      "name": "demo_meeting_minimize",
+      "value": "Minimize"
     }
   ]
 } 

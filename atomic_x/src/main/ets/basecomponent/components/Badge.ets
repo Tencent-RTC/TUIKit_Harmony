@@ -14,16 +14,16 @@ export struct BadgeControl {
       
       Row() {
       }
-      .width(8)
-      .height(8)
+      .width(10)
+      .height(10)
       .backgroundColor(this.themeState.colors.textColorError)
-      .borderRadius(4) 
+      .borderRadius(5)
     } else {
       
       Text(this.text)
-        .height(16)
+        .height(18)
         .backgroundColor(this.themeState.colors.textColorError)
-        .borderRadius(8)
+        .borderRadius(9)
         .padding({
           left: 5,
           right: 5
@@ -32,9 +32,8 @@ export struct BadgeControl {
         .textAlign(TextAlign.Center)
         .maxLines(1)
         .fontSize(12)
-        .fontWeight(FontWeight.Bold)
         .constraintSize({
-          minWidth: 16
+          minWidth: 18
         })
     }
   }

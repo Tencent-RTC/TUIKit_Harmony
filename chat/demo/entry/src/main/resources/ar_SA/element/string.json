@@ -53,6 +53,10 @@
       "value": "تسجيل الخروج"
     },
     {
+      "name": "demo_logout_confirm_message",
+      "value": "لن يؤدي تسجيل الخروج إلى حذف أي سجل. يمكنك الاستمرار في استخدام هذا الحساب عند تسجيل الدخول في المرة القادمة."
+    },
+    {
       "name": "demo_switch_language_button_name",
       "value": "تغيير اللغة"
     },
@@ -217,6 +221,10 @@
       "value": "تفاصيل الملف الشخصي"
     },
     {
+      "name": "profile_avatar",
+      "value": "الصورة الرمزية"
+    },
+    {
       "name": "profile_account",
       "value": "الحساب"
     },
@@ -359,6 +367,10 @@
     {
       "name": "relogin_button",
       "value": "إعادة تسجيل الدخول"
+    },
+    {
+      "name": "demo_clear_all_unread_success",
+      "value": "تم مسح كل الرسائل غير المقروءة"
     }
   ]
 }

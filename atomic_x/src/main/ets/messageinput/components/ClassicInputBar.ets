@@ -1,11 +1,21 @@
 import { ThemeState, EventBus } from '../../basecomponent/Index';
+import { LengthMetrics } from '@kit.ArkUI';
 import { inputMethod } from '@kit.IMEKit';
 import emitter from '@ohos.events.emitter';
-import { EmojiItem, EmojiPicker, EmojiDataManager, EmojiGroup, Emoji } from '../../emojipicker/Index';
+import { EmojiItem, EmojiPicker, EmojiDataManager, EmojiTextSegment, EmojiGroup, Emoji } from '../../emojipicker/Index';
 import { MessageInputConfigProtocol, ExpandPanelType } from '../config/MessageInputConfig';
 import { MenuItem } from './MessageInputMoreDialog';
 
 let classicInputBarSeed: number = 0;
+
+// More panel (02-16): 28 icon centered in a metrics.morePanelItemSize (64) rounded square, 8 between
+// square and 12pt label, 8 top/bottom and 16 start/end padding so 2 rows x 4 columns fit the panel.
+const MORE_PANEL_ICON_SIZE: number = 28;
+const MORE_PANEL_LABEL_GAP: number = 8;
+const MORE_PANEL_LABEL_HEIGHT: number = 17;
+const MORE_PANEL_ROWS_GAP: number = 12;
+const MORE_PANEL_PADDING_V: number = 8;
+const MORE_PANEL_PADDING_H: number = 16;
 
 interface VoiceTouchPoint {
   x: number;
@@ -27,8 +37,10 @@ export interface ClassicInputBarCallbacks {
   onInputChange?: () => void;
   onAtTrigger?: (cursorPosition: number) => void;
   onActionItemClick?: (menuItem: MenuItem) => void;
+  onMorePanelExpand?: () => void;
   onDidChange?: (rangeBefore: TextRange, rangeAfter: TextRange) => boolean;
   onChatbotStop?: () => void;
+  onClearQuote?: () => void;
 }
 
 /**
@@ -73,6 +85,9 @@ export struct ClassicInputBar {
 
   // Chatbot streaming state: replaces the plus button with a stop-answer button
   @Prop isChatbotActive: boolean = false;
+  @Prop @Watch('onQuotedMessageStateChange') hasQuotedMessage: boolean = false;
+  @Prop quotedSenderPrefix: string = '';
+  @Prop quotedContentText: string = '';
   
   // Internal state
   @State private isVoiceMode: boolean = false; // Voice input mode vs text input mode
@@ -82,6 +97,12 @@ export struct ClassicInputBar {
   // Entries whose red dot the user already consumed during this session, so the
   // dot stays gone even before the host persists it.
   @State private dismissedRedDotIds: string[] = [];
+  @State private quoteLeadingMargin: number = 12;
+  @State private quoteTrailingMargin: number = 12;
+  private toolbarRowWidth: number = 0;
+  private toolbarRowGlobalX: number = 0;
+  private inputBoxWidth: number = 0;
+  private inputBoxGlobalX: number = 0;
   
   private readonly inputBarInstanceId: number = classicInputBarSeed++;
   private hiddenButtonId: string = `classicHiddenFocusButton_${this.inputBarInstanceId}`;
@@ -94,15 +115,15 @@ export struct ClassicInputBar {
   private readonly longPressDuration: number = 300;
   
   // Classic style dimensions aligned with the Android message input toolbar.
-  private readonly buttonSize: number = 28;
-  private readonly inputHeight: number = 32;
+  private readonly buttonSize: number = 30;
+  private readonly inputHeight: number = 40;
   private readonly inputBorderRadius: number = 4;
   private readonly panelHeight: number = 280; // Original height for panels (used by keyboard placeholder)
   private readonly emojiPanelHeight: number = 240; // Height for emoji panel (more compact)
-  private readonly actionPanelHeight: number = 240; // Height for action panel (more compact)
   private readonly itemsPerPage: number = 8; // 4 columns x 2 rows
 
   aboutToAppear() {
+    this.initDefaultQuoteMargins();
     // Check initial input content
     this.checkInputContent();
     
@@ -200,6 +221,22 @@ export struct ClassicInputBar {
               this.callbacks.onChatbotStop();
             }
           })
+        } else if (!this.isVoiceMode && this.hasInputContent) {
+          Button() {
+            Image($rawfile('messageinput/classic/send_icon.svg'))
+              .width(this.buttonSize)
+              .height(this.buttonSize)
+              .fillColor(this.themeState.colors.textColorButton)
+          }
+          .width(this.buttonSize)
+          .height(this.buttonSize)
+          .backgroundColor(this.themeState.colors.buttonColorPrimaryDefault)
+          .borderRadius(this.buttonSize / 2)
+          .onClick(() => {
+            if (this.callbacks.onSend) {
+              this.callbacks.onSend();
+            }
+          })
         } else if (this.effectiveConfig.isShowPlusButton) {
           Stack() {
             Button() {
@@ -230,8 +267,17 @@ export struct ClassicInputBar {
       }
       .width('100%')
       .constraintSize({ minHeight: 56 })
-      .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+      .backgroundColor(this.themeState.colors.bgColorBottomBar)
+      .onAreaChange((_oldValue: Area, newValue: Area) => {
+        this.toolbarRowWidth = Number(newValue.width);
+        this.toolbarRowGlobalX = Number(newValue.globalPosition.x);
+        this.updateQuoteMargins();
+      })
+
+      if (this.hasQuotedMessage) {
+        this.buildQuotePreviewBar()
+      }
 
       // Hidden button for keyboard dismiss
       Button()
@@ -261,7 +307,7 @@ export struct ClassicInputBar {
       }
     }
     .width('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .backgroundColor(this.themeState.colors.bgColorBottomBar)
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 
@@ -345,7 +391,7 @@ export struct ClassicInputBar {
           }
           const panelOpen = this.expandPanelType !== 'none';
           const panelHeight = this.expandPanelType === 'emoji' ?
-            this.emojiPanelHeight : this.actionPanelHeight;
+            this.emojiPanelHeight : this.getActionPanelHeight();
           const targetPlaceholderHeight = this.lastKeyboardHeight > 0 ?
             this.lastKeyboardHeight : (panelOpen ? panelHeight : 0);
           if (!this.showKeyboardPlaceholder && targetPlaceholderHeight > 0) {
@@ -451,6 +497,108 @@ export struct ClassicInputBar {
     .alignItems(VerticalAlign.Center)
     .backgroundColor(this.themeState.colors.bgColorInput)
     .borderRadius(this.inputBorderRadius)
+    .onAreaChange((_oldValue: Area, newValue: Area) => {
+      this.inputBoxWidth = Number(newValue.width);
+      this.inputBoxGlobalX = Number(newValue.globalPosition.x);
+      this.updateQuoteMargins();
+    })
+  }
+
+  @Builder
+  private buildQuotePreviewBar() {
+    Row() {
+      Row() {
+        Text() {
+          if (this.quotedSenderPrefix.length > 0) {
+            Span(this.quotedSenderPrefix)
+          }
+          ForEach(EmojiDataManager.parseEmojiText(this.quotedContentText),
+            (segment: EmojiTextSegment, index: number) => {
+              if (segment.type === 'text') {
+                Span(segment.content)
+              } else if (segment.type === 'emoji' && segment.imageFile) {
+                ImageSpan(EmojiDataManager.getEmojiImageResource(segment.imageFile))
+                  .width(16)
+                  .height(16)
+                  .objectFit(ImageFit.Contain)
+                  .verticalAlign(ImageSpanAlignment.CENTER)
+              }
+            },
+            (segment: EmojiTextSegment, index: number) => `quote_preview_${segment.type}_${index}_${segment.content}`)
+        }
+        .fontSize(this.themeState.fonts.fontTip.size)
+        .fontColor(this.themeState.colors.textColorSecondary)
+        .layoutWeight(1)
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .padding({ top: 6, bottom: 6 })
+
+        Stack() {
+          Image($rawfile('messageinput/quote_close_icon.svg'))
+            .width(16)
+            .height(16)
+            .fillColor(this.themeState.colors.textColorButton)
+        }
+        .width(16)
+        .height(16)
+        .borderRadius(8)
+        .backgroundColor(this.themeState.colors.textColorTertiary)
+        .alignContent(Alignment.Center)
+        .margin({ start: LengthMetrics.vp(8) })
+        .responseRegion({ x: -8, y: -8, width: 32, height: 32 })
+        .onClick(() => {
+          this.callbacks.onClearQuote?.();
+        })
+      }
+      .width('100%')
+      .constraintSize({ minHeight: 32 })
+      .alignItems(VerticalAlign.Center)
+      .padding({ left: 8, right: 8 })
+      .borderRadius(this.themeState.metrics.chatBubbleRadius)
+      .backgroundColor(this.themeState.colors.bgColorTagMask)
+    }
+    .width('100%')
+    .padding({ left: this.quoteLeadingMargin, right: this.quoteTrailingMargin, bottom: 8 })
+    .backgroundColor(this.themeState.colors.bgColorBottomBar)
+  }
+
+  private onQuotedMessageStateChange(): void {
+    if (this.hasQuotedMessage && this.isVoiceMode) {
+      this.isVoiceMode = false;
+    }
+  }
+
+  private initDefaultQuoteMargins(): void {
+    const horizontalPadding = 12;
+    const itemGap = 8;
+    let leading = horizontalPadding;
+    if (this.effectiveConfig.isShowAudioRecorder) {
+      leading += this.buttonSize + itemGap;
+    }
+    let trailing = horizontalPadding;
+    if (this.effectiveConfig.isShowEmojiButton) {
+      trailing += this.buttonSize + itemGap;
+    }
+    if (this.isChatbotActive || this.effectiveConfig.isShowPlusButton) {
+      trailing += this.buttonSize + itemGap;
+    }
+    this.quoteLeadingMargin = leading;
+    this.quoteTrailingMargin = trailing;
+  }
+
+  private updateQuoteMargins(): void {
+    if (this.toolbarRowWidth <= 0 || this.inputBoxWidth <= 0) {
+      return;
+    }
+    const left = Math.max(0, this.inputBoxGlobalX - this.toolbarRowGlobalX);
+    const right = Math.max(0,
+      (this.toolbarRowGlobalX + this.toolbarRowWidth) - (this.inputBoxGlobalX + this.inputBoxWidth));
+    if (Math.abs(left - this.quoteLeadingMargin) > 0.5) {
+      this.quoteLeadingMargin = left;
+    }
+    if (Math.abs(right - this.quoteTrailingMargin) > 0.5) {
+      this.quoteTrailingMargin = right;
+    }
   }
 
   @Builder
@@ -469,6 +617,11 @@ export struct ClassicInputBar {
     .borderRadius(this.inputBorderRadius)
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)
+    .onAreaChange((_oldValue: Area, newValue: Area) => {
+      this.inputBoxWidth = Number(newValue.width);
+      this.inputBoxGlobalX = Number(newValue.globalPosition.x);
+      this.updateQuoteMargins();
+    })
     .onTouch((event: TouchEvent) => {
       if (event.type === TouchType.Down) {
         console.log('[ClassicInputBar] Press to speak - touch down');
@@ -521,7 +674,7 @@ export struct ClassicInputBar {
     }
     .width('100%')
     .height(this.emojiPanelHeight)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .backgroundColor(this.themeState.colors.bgColorBottomBar)
     .transition({
       type: TransitionType.Insert,
       opacity: 1,
@@ -540,16 +693,17 @@ export struct ClassicInputBar {
             Grid() {
               ForEach(pageItems, (item: MenuItem) => {
                 GridItem() {
-                  Column({ space: 4 }) {
+                  Column({ space: MORE_PANEL_LABEL_GAP }) {
                     Stack() {
                       Row() {
                         Image(item.icon)
-                          .width(28)
-                          .height(28)
+                          .width(MORE_PANEL_ICON_SIZE)
+                          .height(MORE_PANEL_ICON_SIZE)
+                          .objectFit(ImageFit.Contain)
                           .fillColor(this.themeState.colors.textColorPrimary)
                       }
-                      .width(56)
-                      .height(56)
+                      .width(this.themeState.metrics.morePanelItemSize)
+                      .height(this.themeState.metrics.morePanelItemSize)
                       .backgroundColor(this.themeState.colors.bgColorInput)
                       .borderRadius(12)
                       .justifyContent(FlexAlign.Center)
@@ -565,7 +719,7 @@ export struct ClassicInputBar {
                     .alignContent(Alignment.TopEnd)
 
                     Text(item.text)
-                      .fontSize(12)
+                      .fontSize(this.themeState.fonts.fontCaption.size)
                       .fontColor(this.themeState.colors.textColorSecondary)
                       .maxLines(1)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -582,21 +736,21 @@ export struct ClassicInputBar {
                     this.expandPanelType = 'none';
                   })
                 }
-                .height(84)
+                .height(this.getMorePanelCellHeight())
               })
             }
           .columnsTemplate('1fr 1fr 1fr 1fr')
             .rowsTemplate('auto auto')
-            .rowsGap(12)
+            .rowsGap(MORE_PANEL_ROWS_GAP)
             .columnsGap(8)
             .width('100%')
-            .height(84 * 2 + 12)
-            .padding({ left: 12, right: 12 })
+            .height(this.getMorePanelCellHeight() * 2 + MORE_PANEL_ROWS_GAP)
+            .padding({ left: MORE_PANEL_PADDING_H, right: MORE_PANEL_PADDING_H })
           }
           .width('100%')
           .height('100%')
           .justifyContent(FlexAlign.Start)
-          .padding({ top: 24, bottom: 12 })
+          .padding({ top: MORE_PANEL_PADDING_V, bottom: MORE_PANEL_PADDING_V })
         })
       }
       .indicator(
@@ -618,11 +772,11 @@ export struct ClassicInputBar {
       )
       .loop(false)
       .width('100%')
-      .height(this.actionPanelHeight) // Full height so indicator sits at the bottom of the panel
+      .height(this.getActionPanelHeight()) // Full height so indicator sits at the bottom of the panel
     }
     .width('100%')
-    .height(this.actionPanelHeight)
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .height(this.getActionPanelHeight())
+    .backgroundColor(this.themeState.colors.bgColorBottomBar)
     .transition({
       type: TransitionType.Insert,
       opacity: 1,
@@ -717,7 +871,7 @@ export struct ClassicInputBar {
         this.textInputFocusEnabled = true;
         this.inputFocused = true;
         this.keyboardPlaceholderFallbackHeight =
-          this.lastKeyboardHeight > 0 ? this.lastKeyboardHeight : this.actionPanelHeight;
+          this.lastKeyboardHeight > 0 ? this.lastKeyboardHeight : this.getActionPanelHeight();
         this.showKeyboardPlaceholder = true;
       });
       this.schedulePanelFocus();
@@ -732,6 +886,7 @@ export struct ClassicInputBar {
         this.expandPanelType = 'action';
         this.isVoiceMode = false;
       });
+      this.callbacks.onMorePanelExpand?.();
       const focusEventData: Record<string, Object> = {};
       focusEventData['source'] = 'ClassicInputBar';
       focusEventData['event'] = 'onInputFocus';
@@ -847,6 +1002,15 @@ export struct ClassicInputBar {
       }
     }
     this.hasInputContent = hasContent;
+  }
+
+  private getMorePanelCellHeight(): number {
+    return this.themeState.metrics.morePanelItemSize + MORE_PANEL_LABEL_GAP + MORE_PANEL_LABEL_HEIGHT;
+  }
+
+  private getActionPanelHeight(): number {
+    const contentHeight = MORE_PANEL_PADDING_V * 2 + this.getMorePanelCellHeight() * 2 + MORE_PANEL_ROWS_GAP;
+    return this.getActionPages().length > 1 ? contentHeight + 10 : contentHeight;
   }
 
   // Split action menu items into pages (8 items per page)

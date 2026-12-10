@@ -146,6 +146,19 @@ export struct ImageViewerWidget {
         .width('100%')
         .height('100%')
       }
+
+      Text('✕')
+        .fontSize(22)
+        .fontColor(Color.White)
+        .width(44)
+        .height(44)
+        .textAlign(TextAlign.Center)
+        .position({ x: 8, y: 48 })
+        .onClick(() => {
+          if (this.onClose) {
+            this.onClose();
+          }
+        })
     }
     .width('100%')
     .height('100%')

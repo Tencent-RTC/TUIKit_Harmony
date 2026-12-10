@@ -5,6 +5,7 @@ import router from '@ohos.router';
 import { MMKV } from '@tencent/mmkv';
 import { ImageSizeUtil, ThemeState, Log, Toast, ContextProvider } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
 import DemoConstants from '../utils/DemoConstants';
+import { LoginSession } from '../utils/LoginSession';
 import { WelcomeMessageSender } from '../utils/WelcomeMessageSender';
 import { TIMPushInterfaces } from '../push/TIMPushInterfaces';
 import { common } from '@kit.AbilityKit';
@@ -44,6 +45,10 @@ struct DevLoginPage {
     if (userID && userID.length > 0) {
       this.userID = userID;
     }
+  }
+
+  onPageShow() {
+    this.themeState.setSystemBarColorResolvers(undefined);
   }
 
   build() {
@@ -107,6 +112,7 @@ struct DevLoginPage {
       this.mmkv?.encodeString(DemoConstants.LOGIN_USER_ID, userID);
       this.mmkv?.encodeString(DemoConstants.LOGIN_USER_SIG, userSig);
       this.mmkv?.encodeBool(DemoConstants.AUTO_LOGIN, true);
+      LoginSession.saveSdkAppId(SDKAPPID);
       const handler = new DevLoginCompletionHandler(this, userID, userSig);
       LoginStore.shared().login(SDKAPPID, userID, userSig, getContext())
         .then(() => {

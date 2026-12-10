@@ -38,7 +38,7 @@
     },
     {
       "name": "demo_profile_signature_label",
-      "value": "个性签名："
+      "value": "签名："
     },
     {
       "name": "demo_dev_login_user_name",
@@ -53,12 +53,16 @@
       "value": "退出登录"
     },
     {
+      "name": "demo_logout_confirm_message",
+      "value": "退出后不会删除任何历史数据，下次登录依然可以使用本账号。"
+    },
+    {
       "name": "demo_switch_language_button_name",
-      "value": "切换语言"
+      "value": "语言"
     },
     {
       "name": "demo_about_button_name",
-      "value": "关于"
+      "value": "关于腾讯云.IM"
     },
     {
       "name": "chat_title",
@@ -94,11 +98,11 @@
     },
     {
       "name": "theme_light",
-      "value": "明亮"
+      "value": "浅色"
     },
     {
       "name": "theme_dark",
-      "value": "暗黑"
+      "value": "深色"
     },
     {
       "name": "theme_system",
@@ -162,7 +166,7 @@
     },
     {
       "name": "add_group_chat",
-      "value": "添加群聊"
+      "value": "添加群组"
     },
     {
       "name": "add_contacts",
@@ -174,7 +178,7 @@
     },
     {
       "name": "start_conversation",
-      "value": "发起会话"
+      "value": "发起单聊"
     },
     {
       "name": "create_group_chat",
@@ -214,7 +218,11 @@
     },
     {
       "name": "profile_details",
-      "value": "详情"
+      "value": "个人信息"
+    },
+    {
+      "name": "profile_avatar",
+      "value": "头像"
     },
     {
       "name": "profile_account",
@@ -226,7 +234,7 @@
     },
     {
       "name": "profile_signature",
-      "value": "签名"
+      "value": "个性签名"
     },
     {
       "name": "profile_gender",
@@ -363,7 +371,246 @@
     {
       "name": "relogin_button",
       "value": "重新登录"
+    },
+    {
+      "name": "demo_login_title",
+      "value": "腾讯云即时通信IM"
+    },
+    {
+      "name": "demo_login_subtitle",
+      "value": "欢迎使用本 APP 体验腾讯云 IM 产品服务"
+    },
+    {
+      "name": "demo_login_country",
+      "value": "国家/地区"
+    },
+    {
+      "name": "demo_login_country_china",
+      "value": "中国大陆"
+    },
+    {
+      "name": "demo_login_phone",
+      "value": "手机号"
+    },
+    {
+      "name": "demo_login_phone_hint",
+      "value": "请输入手机号"
+    },
+    {
+      "name": "demo_login_verify_code",
+      "value": "验证码"
+    },
+    {
+      "name": "demo_login_verify_code_hint",
+      "value": "请输入验证码"
+    },
+    {
+      "name": "demo_login_get_verify_code",
+      "value": "获取验证码"
+    },
+    {
+      "name": "demo_login_send_verify_code",
+      "value": "验证码已发送"
+    },
+    {
+      "name": "demo_ai_quick_question_1",
+      "value": "UserSig 提示过期怎么排查？"
+    },
+    {
+      "name": "demo_ai_quick_question_2",
+      "value": "ExpireTime 设多久合适？"
+    },
+    {
+      "name": "demo_ai_quick_question_3",
+      "value": "群消息收不到是什么原因？"
+    },
+    {
+      "name": "demo_ai_quick_question_4",
+      "value": "消息漫游怎么配置？"
+    },
+    {
+      "name": "demo_login_resend_seconds",
+      "value": "%s 秒"
+    },
+    {
+      "name": "demo_login_developer",
+      "value": "开发者登录"
+    },
+    {
+      "name": "demo_login_website",
+      "value": "访问官网"
+    },
+    {
+      "name": "demo_privacy_intro",
+      "value": "欢迎使用腾讯云即时通信 IM，为保护您的个人信息安全，我们更新了《隐私政策》，主要完善了收集用户信息的具体内容和目的、增加了第三方SDK使用等方面的内容。"
+    },
+    {
+      "name": "demo_privacy_click",
+      "value": "请您点击 "
+    },
+    {
+      "name": "demo_privacy_user_agreement",
+      "value": "《用户协议》"
+    },
+    {
+      "name": "demo_privacy_summary",
+      "value": "《隐私政策摘要》"
+    },
+    {
+      "name": "demo_privacy_policy",
+      "value": "《隐私政策》"
+    },
+    {
+      "name": "demo_privacy_collection",
+      "value": "《个人信息收集清单》"
+    },
+    {
+      "name": "demo_privacy_and",
+      "value": "和"
+    },
+    {
+      "name": "demo_privacy_third_party",
+      "value": "《第三方信息共享清单》"
+    },
+    {
+      "name": "demo_privacy_outro",
+      "value": "并仔细阅读，如您同意以上内容，请点击“同意并继续”，开始使用我们的产品与服务！"
+    },
+    {
+      "name": "demo_privacy_agree",
+      "value": "同意并继续"
+    },
+    {
+      "name": "demo_privacy_disagree",
+      "value": "不同意，退出"
+    },
+    {
+      "name": "demo_about_app_name",
+      "value": "腾讯云即时通信IM"
+    },
+    {
+      "name": "demo_about_sdk_version",
+      "value": "SDK 版本"
+    },
+    {
+      "name": "demo_about_contact_us",
+      "value": "联系我们"
+    },
+    {
+      "name": "demo_about_privacy",
+      "value": "隐私条例"
+    },
+    {
+      "name": "demo_about_user_agreement",
+      "value": "用户协议"
+    },
+    {
+      "name": "demo_about_statement",
+      "value": "免责声明"
+    },
+    {
+      "name": "demo_about_statement_content",
+      "value": "腾讯云IM APP（“本产品”）是由腾讯云提供的一款测试产品，腾讯云享有本产品的著作权和所有权。本产品仅用于功能体验，不得用于任何商业用途。为配合相关部门监管要求，严禁在使用中有任何色情、辱骂、暴恐、涉政等违法内容传播。"
+    },
+    {
+      "name": "demo_about_confirm",
+      "value": "确定"
+    },
+    {
+      "name": "demo_about_personal_info",
+      "value": "个人信息收集清单"
+    },
+    {
+      "name": "demo_about_third_party",
+      "value": "第三方信息共享清单"
+    },
+    {
+      "name": "demo_about_cancel_account",
+      "value": "注销账户"
+    },
+    {
+      "name": "demo_cancel_account_tip",
+      "value": "注销后，您将无法使用当前账号，相关数据也将删除无法找回。当前账号ID:%s"
+    },
+    {
+      "name": "demo_cancel_account_confirm_title",
+      "value": "确认注销账号吗?"
+    },
+    {
+      "name": "demo_cancel_account_action",
+      "value": "注销"
+    },
+    {
+      "name": "demo_cancel_account_failed",
+      "value": "注销失败，当前账号未查到token或手机号，请使用手机号登录。"
+    },
+    {
+      "name": "demo_cancel_account_success",
+      "value": "已注销"
+    },
+    {
+      "name": "demo_theme_color_item",
+      "value": "主题颜色"
+    },
+    {
+      "name": "demo_theme_color_title",
+      "value": "选择主题颜色"
+    },
+    {
+      "name": "demo_theme_color_done",
+      "value": "完成"
+    },
+    {
+      "name": "demo_theme_color_red",
+      "value": "红色"
+    },
+    {
+      "name": "demo_theme_color_orange",
+      "value": "橙色"
+    },
+    {
+      "name": "demo_theme_color_yellow",
+      "value": "黄色"
+    },
+    {
+      "name": "demo_theme_color_green",
+      "value": "绿色"
+    },
+    {
+      "name": "demo_theme_color_blue",
+      "value": "蓝色"
+    },
+    {
+      "name": "demo_theme_color_purple",
+      "value": "紫色"
+    },
+    {
+      "name": "demo_theme_color_custom",
+      "value": "自定义"
+    },
+    {
+      "name": "demo_theme_color_custom_section",
+      "value": "自定义颜色"
+    },
+    {
+      "name": "demo_theme_color_hue",
+      "value": "色相"
+    },
+    {
+      "name": "demo_theme_color_saturation",
+      "value": "饱和度"
+    },
+    {
+      "name": "demo_theme_color_brightness",
+      "value": "亮度"
+    },
+    {
+      "name": "demo_theme_color_reset",
+      "value": "重置"
+    },
+    {
+      "name": "demo_clear_all_unread_success",
+      "value": "已清空全部未读消息"
     }
   ]
 }
- 

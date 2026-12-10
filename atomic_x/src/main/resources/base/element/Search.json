@@ -22,7 +22,9 @@
     { "name": "search_view_more_contacts", "value": "View more contacts" },
     { "name": "search_view_more_groups", "value": "View more groups" },
     { "name": "search_view_more_messages", "value": "View more messages" },
-    { "name": "search_related_messages_count", "value": "%s related messages" }
+    { "name": "search_related_messages_count", "value": "%s related messages" },
+    { "name": "search_user_id_label", "value": "User ID: " },
+    { "name": "search_keyword_related_records", "value": "“%s” related records: %s" }
   ]
 }
 

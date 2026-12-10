@@ -8,6 +8,7 @@ import { SearchGroupPage } from './SearchGroupPage';
 import { SearchMessageInAllConversationsPage } from './SearchMessageInAllConversationsPage';
 import { SearchMessageInOneConversationPage } from './SearchMessageInOneConversationPage';
 import { HighlightText } from '../components/HighlightText';
+import { SearchInputBar } from '../components/SearchInputBar';
 import { MessageUtils } from '../../messagelist/utils/MessageUtils';
 
 // Re-export SDK types for convenience
@@ -23,8 +24,8 @@ interface SearchCategoryInfo {
 
 @Component
 export struct SearchListPage {
-  private static readonly AVATAR_SIZE: number = 36;
-  private static readonly ITEM_HEIGHT: number = 58;
+  private static readonly AVATAR_SIZE: number = 40;
+  private static readonly ITEM_HEIGHT: number = 56;
   private static readonly SEARCH_BAR_HEIGHT: number = 56;
   private static readonly DIVIDER_HEIGHT: number = 0;
   private static readonly MAX_RESULTS_PER_CATEGORY: number = 3;
@@ -33,7 +34,6 @@ export struct SearchListPage {
   @StorageLink('LanguageState') languageState: LanguageState = LanguageState.getInstance();
   @State searchKeyword: string = '';
   @State showSearchResults: boolean = false;
-  @State searchHistory: string[] = [];
   @State showDetailView: boolean = false;
   @State detailViewType: SearchType = SearchType.FRIEND;
   @State showConversationDetail: boolean = false;
@@ -53,9 +53,12 @@ export struct SearchListPage {
   private searchTimer?: number;
   private searchSequence: number = 0;
 
+  private systemBarOverlayId: number = -1;
+
   aboutToAppear() {
     console.info('SearchListPage aboutToAppear');
-    this.loadSearchHistory();
+    this.systemBarOverlayId = this.themeState.pushStatusBarOverlay(
+      () => this.themeState.colors.bgColorOperate, () => this.themeState.colors.bgColorDefault);
     this.onRegisterBackHandler?.((): boolean => {
       if (this.showConversationDetail) {
         this.showConversationDetail = false;
@@ -71,6 +74,10 @@ export struct SearchListPage {
 
   aboutToDisappear() {
     console.info('SearchListPage aboutToDisappear');
+    if (this.systemBarOverlayId >= 0) {
+      this.themeState.popStatusBarOverlay(this.systemBarOverlayId);
+      this.systemBarOverlayId = -1;
+    }
     this.cancelDebounceSearch();
     this.searchSequence++;
   }
@@ -88,183 +95,42 @@ export struct SearchListPage {
 
         if (this.showSearchResults) {
           this.SearchResultsBuilder()
-        } else {
-          this.SearchHistoryBuilder()
         }
       }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .backgroundColor(this.themeState.colors.bgColorDefault)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 
   @Builder
   SearchBarBuilder() {
-    Row() {
-      if (this.showDetailView || this.showConversationDetail) {
-        BackButton({
-          leadingInset: 0,
-          buttonHeight: 44,
-          onBack: () => {
-            if (this.showConversationDetail) {
-              this.showConversationDetail = false;
-            } else if (this.showDetailView) {
-              this.showDetailView = false;
-            } else if (this.onBack) {
-              this.onBack();
-            } else {
-              router.back();
-            }
-          }
-        })
-      }
-
-      Row() {
-        Image($rawfile('search/search_icon.svg'))
-          .width(20)
-          .height(20)
-          .fillColor(this.themeState.colors.textColorSecondary)
-          .margin({ right: 2 })
-
-        TextInput({
-          placeholder: $r('app.string.search_search_placeholder'),
-          text: $$this.searchKeyword
-        })
-          .placeholderColor(this.themeState.colors.textColorTertiary)
-          .fontSize(16)
-          .fontColor(this.themeState.colors.textColorPrimary)
-          .backgroundColor(Color.Transparent)
-          .border({ width: 0 })
-          .layoutWeight(1)
-          .onChange((value: string) => {
-            this.handleSearchInputChange(value);
-          })
-          .onSubmit(() => {
-            this.cancelDebounceSearch();
-            this.performSearch();
-          })
-
-        Button() {
-          Image($rawfile('contactlist/contact_del.svg'))
-            .width(16)
-            .height(16)
-            .fillColor(this.themeState.colors.textColorSecondary)
+    SearchInputBar({
+      text: this.searchKeyword,
+      placeholder: $r('app.string.search_search_placeholder'),
+      topInset: this.topInset,
+      onTextChange: (value: string) => {
+        this.handleSearchInputChange(value);
+      },
+      onSubmit: () => {
+        this.cancelDebounceSearch();
+        this.performSearch();
+      },
+      onClear: () => {
+        this.cancelDebounceSearch();
+        this.searchSequence++;
+        this.searchKeyword = '';
+        this.clearSearch();
+      },
+      onCancel: () => {
+        if (this.onBack) {
+          this.onBack();
+        } else {
+          router.back();
         }
-        .type(ButtonType.Normal)
-        .backgroundColor(Color.Transparent)
-        .width(32)
-        .height(32)
-        .visibility(this.searchKeyword.length > 0 ? Visibility.Visible : Visibility.Hidden)
-        .onClick(() => {
-          this.cancelDebounceSearch();
-          this.searchSequence++;
-          this.searchKeyword = '';
-          this.clearSearch();
-        })
       }
-      .backgroundColor(this.themeState.colors.bgColorInput)
-      .borderRadius(20)
-      .padding({ left: 12, right: 8 })
-      .height(40)
-      .layoutWeight(1)
-      .margin({ left: 8 })
-
-      Text(this.showDetailView || this.showConversationDetail ? $r('app.string.search_back') :
-      $r('app.string.search_cancel'))
-        .fontSize(16)
-        .fontWeight(400)
-        .fontFamily('PingFang SC')
-        .fontColor('#1C66E5')
-        .margin({ left: 14, right: 16 })
-        .onClick(() => {
-          if (this.showConversationDetail) {
-            this.showConversationDetail = false;
-          } else if (this.showDetailView) {
-            this.showDetailView = false;
-          } else if (this.onBack) {
-            this.onBack();
-          } else {
-            router.back();
-          }
-        })
-    }
-    .width('100%')
-    .height(SearchListPage.SEARCH_BAR_HEIGHT)
-    .padding({ left: 8, right: 0 })
-    .margin({ top: this.topInset })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-  }
-
-  @Builder
-  SearchHistoryBuilder() {
-    Column() {
-      if (this.searchHistory.length > 0) {
-        List() {
-          ForEach(this.searchHistory, (item: string, index: number) => {
-            ListItem() {
-              Row() {
-                Image($rawfile('search/search_icon.svg'))
-                  .width(20)
-                  .height(20)
-                  .fillColor(this.themeState.colors.textColorSecondary)
-                  .margin({ right: 12 })
-
-                Text(item)
-                  .fontSize(16)
-                  .fontColor(this.themeState.colors.textColorPrimary)
-                  .layoutWeight(1)
-
-                Button() {
-                  Image($rawfile('contactlist/contact_del.svg'))
-                    .width(16)
-                    .height(16)
-                    .fillColor(this.themeState.colors.textColorSecondary)
-                }
-                .type(ButtonType.Normal)
-                .backgroundColor(Color.Transparent)
-                .width(32)
-                .height(32)
-                .onClick(() => {
-                  this.removeSearchHistory(index);
-                })
-              }
-              .width('100%')
-              .height(SearchListPage.ITEM_HEIGHT)
-              .padding({ left: 16, right: 16 })
-              .backgroundColor(this.themeState.colors.bgColorOperate)
-            }
-            .onClick(() => {
-              this.cancelDebounceSearch();
-              this.searchKeyword = item;
-              this.performSearch();
-            })
-          }, (item: string) => item)
-        }
-        .width('100%')
-        .layoutWeight(1)
-        .backgroundColor(this.themeState.colors.bgColorOperate)
-        .scrollBar(BarState.Off)
-      } else {
-        Column() {
-          Image($rawfile('search/empty_chat_icon.svg'))
-            .width(80)
-            .height(80)
-            .fillColor(this.themeState.colors.textColorSecondary)
-            .margin({ bottom: 16 })
-
-          Text($r('app.string.search_suggest_text'))
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorSecondary)
-            .textAlign(TextAlign.Center)
-        }
-        .width('100%')
-        .layoutWeight(1)
-        .justifyContent(FlexAlign.Center)
-        .backgroundColor(this.themeState.colors.bgColorOperate)
-      }
-    }
-    .width('100%')
-    .layoutWeight(1)
+    })
   }
 
   @Builder
@@ -294,6 +160,7 @@ export struct SearchListPage {
             ListItem() {
               this.CategoryHeaderBuilder(this.groupCategoryInfo)
             }
+            .margin({ top: this.friendCategoryInfo ? 8 : 0 })
 
             ListItem() {
               this.GroupListBuilder()
@@ -311,6 +178,7 @@ export struct SearchListPage {
             ListItem() {
               this.CategoryHeaderBuilder(this.messageCategoryInfo)
             }
+            .margin({ top: (this.friendCategoryInfo || this.groupCategoryInfo) ? 8 : 0 })
 
             ListItem() {
               this.MessageListBuilder()
@@ -325,24 +193,26 @@ export struct SearchListPage {
         }
         .width('100%')
         .layoutWeight(1)
-        .backgroundColor(this.themeState.colors.bgColorOperate)
+        .padding({ top: 4 })
+        .backgroundColor(this.themeState.colors.bgColorDefault)
         .scrollBar(BarState.Off)
       } else {
         Column() {
-          Image($rawfile('search/empty_chat_icon.svg'))
-            .width(80)
-            .height(80)
-            .fillColor(this.themeState.colors.textColorSecondary)
-            .margin({ bottom: 16 })
+          Image($rawfile('search/search_icon.svg'))
+            .width(56)
+            .height(56)
+            .fillColor(this.themeState.colors.textColorTertiary)
+            .margin({ bottom: 12 })
 
           Text($r('app.string.search_no_results'))
-            .fontSize(16)
-            .fontColor(this.themeState.colors.textColorSecondary)
+            .fontSize(15)
+            .fontColor(this.themeState.colors.textColorTertiary)
             .textAlign(TextAlign.Center)
         }
         .width('100%')
         .layoutWeight(1)
-        .justifyContent(FlexAlign.Center)
+        .padding({ top: 160 })
+        .alignItems(HorizontalAlign.Center)
         .backgroundColor(this.themeState.colors.bgColorOperate)
       }
     }
@@ -354,36 +224,101 @@ export struct SearchListPage {
   CategoryHeaderBuilder(info: SearchCategoryInfo) {
     Text(info.title)
       .width('100%')
-      .fontSize(14)
-      .fontWeight(FontWeight.Normal)
+      .height(40)
+      .fontSize(13)
       .fontColor(this.themeState.colors.textColorSecondary)
-      .padding({ left: 20, right: 20, top: 10, bottom: 2 })
+      .padding({ left: 16, right: 16, top: 6 })
       .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 
   @Builder
   CategoryMoreBuilder(info: SearchCategoryInfo) {
-    Button() {
+    Row() {
+      Image($rawfile('search/search_icon.svg'))
+        .width(16)
+        .height(16)
+        .fillColor(this.themeState.colors.textColorLink)
+        .margin({ right: 8 })
+
       if (info.type === SearchType.FRIEND) {
         Text($r('app.string.search_view_more_contacts'))
           .fontSize(14)
           .fontColor(this.themeState.colors.textColorLink)
+          .layoutWeight(1)
       } else if (info.type === SearchType.GROUP) {
         Text($r('app.string.search_view_more_groups'))
           .fontSize(14)
           .fontColor(this.themeState.colors.textColorLink)
+          .layoutWeight(1)
       } else {
         Text($r('app.string.search_view_more_messages'))
           .fontSize(14)
           .fontColor(this.themeState.colors.textColorLink)
+          .layoutWeight(1)
       }
+
+      Image($rawfile('search/right_arrow_icon.svg'))
+        .width(14)
+        .height(14)
+        .fillColor(this.themeState.colors.textColorTertiary)
     }
-    .type(ButtonType.Normal)
-    .backgroundColor(Color.Transparent)
-    .padding({ left: 20, right: 20, top: 10, bottom: 10 })
+    .width('100%')
+    .height(48)
+    .padding({ left: 16, right: 16 })
+    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .border({ width: { top: 0.5 }, color: this.themeState.colors.strokeColorSecondary })
     .onClick(() => {
       this.showMoreResults(info.type);
     })
+  }
+
+  @Builder
+  ResultRowBuilder(avatarUrl: string, avatarName: string, title: string, subtitle: string, onTap: () => void) {
+    Row() {
+      Avatar({
+        content: {
+          type: AvatarContentType.Image,
+          url: avatarUrl,
+          name: avatarName,
+        },
+        avatarSize: AvatarSize.M,
+      })
+        .width(SearchListPage.AVATAR_SIZE)
+        .height(SearchListPage.AVATAR_SIZE)
+        .margin({ right: 12 })
+
+      Column() {
+        HighlightText({
+          text: title,
+          keyword: this.searchKeyword,
+          fontSize: 17,
+          fontWeight: FontWeight.Normal,
+          textColor: this.themeState.colors.textColorPrimary,
+          maxLines: 1
+        })
+
+        HighlightText({
+          text: subtitle,
+          keyword: this.searchKeyword,
+          fontSize: 14,
+          fontWeight: FontWeight.Normal,
+          textColor: this.themeState.colors.textColorSecondary,
+          maxLines: 1
+        })
+          .margin({ top: 2 })
+      }
+      .layoutWeight(1)
+      .height('100%')
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Start)
+      .padding({ right: 16 })
+      .border({ width: { bottom: 0.5 }, color: this.themeState.colors.strokeColorSecondary })
+    }
+    .width('100%')
+    .height(SearchListPage.ITEM_HEIGHT)
+    .padding({ left: 16 })
+    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .onClick(onTap)
   }
 
   @Builder
@@ -391,7 +326,16 @@ export struct SearchListPage {
     Column() {
       LazyForEach(this.searchStore.state.friendList, (item: FriendSearchInfo, index: number) => {
         if (index < SearchListPage.MAX_RESULTS_PER_CATEGORY) {
-          this.FriendItemBuilder(item)
+          this.ResultRowBuilder(
+            item.userInfo.avatarURL || '',
+            item.friendRemark || item.userInfo.nickname || item.userID,
+            item.friendRemark || item.userInfo.nickname || item.userID,
+            `${getContext().resourceManager.getStringByNameSync('search_user_id_label')}${item.userID}`,
+            () => {
+              if (this.onContactSelect) {
+                this.onContactSelect(item);
+              }
+            })
         }
       }, (item: FriendSearchInfo) => item.getKey())
     }
@@ -399,60 +343,20 @@ export struct SearchListPage {
   }
 
   @Builder
-  FriendItemBuilder(item: FriendSearchInfo) {
-    Row() {
-      Avatar({
-        content: {
-          type: AvatarContentType.Image,
-          url: item.userInfo.avatarURL || '',
-          name: item.friendRemark || item.userInfo.nickname || item.userID,
-        },
-        avatarSize: AvatarSize.M,
-      })
-        .width(SearchListPage.AVATAR_SIZE)
-        .height(SearchListPage.AVATAR_SIZE)
-        .margin({ right: 8 })
-
-      Column() {
-        HighlightText({
-          text: item.friendRemark || item.userInfo.nickname || item.userID,
-          keyword: this.searchKeyword,
-          fontSize: 14,
-          fontWeight: FontWeight.Normal,
-          textColor: this.themeState.colors.textColorPrimary,
-          maxLines: 1
-        })
-
-        HighlightText({
-          text: `ID: ${item.userID}`,
-          keyword: this.searchKeyword,
-          fontSize: 12,
-          fontWeight: FontWeight.Normal,
-          textColor: this.themeState.colors.textColorSecondary,
-          maxLines: 1
-        })
-          .width('100%')
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
-    }
-    .width('100%')
-    .height(SearchListPage.ITEM_HEIGHT)
-    .padding({ left: 20, right: 20, top: 6, bottom: 6 })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .onClick(() => {
-      if (this.onContactSelect) {
-        this.onContactSelect(item);
-      }
-    })
-  }
-
-  @Builder
   GroupListBuilder() {
     Column() {
       LazyForEach(this.searchStore.state.groupList, (item: GroupSearchInfo, index: number) => {
         if (index < SearchListPage.MAX_RESULTS_PER_CATEGORY) {
-          this.GroupItemBuilder(item)
+          this.ResultRowBuilder(
+            item.groupAvatarURL || '',
+            item.groupName || item.groupID,
+            item.groupName || item.groupID,
+            `ID: ${item.groupID}`,
+            () => {
+              if (this.onGroupSelect) {
+                this.onGroupSelect(item);
+              }
+            })
         }
       }, (item: GroupSearchInfo) => item.getKey())
     }
@@ -460,112 +364,23 @@ export struct SearchListPage {
   }
 
   @Builder
-  GroupItemBuilder(item: GroupSearchInfo) {
-    Row() {
-      Avatar({
-        content: {
-          type: AvatarContentType.Image,
-          url: item.groupAvatarURL,
-          name: item.groupName || item.groupID,
-        },
-        avatarSize: AvatarSize.M,
-      })
-        .width(SearchListPage.AVATAR_SIZE)
-        .height(SearchListPage.AVATAR_SIZE)
-        .margin({ right: 8 })
-
-      Column() {
-        HighlightText({
-          text: item.groupName || item.groupID,
-          keyword: this.searchKeyword,
-          fontSize: 14,
-          fontWeight: FontWeight.Normal,
-          textColor: this.themeState.colors.textColorPrimary,
-          maxLines: 1
-        })
-
-        HighlightText({
-          text: `ID: ${item.groupID}`,
-          keyword: this.searchKeyword,
-          fontSize: 12,
-          fontWeight: FontWeight.Normal,
-          textColor: this.themeState.colors.textColorSecondary,
-          maxLines: 1
-        })
-          .width('100%')
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
-    }
-    .width('100%')
-    .height(SearchListPage.ITEM_HEIGHT)
-    .padding({ left: 20, right: 20, top: 6, bottom: 6 })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .onClick(() => {
-      if (this.onGroupSelect) {
-        this.onGroupSelect(item);
-      }
-    })
-  }
-
-  @Builder
   MessageListBuilder() {
     Column() {
       LazyForEach(this.searchStore.state.messageResults, (item: MessageSearchResultItem, index: number) => {
         if (index < SearchListPage.MAX_RESULTS_PER_CATEGORY) {
-          this.MessageItemBuilder(item)
+          this.ResultRowBuilder(
+            item.conversationAvatarURL || '',
+            item.conversationShowName || item.conversationID,
+            item.conversationShowName || item.conversationID,
+            this.getMessageSubtitle(item),
+            () => {
+              this.selectedConversation = item;
+              this.showConversationDetail = true;
+            })
         }
       }, (item: MessageSearchResultItem) => item.getKey())
     }
     .width('100%')
-  }
-
-  @Builder
-  MessageItemBuilder(item: MessageSearchResultItem) {
-    Row() {
-      Avatar({
-        content: {
-          type: AvatarContentType.Image,
-          url: item.conversationAvatarURL,
-          name: item.conversationShowName || item.conversationID,
-        },
-        avatarSize: AvatarSize.M,
-      })
-        .width(SearchListPage.AVATAR_SIZE)
-        .height(SearchListPage.AVATAR_SIZE)
-        .margin({ right: 8 })
-
-      Column() {
-        HighlightText({
-          text: item.conversationShowName || item.conversationID,
-          keyword: this.searchKeyword,
-          fontSize: 14,
-          fontWeight: FontWeight.Normal,
-          textColor: this.themeState.colors.textColorPrimary,
-          maxLines: 1
-        })
-
-        HighlightText({
-          text: this.getMessageSubtitle(item),
-          keyword: this.searchKeyword,
-          fontSize: 12,
-          fontWeight: FontWeight.Normal,
-          textColor: this.themeState.colors.textColorSecondary,
-          maxLines: 1
-        })
-          .width('100%')
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
-    }
-    .width('100%')
-    .height(SearchListPage.ITEM_HEIGHT)
-    .padding({ left: 20, right: 20, top: 6, bottom: 6 })
-    .backgroundColor(this.themeState.colors.bgColorOperate)
-    .onClick(() => {
-      this.selectedConversation = item;
-      this.showConversationDetail = true;
-    })
   }
 
   @Builder
@@ -678,7 +493,6 @@ export struct SearchListPage {
       }
       this.updateCategoryInfo();
       this.showSearchResults = true;
-      this.addSearchHistory(keyword);
     }, (code: number, desc: string) => {
       if (currentSequence !== this.searchSequence || keyword !== this.searchKeyword) {
         return;
@@ -746,31 +560,6 @@ export struct SearchListPage {
     this.friendCategoryInfo = null;
     this.groupCategoryInfo = null;
     this.messageCategoryInfo = null;
-  }
-
-  private loadSearchHistory(): void {
-    // Load from storage if needed
-  }
-
-  private addSearchHistory(keyword: string): void {
-    if (keyword.trim().length === 0) {
-      return;
-    }
-
-    const index = this.searchHistory.indexOf(keyword);
-    if (index > -1) {
-      this.searchHistory.splice(index, 1);
-    }
-
-    this.searchHistory.unshift(keyword);
-
-    if (this.searchHistory.length > 10) {
-      this.searchHistory = this.searchHistory.slice(0, 10);
-    }
-  }
-
-  private removeSearchHistory(index: number): void {
-    this.searchHistory.splice(index, 1);
   }
 
   private getMessageSubtitle(item: MessageSearchResultItem): string {

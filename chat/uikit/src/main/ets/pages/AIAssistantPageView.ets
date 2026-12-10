@@ -1,7 +1,7 @@
 import { MessageInfo, MessageInputStore, TextSendMessagePayload } from '@tencentcloud/atomicxcore';
 import { ImmersiveMode, LevelMode } from '@kit.ArkUI';
 import { KeyboardAvoidMode as UIContextKeyboardAvoidMode } from '@ohos.arkui.UIContext';
-import { ThemeState, Toast } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
+import { ThemeState, Toast, ActionSheet, ActionItem } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
 import { CompletionHandlerAdapter } from '@tencentcloud/atomicx/src/main/ets/basecomponent/utils/CompletionHandlers';
 import { AtomicCallEventPublisher } from '@tencentcloud/atomicx/src/main/ets/common/AtomicCallEventPublisher';
 import {
@@ -29,10 +29,14 @@ import { RealtimeAsrAudioCapture } from '@tencentcloud/atomicx/src/main/ets/mess
 
 @Component
 export struct AIAssistantPageView {
+  private static readonly MAX_QUICK_QUESTIONS: number = 3;
+  private static readonly QUICK_QUESTION_SEPARATOR: string = '·';
   @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance();
   @StorageLink('themeVersion') themeVersion: number = 0;
   agentLoader?: AIAssistantAgentLoader;
   handoffStatusLoader?: AIAssistantHandoffStatusLoader;
+  quickQuestionsProvider?: (agent: AIAssistantAgent) => string[];
+  showCallButton: boolean = true;
   @Prop @Watch('onPageVisible') isPageVisible: boolean = true;
   @State private agents: AIAssistantAgent[] = [];
   @State private selectedAgentName: string = '';
@@ -41,7 +45,6 @@ export struct AIAssistantPageView {
   @State private isMultiSelectMode: boolean = false;
   @State private selectedCount: number = 0;
   @State private transferOverlayHeight: number = 0;
-  @State private showAgentMenu: boolean = false;
   private selectedAgent?: AIAssistantAgent;
   private multiSelectActions?: MultiSelectActions;
   private messageListConfig: ChatMessageListConfig = new ChatMessageListConfig();
@@ -53,6 +56,7 @@ export struct AIAssistantPageView {
   private isCheckingHandoffStatus: boolean = false;
   private callDialogController?: CustomDialogController;
   private previousKeyboardAvoidMode?: UIContextKeyboardAvoidMode;
+  private agentSheetController?: CustomDialogController;
 
   aboutToAppear(): void {
     this.attached = true;
@@ -70,6 +74,8 @@ export struct AIAssistantPageView {
     this.isCheckingHandoffStatus = false;
     this.callDialogController?.close();
     this.callDialogController = undefined;
+    this.agentSheetController?.close();
+    this.agentSheetController = undefined;
   }
 
   onPageVisible(): void {
@@ -131,7 +137,7 @@ export struct AIAssistantPageView {
         Row() {
           Text(this.selectedAgentName.length > 0 ? this.selectedAgentName : $r('app.string.uikit_ai_page_title'))
             .fontSize(17)
-            .fontWeight(FontWeight.Bold)
+            .fontWeight(FontWeight.Medium)
             .fontColor(this.themeState.colors.textColorPrimary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -150,17 +156,12 @@ export struct AIAssistantPageView {
         .alignItems(VerticalAlign.Center)
         .onClick(() => {
           if (this.agents.length > 1) {
-            this.showAgentMenu = true;
-          }
-        })
-        .bindMenu(this.showAgentMenu, this.AgentMenuBuilder(), {
-          onDisappear: () => {
-            this.showAgentMenu = false;
+            this.openAgentSheet();
           }
         })
 
         Row() {
-          if (this.agents.length > 0 && this.isVoiceCallSupported) {
+          if (this.showCallButton && this.agents.length > 0 && this.isVoiceCallSupported) {
             Image($rawfile('aiassistant/ic_call.svg'))
               .width(20)
               .height(20)
@@ -178,26 +179,36 @@ export struct AIAssistantPageView {
       .width('100%')
       .height(48)
       .padding({ left: 16, right: 16 })
-
-      Divider()
-        .width('100%')
-        .height(0.5)
-        .color(this.themeState.colors.strokeColorPrimary)
     }
     .width('100%')
-    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .backgroundColor(this.themeState.colors.bgColorTopBar)
   }
 
-  @Builder
-  AgentMenuBuilder() {
-    Menu() {
-      ForEach(this.agents, (agent: AIAssistantAgent) => {
-        MenuItem({ content: agent.displayName })
-          .onClick(() => {
-            this.bindAgent(agent, this.agents);
-          })
-      }, (agent: AIAssistantAgent) => agent.id + agent.conversationID)
-    }
+  private openAgentSheet(): void {
+    this.agentSheetController?.close();
+    const options: ActionItem[] = this.agents.map((agent: AIAssistantAgent): ActionItem => {
+      const item: ActionItem = { text: agent.displayName, value: agent.id };
+      return item;
+    });
+    this.agentSheetController = new CustomDialogController({
+      builder: ActionSheet({
+        title: $r('app.string.uikit_ai_select_agent'),
+        options: options,
+        controller: this.agentSheetController,
+        cancelText: $r('app.string.cancel'),
+        onActionSelected: (item: ActionItem) => {
+          const target = this.agents.find((agent: AIAssistantAgent) => agent.id === item.value);
+          if (target) {
+            this.bindAgent(target, this.agents);
+          }
+        }
+      }),
+      autoCancel: true,
+      alignment: DialogAlignment.Bottom,
+      customStyle: true,
+      maskColor: 'rgba(0, 0, 0, 0.6)'
+    });
+    this.agentSheetController.open();
   }
 
   @Builder
@@ -254,9 +265,10 @@ export struct AIAssistantPageView {
           }
         })
       } else {
+        this.QuickQuestionsBuilder(conversationID)
         MessageInput({
           conversationID: conversationID,
-          keyboardPlaceholderBottomInset: 88,
+          keyboardPlaceholderBottomInset: 76,
           config: new ChatMessageInputConfig({
             enableSendRecordedVoice: false,
             isShowAudioCall: false,
@@ -411,13 +423,14 @@ export struct AIAssistantPageView {
       return;
     }
     this.usageReporter.onVoiceEntered();
-    if (pushAICallPage(agent.imUserId)) {
+    if (pushAICallPage(agent.imUserId, agent.displayName)) {
       return;
     }
     this.callDialogController?.close();
     this.callDialogController = new CustomDialogController({
       builder: AICallActivity({
-        robotUserId: agent.imUserId
+        robotUserId: agent.imUserId,
+        robotName: agent.displayName
       }),
       autoCancel: false,
       alignment: DialogAlignment.Center,
@@ -431,6 +444,59 @@ export struct AIAssistantPageView {
       immersiveMode: ImmersiveMode.EXTEND
     });
     this.callDialogController.open();
+  }
+
+  @Builder
+  QuickQuestionsBuilder(conversationID: string) {
+    if (this.getQuickQuestions().length > 0) {
+      Scroll() {
+        Row({ space: 4 }) {
+          ForEach(this.getQuickQuestions(), (question: string, index: number) => {
+            if (index > 0) {
+              Text(AIAssistantPageView.QUICK_QUESTION_SEPARATOR)
+                .fontSize(12)
+                .fontColor(this.themeState.colors.textColorTertiary)
+            }
+            Text(question)
+              .fontSize(12)
+              .fontColor(this.themeState.colors.textColorSecondary)
+              .maxLines(1)
+              .onClick(() => {
+                this.sendQuickQuestion(conversationID, question);
+              })
+          }, (question: string) => question)
+        }
+        .padding({ left: 12, right: 12, top: 6, bottom: 2 })
+      }
+      .width('100%')
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .backgroundColor(this.themeState.colors.bgColorOperate)
+    }
+  }
+
+  private getQuickQuestions(): string[] {
+    const agent = this.selectedAgent;
+    const provider = this.quickQuestionsProvider;
+    if (!agent || !provider) {
+      return [];
+    }
+    return provider(agent)
+      .map((question: string) => question.trim())
+      .filter((question: string) => question.length > 0)
+      .slice(0, AIAssistantPageView.MAX_QUICK_QUESTIONS);
+  }
+
+  private sendQuickQuestion(conversationID: string, question: string): void {
+    MessageInputStore.create(conversationID).sendMessage(
+      new TextSendMessagePayload(question),
+      undefined,
+      new CompletionHandlerAdapter(() => {
+        this.usageReporter.onMessageSent();
+      }, () => {
+        Toast.info($r('app.string.uikit_ai_call_send_failed'), this.getUIContext());
+      })
+    );
   }
 
   private sendTransferToHuman(): void {

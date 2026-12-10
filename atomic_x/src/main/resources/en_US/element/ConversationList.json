@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "no_content_title",
+      "value": "No content"
+    },
+    {
       "name": "no_messages_title",
       "value": "No Messages"
     },
@@ -59,6 +63,10 @@
     {
       "name": "delete_conversation_title",
       "value": "Delete Conversation"
+    },
+    {
+      "name": "delete_conversation_sheet_title",
+      "value": "Delete this chat?\nThis chat and its history will be permanently deleted"
     },
     {
       "name": "delete_conversation_confirm",

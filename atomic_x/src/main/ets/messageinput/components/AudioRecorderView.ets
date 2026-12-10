@@ -17,6 +17,7 @@ export struct AudioRecorderView {
   @Prop primaryColor: string = '#4A90E2';
   @Prop fullScreen: boolean = false;
   @Prop allowReleaseToSendVoice: boolean = true;
+  @Prop extendToBottom: boolean = false;
   
   onTimeLimitReached?: () => void;
   onActionTargetAreaChange?: (action: VoiceRecordReleaseAction, x: number, y: number, width: number, height: number) => void;
@@ -44,16 +45,25 @@ export struct AudioRecorderView {
     const rand = rng(20260421);
     return Array(24).fill(0).map(() => 2.4 + rand() * 3.2);
   })();
+  private readonly waveBarIndexes: number[] = Array.from({ length: 18 }, (_unused: number, i: number): number => i);
   private waveStartTimeMs: number = 0;
   @State private currentPowerLevel: number = 0;
+  @Prop bottomInset: number = 0;
+  private systemBarOverlayId: number = -1;
 
   aboutToAppear() {
+    this.systemBarOverlayId = this.themeState.pushStatusBarOverlay(
+      () => this.panelSystemBarColor(), () => this.panelSystemBarColor());
     this.waveStartTimeMs = Date.now();
     this.startWaveformAnimation();
     this.startRecordingTimeCheck();
   }
 
   aboutToDisappear() {
+    if (this.systemBarOverlayId >= 0) {
+      this.themeState.popStatusBarOverlay(this.systemBarOverlayId);
+      this.systemBarOverlayId = -1;
+    }
     this.stopWaveformAnimation();
     this.stopRecordingTimeCheck();
   }
@@ -73,81 +83,80 @@ export struct AudioRecorderView {
   }
 
   build() {
-    Column({ space: 32 }) {
-      Row() {
-        Blank()
-        Text(this.releaseHintText())
-          .fontSize(14)
-          .fontWeight(FontWeight.Regular)
-          .fontColor(this.releaseHintColor())
-          .textAlign(TextAlign.Center)
-          .lineHeight(20)
-        Blank()
+    Stack({ alignContent: Alignment.TopStart }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#B3000000')
+
+      Column() {
+        Row({ space: 3 }) {
+          ForEach(this.waveBarIndexes, (index: number) => {
+            this.WaveBarBuilder(index)
+          }, (index: number) => `${index}`)
+        }
+        .width('100%')
+        .height(84)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(VerticalAlign.Center)
+        .backgroundColor(this.recordingBubbleColor())
+        .borderRadius(12)
+
+        Path()
+          .width(12)
+          .height(8)
+          .commands('M0 0 L12 0 L6 8 Z')
+          .fill(this.recordingBubbleColor())
+          .stroke(Color.Transparent)
       }
-      .padding({ left: 20, right: 20, top: 10 })
+      .width(this.shouldCancelRecording ? 120 : 180)
+      .alignItems(HorizontalAlign.Center)
+      .position({ x: '50%', y: '40.6%' })
+      .markAnchor({ x: this.shouldCancelRecording ? 60 : 90, y: 0 })
 
       Row() {
         this.ActionTargetBuilder($r('app.string.cancel'), 'cancel')
         this.ActionTargetBuilder($r('app.string.voice_transcription_action'), 'transcribe')
       }
       .width('100%')
-      .padding({ left: 72, right: 72 })
-      .height(80)
+      .padding({ left: 56, right: 56 })
+      .position({ x: 0, y: '64%' })
       .justifyContent(FlexAlign.SpaceBetween)
-      .alignItems(VerticalAlign.Center)
+      .alignItems(VerticalAlign.Top)
 
-      Row() {
-        Row({ space: 3 }) {
-          this.WaveBarBuilder(0)
-          this.WaveBarBuilder(1)
-          this.WaveBarBuilder(2)
-          this.WaveBarBuilder(3)
-          this.WaveBarBuilder(4)
-          this.WaveBarBuilder(5)
-          this.WaveBarBuilder(6)
-          this.WaveBarBuilder(7)
-          this.WaveBarBuilder(8)
-          this.WaveBarBuilder(9)
-          this.WaveBarBuilder(10)
-          this.WaveBarBuilder(11)
-          this.WaveBarBuilder(12)
-          this.WaveBarBuilder(13)
-          this.WaveBarBuilder(14)
-          this.WaveBarBuilder(15)
-          this.WaveBarBuilder(16)
-          this.WaveBarBuilder(17)
-          this.WaveBarBuilder(18)
-          this.WaveBarBuilder(19)
-          this.WaveBarBuilder(20)
-          this.WaveBarBuilder(21)
-          this.WaveBarBuilder(22)
-          this.WaveBarBuilder(23)
-        }
-        .layoutWeight(1)
-        .justifyContent(FlexAlign.Center)
-        .alignItems(VerticalAlign.Center)
+      Text(this.releaseHintText())
+        .fontSize(13)
+        .fontColor(this.releaseHintColor())
+        .textAlign(TextAlign.Center)
+        .width(this.shouldCancelRecording ? 84 : '100%')
+        .position({
+          x: this.shouldCancelRecording ? 56 : 0,
+          y: this.shouldCancelRecording ? '60.5%' : '79%'
+        })
 
-        Text(this.formatDuration(this.recordingDuration))
-          .fontSize(12)
-          .fontColor(this.themeState.colors.textColorButton)
+      Stack({ alignContent: Alignment.TopStart }) {
+        Circle()
+          .width(1378)
+          .height(1378)
+          .fill(this.themeState.colors.bgColorBottomBar)
+          .position({ x: '50%', y: 0 })
+          .markAnchor({ x: 689, y: 0 })
+
+        Image($rawfile('messageinput/voice_recorder_mic.svg'))
+          .width(30)
+          .height(30)
+          .fillColor(this.themeState.colors.textColorSecondary)
+          .position({ x: '50%', y: 34 })
+          .markAnchor({ x: 15, y: 0 })
       }
-      .height(40)
-      .width('92%')
-      .padding({ left: 16, right: 16 })
-      .backgroundColor(this.recordingBarColor())
-      .borderRadius(12)
-      .margin({ bottom: 8 })
+      .width('100%')
+      .height('16%')
+      .clip(true)
+      .position({ x: 0, y: '84%' })
     }
     .width('100%')
-    .height(this.fullScreen ? '100%' : 397)
-    .align(Alignment.Bottom)
-    .offset({ x: 0, y: 0 })
-    .justifyContent(FlexAlign.End)
-    .alignItems(HorizontalAlign.Center)
-    .linearGradient({
-      angle: 180,
-      colors: this.overlayGradientColors()
-    })
+    .height(this.extendToBottom ? `calc(100% + ${this.bottomInset}vp)` : '100%')
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .onTouch((event: TouchEvent) => {
       if (event.type === TouchType.Down || event.type === TouchType.Move) {
         const point = this.getWindowTouchPoint(event);
@@ -168,34 +177,43 @@ export struct AudioRecorderView {
   @Builder
   private WaveBarBuilder(index: number) {
     Rect()
-      .width(2.5)
+      .width(3)
       .height(`${this.animationValues[index]}vp`)
       .fill(Color.White)
-      .borderRadius(1.25)
+      .borderRadius(1.5)
   }
 
   @Builder
   private ActionTargetBuilder(label: Resource, action: VoiceRecordReleaseAction) {
-    Row() {
-      Text(label)
-        .fontSize(16)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.isActionTargetSelected(action)
-          ? this.themeState.colors.textColorButton
-          : this.themeState.colors.textColorPrimary)
-        .textAlign(TextAlign.Center)
+    Column() {
+      Stack({ alignContent: Alignment.Center }) {
+        Row() {
+          if (action === 'cancel') {
+            Text('✕')
+              .fontSize(22)
+              .fontColor(this.isActionTargetSelected(action) ? this.themeState.colors.textColorAntiPrimary : '#FFFFFF')
+          } else {
+            Text('文')
+              .fontSize(20)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.isActionTargetSelected(action) ? this.themeState.colors.textColorAntiPrimary : '#FFFFFF')
+          }
+        }
+        .width(this.isActionTargetSelected(action) && action === 'cancel' ? 84 : 72)
+        .height(this.isActionTargetSelected(action) && action === 'cancel' ? 84 : 72)
+        .borderRadius(this.isActionTargetSelected(action) && action === 'cancel' ? 42 : 36)
+        .backgroundColor(this.isActionTargetSelected(action) ? '#FFFFFF' : '#33FFFFFF')
+        .justifyContent(FlexAlign.Center)
+        .alignItems(VerticalAlign.Center)
+      }
+      .width(84)
+      .height(84)
+      .onAreaChange((oldValue: Area, newValue: Area) => {
+        this.updateActionTargetArea(action, newValue);
+      })
     }
-    .width(80)
-    .height(80)
-    .borderRadius(40)
-    .backgroundColor(this.isActionTargetSelected(action)
-      ? (action === 'cancel' ? this.themeState.colors.buttonColorHangupDefault : this.themeState.colors.buttonColorPrimaryDefault)
-      : this.themeState.colors.buttonColorSecondaryDefault)
-    .justifyContent(FlexAlign.Center)
-    .alignItems(VerticalAlign.Center)
-    .onAreaChange((oldValue: Area, newValue: Area) => {
-      this.updateActionTargetArea(action, newValue);
-    })
+    .width(84)
+    .alignItems(HorizontalAlign.Center)
   }
 
   private updateActionTargetArea(action: VoiceRecordReleaseAction, area: Area): void {
@@ -234,8 +252,8 @@ export struct AudioRecorderView {
 
   private updateWaveformAnimation(): void {
     const t = (Date.now() - this.waveStartTimeMs) / 1000.0;
-    const amplitude = 13 * (0.45 + (this.currentPowerLevel / 100) * 0.55);
-    const minH = 3;
+    const amplitude = 18 * (0.45 + (this.currentPowerLevel / 100) * 0.55);
+    const minH = 6;
     const newValues: number[] = [];
     for (let i = 0; i < 24; i++) {
       const wave = Math.abs(Math.sin(t * this.waveFreqs[i] + this.wavePhases[i]));
@@ -291,21 +309,29 @@ export struct AudioRecorderView {
     if (this.shouldTranscribeRecording) {
       return $r('app.string.voice_release_to_transcribe');
     }
+    const remaining: number = this.maxRecordingDuration - this.recordingDuration;
+    if (remaining > 0 && remaining <= 10) {
+      return $r('app.string.voice_auto_stop_countdown', Math.ceil(remaining).toString());
+    }
     if (!this.allowReleaseToSendVoice) {
       return $r('app.string.message_input_slide_to_transcribe_hint');
     }
     return $r('app.string.voice_release_to_end');
   }
 
-  private releaseHintColor(): ResourceColor {
-    return this.themeState.colors.textColorSecondary;
+  private panelSystemBarColor(): string {
+    return this.themeState.isDarkTheme ? '#FF050505' : '#FF474747';
   }
 
-  private recordingBarColor(): ResourceColor {
+  private releaseHintColor(): ResourceColor {
+    return '#CCFFFFFF';
+  }
+
+  private recordingBubbleColor(): ResourceColor {
     if (this.shouldCancelRecording) {
-      return this.themeState.colors.buttonColorHangupDefault;
+      return this.themeState.colors.textColorError;
     }
-    return this.themeState.colors.buttonColorPrimaryDefault;
+    return this.themeState.colors.bgColorBubbleOwn;
   }
 
 }

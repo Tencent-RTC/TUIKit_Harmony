@@ -202,14 +202,14 @@ class ChatbotHostAdapter implements MessageListChatbotHost {
 }
 
 class AsrHostAdapter implements MessageListAsrHost {
-  showInfoToast: (resource: Resource) => void;
+  showErrorToast: (resource: Resource) => void;
   scrollToBottomIfLastMessage: (message: MessageInfo) => void;
   refreshMessages: () => void;
 
-  constructor(showInfoToast: (resource: Resource) => void,
+  constructor(showErrorToast: (resource: Resource) => void,
     scrollToBottomIfLastMessage: (message: MessageInfo) => void,
     refreshMessages: () => void) {
-    this.showInfoToast = showInfoToast;
+    this.showErrorToast = showErrorToast;
     this.scrollToBottomIfLastMessage = scrollToBottomIfLastMessage;
     this.refreshMessages = refreshMessages;
   }
@@ -480,7 +480,7 @@ export struct MessageList {
     ));
 
     this.asrCoordinator.attach(new AsrHostAdapter(
-      (resource: Resource): void => Toast.info(resource, this.getUIContext()),
+      (resource: Resource): void => Toast.error(resource, this.getUIContext()),
       (message: MessageInfo): void => this.scrollToBottomIfLastMessage(message),
       (): void => this.refreshDataSource()
     ));
@@ -758,9 +758,10 @@ export struct MessageList {
     this.cancelDebouncedUnreadClear();
     this.unreadClearTimer = setTimeout(() => {
       this.unreadClearTimer = undefined;
-      if (!this.conversationID) {
+      if (!this.conversationID || AppStorage.get<string>('ActiveConversationID') !== this.conversationID) {
         return;
       }
+      this.conversationListStore?.markConversation([this.conversationID], ConversationMarkType.unread, false);
       this.conversationListStore?.clearConversationUnreadCount(this.conversationID);
     }, MessageList.UNREAD_CLEAR_DEBOUNCE_MS);
   }
@@ -862,9 +863,7 @@ export struct MessageList {
   NormalMessageItemBuilder(message: MessageInfo, index: number) {
     Column() {
       if (this.shouldRenderMessageRow(message) &&
-        message.messageType !== MessageType.TIPS &&
         !isGroupCallingMessage(message) &&
-        !MessageItemDisplayPolicy.isGroupCreatedMessage(message) &&
         this.effectiveConfig.isShowTimeMessage && this.getMessageTimeString(index)) {
         Row() {
           Text(this.getMessageTimeString(index))
@@ -1318,7 +1317,7 @@ export struct MessageList {
       Image($rawfile('messagelist/floating_entry_arrow.svg'))
         .width(12)
         .height(11)
-        .fillColor(this.themeState.colors.textColorLink)
+        .fillColor(this.themeState.colors.buttonColorPrimaryDefault)
         .rotate({
           angle: this.floatingEntry?.type === MessageListFloatingEntryType.MENTION ? 180 : 0
         })
@@ -1326,15 +1325,15 @@ export struct MessageList {
 
       Text(this.floatingEntryText())
         .fontSize(14)
-        .fontColor(this.themeState.colors.textColorLink)
+        .fontColor(this.themeState.colors.buttonColorPrimaryDefault)
         .maxLines(1)
     }
-    .height(35)
+    .height(36)
     .constraintSize({ minWidth: 94 })
-    .padding({ left: 10, right: 10 })
-    .backgroundColor(this.themeState.colors.floatingColorDefault)
-    .borderRadius(7)
-    .shadow({ radius: 8, color: '#33000000', offsetX: 0, offsetY: 2 })
+    .padding({ left: 12, right: 14 })
+    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .borderRadius(18)
+    .shadow({ radius: 12, color: '#1A000000', offsetX: 0, offsetY: 2 })
     .margin({ right: 16, bottom: 16 })
     .onClick(() => {
       this.handleCurrentFloatingEntryClick();
@@ -1542,7 +1541,9 @@ export struct MessageList {
       if (TypingMessageProtocol.isTypingMessage(event.message)) {
         return;
       }
-      this.scheduleDebouncedUnreadClear();
+      if (AppStorage.get<string>('ActiveConversationID') === this.conversationID) {
+        this.scheduleDebouncedUnreadClear();
+      }
       const wasLatestVisible = this.isLatestMessageVisible();
       this.refreshDataSource();
       const latestMessage = this.getLatestMessage();
@@ -1854,7 +1855,6 @@ export struct MessageList {
     if (existingReaction && (existingReaction.reactedByMyself ?? false)) {
       // Remove reaction if already reacted
       const removeCompletion = new CompletionHandlerAdapter(() => {
-        Toast.info($r('app.string.messagelist_reaction_removed'), this.getUIContext());
         refreshAfterReaction();
       }, (code: number, desc: string) => {
         console.error('[MessageList] Failed to remove reaction:', code, desc);
@@ -1863,7 +1863,6 @@ export struct MessageList {
     } else {
       // Add reaction
       const addCompletion = new CompletionHandlerAdapter(() => {
-        Toast.info($r('app.string.messagelist_reaction_added'), this.getUIContext());
         refreshAfterReaction();
       }, (code: number, desc: string) => {
         console.error('[MessageList] Failed to add reaction:', code, desc);
@@ -2004,10 +2003,24 @@ export struct MessageList {
         }
       }),
       alignment: DialogAlignment.Bottom,
-      customStyle: true
+      customStyle: true,
+      maskColor: 'rgba(0, 0, 0, 0.5)',
+      levelMode: LevelMode.EMBEDDED,
+      immersiveMode: ImmersiveMode.EXTEND
     });
     
     this.forwardTypeDialogController.open();
+  }
+
+  private getForwardPreviewText(): string {
+    if (this.forwardType === MessageForwardType.MERGED) {
+      return `[${getContext(this).resourceManager.getStringSync($r('app.string.forward_merged').id)}]`;
+    }
+    const first = this.getSelectedMessages()[0];
+    if (first && first.messageType === MessageType.TEXT) {
+      return (first.messagePayload as TextMessagePayload | undefined)?.text ?? '';
+    }
+    return '';
   }
 
   /**
@@ -2018,7 +2031,7 @@ export struct MessageList {
       this.forwardMessagesToConversations(conversationIDs);
     }, () => {
       this.selectionController.clearTransientSelection();
-    })) {
+    }, this.getForwardPreviewText())) {
       return;
     }
     this.forwardDialogController = new CustomDialogController({

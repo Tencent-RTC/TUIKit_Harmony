@@ -8,15 +8,36 @@ import { EmojiItem } from '../../emojipicker/data/EmojiData';
 import { AsrDisplayManager } from '../utils/AsrDisplayManager';
 import { TranslationDisplayManager } from '../utils/TranslationDisplayManager';
 import { ChatbotMessageActionPolicy } from '../../chatbot/ChatbotMessageActionPolicy';
+import { display } from '@kit.ArkUI';
 
-export const CLASSIC_MESSAGE_ACTION_POPUP_WIDTH: number = 228;
-const ACTION_ICON_SIZE: number = 16;
-const ACTION_LABEL_SIZE: number = 10;
-const ACTION_ITEM_VERTICAL_PADDING: number = 11;
-const ACTION_LABEL_MARGIN_TOP: number = 4;
-const ACTION_GRID_HORIZONTAL_PADDING: number = 4;
-const ACTION_GRID_BOTTOM_PADDING: number = 8;
-const ACTION_DIVIDER_WIDTH: string = '90%';
+export const CLASSIC_MESSAGE_ACTION_POPUP_WIDTH: number = 336;
+const CLASSIC_POPUP_SCREEN_MARGIN: number = 8;
+
+/**
+ * Popup width actually used: 336 (5 x 64 cells + 2 x 8 padding), shrunk to the screen width minus
+ * margins on narrow screens so every cell is min(64, available / 5) and the popup stays on screen.
+ */
+export function getClassicMessageActionPopupWidth(): number {
+  let screenWidth = CLASSIC_MESSAGE_ACTION_POPUP_WIDTH + CLASSIC_POPUP_SCREEN_MARGIN * 2;
+  try {
+    screenWidth = px2vp(display.getDefaultDisplaySync().width);
+  } catch (error) {
+  }
+  const available = screenWidth - CLASSIC_POPUP_SCREEN_MARGIN * 2;
+  if (!(available > 0)) {
+    return CLASSIC_MESSAGE_ACTION_POPUP_WIDTH;
+  }
+  return Math.min(CLASSIC_MESSAGE_ACTION_POPUP_WIDTH, available);
+}
+export const CLASSIC_POPUP_BACKGROUND: string = '#4C4C4C';
+const ACTION_ICON_SIZE: number = 22;
+const ACTION_LABEL_SIZE: number = 12;
+const ACTION_ITEM_VERTICAL_PADDING: number = 10;
+const ACTION_LABEL_MARGIN_TOP: number = 6;
+const ACTION_GRID_HORIZONTAL_PADDING: number = 0;
+const POPUP_CONTENT_PADDING: number = 8;
+const ACTION_GRID_BOTTOM_PADDING: number = 0;
+const ACTION_DIVIDER_WIDTH: string = '100%';
 
 /**
  * Message action item interface for classic popup menu
@@ -93,7 +114,7 @@ export struct ClassicMessageActionPopup {
     if (this.effectiveConfig.isSupportCopy && this.shouldShowCopy()) {
       items.push({
         text: $r('app.string.action_copy'),
-        icon: $rawfile('messagelist/icon_extion_copy.svg'),
+        icon: $rawfile('messagelist/icon_action_menu_copy.svg'),
         action: 'copy'
       });
     }
@@ -103,16 +124,15 @@ export struct ClassicMessageActionPopup {
         this.message.status !== MessageStatus.SEND_FAIL) {
       items.push({
         text: $r('app.string.action_forward'),
-        icon: $rawfile('messagelist/icon_extion_forward.svg'),
-        action: 'forward',
-        strokeIcon: true
+        icon: $rawfile('messagelist/icon_action_menu_forward.svg'),
+        action: 'forward'
       });
     }
 
     if (this.shouldShowQuote()) {
       items.push({
         text: $r('app.string.action_quote'),
-        icon: $rawfile('messagelist/icon_extion_quote.svg'),
+        icon: $rawfile('messagelist/icon_action_menu_quote.svg'),
         action: 'quote'
       });
     }
@@ -120,31 +140,15 @@ export struct ClassicMessageActionPopup {
     if (this.effectiveConfig.isSupportMultiSelect) {
       items.push({
         text: $r('app.string.action_multiselect'),
-        icon: $rawfile('messagelist/icon_extion_multi.svg'),
+        icon: $rawfile('messagelist/icon_action_menu_multi.svg'),
         action: 'multiselect'
-      });
-    }
-
-    if (this.effectiveConfig.isSupportDelete) {
-      items.push({
-        text: $r('app.string.action_delete'),
-        icon: $rawfile('messagelist/icon_extion_delete.svg'),
-        action: 'delete'
-      });
-    }
-
-    if (this.shouldShowRecall()) {
-      items.push({
-        text: $r('app.string.action_recall'),
-        icon: $rawfile('messagelist/icon_extion_recall.svg'),
-        action: 'recall'
       });
     }
 
     if (this.shouldShowConvertToText()) {
       items.push({
         text: $r('app.string.action_convert_to_text'),
-        icon: $rawfile('messagelist/icon_extion_convert_to_text.svg'),
+        icon: $rawfile('messagelist/menu_convert_to_text.svg'),
         action: 'convertToText'
       });
     }
@@ -152,7 +156,7 @@ export struct ClassicMessageActionPopup {
     if (this.shouldShowTranslate()) {
       items.push({
         text: $r('app.string.action_translate'),
-        icon: $rawfile('messagelist/icon_extion_translate.svg'),
+        icon: $rawfile('messagelist/icon_action_menu_translate.svg'),
         action: 'translate'
       });
     }
@@ -160,8 +164,24 @@ export struct ClassicMessageActionPopup {
     if (this.shouldShowListenFromHere()) {
       items.push({
         text: $r('app.string.action_listen_from_here'),
-        icon: $rawfile('messagelist/icon_extion_listen_from_here.svg'),
+        icon: $rawfile('messagelist/icon_action_menu_listen.svg'),
         action: 'listenFromHere'
+      });
+    }
+
+    if (this.shouldShowRecall()) {
+      items.push({
+        text: $r('app.string.action_recall'),
+        icon: $rawfile('messagelist/icon_action_menu_recall.svg'),
+        action: 'recall'
+      });
+    }
+
+    if (this.effectiveConfig.isSupportDelete) {
+      items.push({
+        text: $r('app.string.action_delete'),
+        icon: $rawfile('messagelist/icon_action_menu_delete.svg'),
+        action: 'delete'
       });
     }
 
@@ -172,14 +192,6 @@ export struct ClassicMessageActionPopup {
           icon: customAction.iconName as Resource,
           action: `custom_${index}`
         });
-      });
-    }
-
-    if (this.effectiveConfig.isSupportReaction && this.message.status !== MessageStatus.VIOLATION) {
-      items.push({
-        text: $r('app.string.action_reaction'),
-        icon: $rawfile('messagelist/icon_extion_reaction.svg'),
-        action: 'reaction'
       });
     }
 
@@ -198,22 +210,21 @@ export struct ClassicMessageActionPopup {
     if (this.effectiveConfig.isSupportCopy) {
       items.push({
         text: $r('app.string.action_copy'),
-        icon: $rawfile('messagelist/icon_extion_copy.svg'),
+        icon: $rawfile('messagelist/icon_action_menu_copy.svg'),
         action: 'copy'
       });
     }
     if (this.effectiveConfig.isSupportForward && this.message.status === MessageStatus.SEND_SUCCESS) {
       items.push({
         text: $r('app.string.action_forward'),
-        icon: $rawfile('messagelist/icon_extion_forward.svg'),
-        action: 'forward',
-        strokeIcon: true
+        icon: $rawfile('messagelist/icon_action_menu_forward.svg'),
+        action: 'forward'
       });
     }
     if (this.effectiveConfig.isSupportDelete) {
       items.push({
         text: $r('app.string.action_delete'),
-        icon: $rawfile('messagelist/icon_extion_delete.svg'),
+        icon: $rawfile('messagelist/icon_action_menu_delete.svg'),
         action: 'delete'
       });
     }
@@ -420,7 +431,7 @@ export struct ClassicMessageActionPopup {
           .width(ACTION_ICON_SIZE)
           .height(ACTION_ICON_SIZE)
           .objectFit(ImageFit.Contain)
-          .colorFilter(this.getStrokeColorMatrix(item.iconColor?.toString() ?? this.themeState.colors.textColorPrimary))
+          .colorFilter(this.getStrokeColorMatrix(item.iconColor?.toString() ?? '#FFFFFF'))
       } else if (item.useIntrinsicIconColor) {
         Image(item.icon)
           .width(ACTION_ICON_SIZE)
@@ -431,13 +442,13 @@ export struct ClassicMessageActionPopup {
           .width(ACTION_ICON_SIZE)
           .height(ACTION_ICON_SIZE)
           .objectFit(ImageFit.Contain)
-          .fillColor(item.iconColor ?? this.themeState.colors.textColorPrimary)
+          .fillColor(item.iconColor ?? '#FFFFFF')
       }
 
       Text(item.text)
         .fontSize(ACTION_LABEL_SIZE)
-        .lineHeight(14)
-        .fontColor(item.color ?? this.themeState.colors.textColorPrimary)
+        .lineHeight(16)
+        .fontColor(item.color ?? '#FFFFFF')
         .margin({ top: ACTION_LABEL_MARGIN_TOP })
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -475,38 +486,48 @@ export struct ClassicMessageActionPopup {
           }
         })
       } else {
+        if (this.effectiveConfig.isSupportReaction && this.message.status !== MessageStatus.VIOLATION) {
+          ReactionEmojiPicker({
+            compact: true,
+            onEmojiClick: (emoji: EmojiItem) => {
+              if (this.onClose) {
+                this.onClose();
+              }
+              if (this.onEmojiReaction) {
+                this.onEmojiReaction(emoji);
+              }
+            },
+            onExpandClick: () => {
+              if (this.onClose) {
+                this.onClose();
+              }
+              if (this.onExpandEmojiPicker) {
+                this.onExpandEmojiPicker();
+              }
+            }
+          })
+
+          Divider()
+            .width(ACTION_DIVIDER_WIDTH)
+            .height(0.5)
+            .color('#14FFFFFF')
+        }
         if (this.actionItems.length > 0) {
           Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-            ForEach(this.actionItems.slice(0, 5), (item: ClassicMessageActionItem) => {
+            ForEach(this.actionItems.slice(0, 10), (item: ClassicMessageActionItem, index: number) => {
               this.ActionItem(item)
             }, (item: ClassicMessageActionItem, index: number) => `${item.action}_${index}`)
           }
           .width('100%')
           .padding({ left: ACTION_GRID_HORIZONTAL_PADDING, right: ACTION_GRID_HORIZONTAL_PADDING,
             bottom: ACTION_GRID_BOTTOM_PADDING })
-
-          if (this.actionItems.length > 5) {
-            Divider()
-              .width(ACTION_DIVIDER_WIDTH)
-              .height(0.5)
-              .color(this.themeState.colors.strokeColorPrimary)
-              .margin({ top: 2, bottom: 2 })
-
-            Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-              ForEach(this.actionItems.slice(5, 10), (item: ClassicMessageActionItem) => {
-                this.ActionItem(item)
-              }, (item: ClassicMessageActionItem, index: number) => `${item.action}_${index + 5}`)
-            }
-            .width('100%')
-            .padding({ left: ACTION_GRID_HORIZONTAL_PADDING, right: ACTION_GRID_HORIZONTAL_PADDING,
-              bottom: ACTION_GRID_BOTTOM_PADDING })
-          }
         }
       }
     }
-    .width(CLASSIC_MESSAGE_ACTION_POPUP_WIDTH)
-    .backgroundColor(this.themeState.colors.dropdownColorDefault)
-    .borderRadius(7)
+    .width(Math.max(0, getClassicMessageActionPopupWidth() - POPUP_CONTENT_PADDING * 2))
+    .padding({ left: POPUP_CONTENT_PADDING, right: POPUP_CONTENT_PADDING, top: 4, bottom: 4 })
+    .backgroundColor(CLASSIC_POPUP_BACKGROUND)
+    .borderRadius(8)
     .shadow({
       radius: 26,
       color: 'rgba(0, 0, 0, 0.06)',

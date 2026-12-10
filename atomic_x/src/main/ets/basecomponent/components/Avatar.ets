@@ -69,6 +69,8 @@ export interface AvatarBadgeConfig {
 
 @Component
 export struct Avatar {
+  private static readonly LETTER_PALETTE: string[] =
+    ['#5B8FF9', '#5AD8A6', '#F6903D', '#E8684A', '#9270CA', '#6DC8EC', '#269A99', '#FF99C3'];
   @Prop content?: AvatarContent;
   @Prop avatarSize: AvatarSize = AvatarSize.M;
   @Prop status?: AvatarStatus;
@@ -158,14 +160,15 @@ export struct Avatar {
       Column()
         .width(this.avatarSize)
         .height(this.avatarSize)
-        .backgroundColor(this.themeState.colors.bgColorAvatar)
+        .backgroundColor(this.hasValidName(name || this.content?.name) ?
+        Avatar.LETTER_PALETTE[this.paletteIndex(name || this.content?.name)] : this.themeState.colors.bgColorAvatar)
         .borderRadius(this.computedBorderRadius())
 
       if (this.hasValidName(name || this.content?.name)) {
         Text(TextUtils.getAvatarLetter(name || this.content?.name))
           .fontSize(this.avatarFontSize())
           .fontWeight(500)
-          .fontColor(this.themeState.colors.textColorPrimary)
+          .fontColor(Colors.White1)
       } else {
         Image($rawfile('basecomponent/avatar_person.svg'))
           .width(this.avatarSize * 0.6)
@@ -223,44 +226,51 @@ export struct Avatar {
     if (this.badge && this.badge.type !== AvatarBadge.None) {
       if (this.badge.type === AvatarBadge.Dot) {
         Circle()
-          .width(8)
-          .height(8)
-          .fill(this.themeState.colors.textColorError)
-          .position({ x: this.avatarSize - 4, y: -4 })
+          .width(10)
+          .height(10)
+          .fill(this.themeState.colors.buttonColorHangupDefault)
+          .position({ x: this.avatarSize - 6, y: -4 })
       } else if (this.badge.type === AvatarBadge.Text && this.badge.text) {
         Text(this.badge.text)
           .fontSize(12)
-          .fontWeight(FontWeight.Bold)
           .fontColor(this.themeState.colors.textColorButton)
           .textAlign(TextAlign.Center)
           .maxLines(1)
-          .height(16)
-          .constraintSize({ minWidth: 16 })
+          .height(18)
+          .constraintSize({ minWidth: 18 })
           .padding({ left: 5, right: 5 })
-          .backgroundColor(this.themeState.colors.textColorError)
-          .borderRadius(8)
+          .backgroundColor(this.themeState.colors.buttonColorHangupDefault)
+          .borderRadius(9)
           .position({ x: '100%', y: 0 })
           .translate({ x: '-50%', y: '-50%' })
       } else if (this.badge.type === AvatarBadge.Count && this.badge.count !== undefined) {
         Text(this.badge.count > 99 ? "99+" : this.badge.count.toString())
           .fontSize(12)
-          .fontWeight(FontWeight.Bold)
           .fontColor(this.themeState.colors.textColorButton)
           .textAlign(TextAlign.Center)
           .maxLines(1)
-          .height(16)
-          .constraintSize({ minWidth: 16 })
+          .height(18)
+          .constraintSize({ minWidth: 18 })
           .padding({ left: 5, right: 5 })
-          .backgroundColor(this.themeState.colors.textColorError)
-          .borderRadius(8)
+          .backgroundColor(this.themeState.colors.buttonColorHangupDefault)
+          .borderRadius(9)
           .position({ x: '100%', y: 0 })
           .translate({ x: '-50%', y: '-50%' })
       }
     }
   }
 
+  private paletteIndex(name?: string): number {
+    const text = (name ?? '').trim();
+    let hash = 0;
+    for (let i = 0; i < text.length; i++) {
+      hash = (hash * 31 + text.charCodeAt(i)) % 997;
+    }
+    return hash % Avatar.LETTER_PALETTE.length;
+  }
+
   private avatarFontSize(): number {
-    return Math.max(10, this.avatarSize * 0.4);
+    return Math.max(10, this.avatarSize * 0.425);
   }
 
   private hasValidName(name?: string): boolean {
@@ -278,8 +288,11 @@ export struct Avatar {
         if (size <= AvatarSize.M) {
           return 4;
         }
-        if (size <= AvatarSize.L) {
-          return 8;
+        if (size <= 56) {
+          return 5;
+        }
+        if (size <= 72) {
+          return Math.round(size / 10);
         }
         return 12;
       case AvatarShape.Rectangle:

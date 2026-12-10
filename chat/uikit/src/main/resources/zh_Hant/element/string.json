@@ -1,0 +1,200 @@
+{
+  "string": [
+    {
+      "name": "demo_meeting_meeting",
+      "value": "會議"
+    },
+    {
+      "name": "demo_meeting_quick_start",
+      "value": "快速會議"
+    },
+    {
+      "name": "demo_meeting_starting",
+      "value": "正在發起…"
+    },
+    {
+      "name": "demo_meeting_joining",
+      "value": "加入中…"
+    },
+    {
+      "name": "demo_meeting_ended",
+      "value": "會議已結束"
+    },
+    {
+      "name": "demo_meeting_ended_format",
+      "value": "%s 已結束"
+    },
+    {
+      "name": "demo_meeting_invalid",
+      "value": "無效的會議邀請"
+    },
+    {
+      "name": "demo_meeting_waiting",
+      "value": "等待成員入會"
+    },
+    {
+      "name": "demo_meeting_count_format",
+      "value": "%d人在會議中"
+    },
+    {
+      "name": "demo_meeting_count_unavailable",
+      "value": "參會人數暫不可用"
+    },
+    {
+      "name": "demo_meeting_checking",
+      "value": "正在取得會議狀態…"
+    },
+    {
+      "name": "demo_meeting_invitation_failed",
+      "value": "會議邀請傳送失敗"
+    },
+    {
+      "name": "demo_meeting_query_failed",
+      "value": "狀態查詢失敗請重試"
+    },
+    {
+      "name": "demo_meeting_joined",
+      "value": "已入會"
+    },
+    {
+      "name": "demo_meeting_retry",
+      "value": "重試"
+    },
+    {
+      "name": "demo_meeting_join",
+      "value": "進入會議"
+    },
+    {
+      "name": "demo_meeting_call_incoming",
+      "value": "你收到一個會議邀請"
+    },
+    {
+      "name": "demo_meeting_call_inviter_format",
+      "value": "%s邀請你進入會議"
+    },
+    {
+      "name": "demo_meeting_call_host_format",
+      "value": "主持人：%s"
+    },
+    {
+      "name": "demo_meeting_call_slide",
+      "value": "滑動進入會議"
+    },
+    {
+      "name": "demo_meeting_call_decline",
+      "value": "暫不進入"
+    },
+    {
+      "name": "demo_meeting_invite",
+      "value": "邀請"
+    },
+    {
+      "name": "demo_meeting_return_meeting",
+      "value": "返回會議"
+    },
+    {
+      "name": "demo_meeting_confirm_description",
+      "value": "同時將傳送會議邀請至聊天"
+    },
+    {
+      "name": "demo_meeting_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "demo_meeting_start",
+      "value": "發起快速會議"
+    },
+    {
+      "name": "demo_meeting_group_people",
+      "value": "群聊人員"
+    },
+    {
+      "name": "demo_meeting_other_contacts",
+      "value": "其他聯絡人"
+    },
+    {
+      "name": "demo_meeting_search_loaded",
+      "value": "搜尋已載入成員或聯絡人"
+    },
+    {
+      "name": "demo_meeting_search_participants",
+      "value": "搜尋參與人"
+    },
+    {
+      "name": "demo_meeting_recent_contacts",
+      "value": "最近聯絡人"
+    },
+    {
+      "name": "demo_meeting_select_all_format",
+      "value": "全選(%d)"
+    },
+    {
+      "name": "demo_meeting_select_all_loaded_format",
+      "value": "全選已載入(%d)"
+    },
+    {
+      "name": "demo_meeting_confirm_selection_format",
+      "value": "確定(%d)"
+    },
+    {
+      "name": "demo_meeting_empty_participants",
+      "value": "沒有可顯示的成員或聯絡人"
+    },
+    {
+      "name": "demo_meeting_limit_format",
+      "value": "每次最多邀請 %d 人，可分批邀請"
+    },
+    {
+      "name": "demo_meeting_partial_failure_format",
+      "value": "%d 人邀請失敗，請重新傳送"
+    },
+    {
+      "name": "demo_meeting_sending",
+      "value": "傳送中"
+    },
+    {
+      "name": "demo_meeting_title_format",
+      "value": "%s的快速會議"
+    },
+    {
+      "name": "demo_meeting_login_required",
+      "value": "請先登入再使用會議"
+    },
+    {
+      "name": "demo_meeting_login_info_loading",
+      "value": "登入資料正在載入，請稍後重試"
+    },
+    {
+      "name": "demo_meeting_busy",
+      "value": "正在進行通話或會議，請先結束目前工作階段"
+    },
+    {
+      "name": "demo_meeting_start_failed",
+      "value": "會議建立失敗，請重新發起"
+    },
+    {
+      "name": "demo_meeting_still_in_meeting",
+      "value": "尚未成功離會，可返回會議重試"
+    },
+    {
+      "name": "demo_meeting_meeting_created",
+      "value": "會議尚未開始，請重試傳送邀請，或取消發起。"
+    },
+    {
+      "name": "demo_meeting_select_participants",
+      "value": "選擇會議參與人"
+    },
+    {
+      "name": "demo_meeting_load_more",
+      "value": "載入更多／重試"
+    },
+    {
+      "name": "demo_meeting_running",
+      "value": "進行中"
+    },
+    {
+      "name": "demo_meeting_minimize",
+      "value": "最小化"
+    }
+  ]
+}

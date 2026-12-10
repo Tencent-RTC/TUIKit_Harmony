@@ -171,6 +171,202 @@
     {
       "name": "setting_title",
       "value": "الإعدادات"
+    },
+    {
+      "name": "demo_meeting_meeting",
+      "value": "اجتماع"
+    },
+    {
+      "name": "demo_meeting_quick_start",
+      "value": "اجتماع سريع"
+    },
+    {
+      "name": "demo_meeting_starting",
+      "value": "جارٍ البدء…"
+    },
+    {
+      "name": "demo_meeting_joining",
+      "value": "جارٍ الانضمام…"
+    },
+    {
+      "name": "demo_meeting_ended",
+      "value": "انتهى الاجتماع"
+    },
+    {
+      "name": "demo_meeting_ended_format",
+      "value": "انتهى %s"
+    },
+    {
+      "name": "demo_meeting_invalid",
+      "value": "دعوة اجتماع غير صالحة"
+    },
+    {
+      "name": "demo_meeting_waiting",
+      "value": "بانتظار المشاركين"
+    },
+    {
+      "name": "demo_meeting_count_format",
+      "value": "%d في الاجتماع"
+    },
+    {
+      "name": "demo_meeting_count_unavailable",
+      "value": "عدد المشاركين غير متاح حاليًا"
+    },
+    {
+      "name": "demo_meeting_checking",
+      "value": "جارٍ التحقق من الاجتماع…"
+    },
+    {
+      "name": "demo_meeting_invitation_failed",
+      "value": "تعذر إرسال الدعوة"
+    },
+    {
+      "name": "demo_meeting_query_failed",
+      "value": "تعذر التحقق من الحالة. أعد المحاولة."
+    },
+    {
+      "name": "demo_meeting_joined",
+      "value": "تم الانضمام"
+    },
+    {
+      "name": "demo_meeting_retry",
+      "value": "إعادة المحاولة"
+    },
+    {
+      "name": "demo_meeting_join",
+      "value": "دخول الاجتماع"
+    },
+    {
+      "name": "demo_meeting_call_incoming",
+      "value": "لديك دعوة إلى اجتماع"
+    },
+    {
+      "name": "demo_meeting_call_inviter_format",
+      "value": "دعاك %s للانضمام إلى اجتماع"
+    },
+    {
+      "name": "demo_meeting_call_host_format",
+      "value": "المضيف: %s"
+    },
+    {
+      "name": "demo_meeting_call_slide",
+      "value": "اسحب للانضمام"
+    },
+    {
+      "name": "demo_meeting_call_decline",
+      "value": "ليس الآن"
+    },
+    {
+      "name": "demo_meeting_invite",
+      "value": "دعوة"
+    },
+    {
+      "name": "demo_meeting_return_meeting",
+      "value": "العودة إلى الاجتماع"
+    },
+    {
+      "name": "demo_meeting_confirm_description",
+      "value": "ستُرسل أيضًا دعوة للاجتماع إلى هذه الدردشة"
+    },
+    {
+      "name": "demo_meeting_cancel",
+      "value": "إلغاء"
+    },
+    {
+      "name": "demo_meeting_start",
+      "value": "بدء اجتماع سريع"
+    },
+    {
+      "name": "demo_meeting_group_people",
+      "value": "أعضاء المجموعة"
+    },
+    {
+      "name": "demo_meeting_other_contacts",
+      "value": "جهات اتصال أخرى"
+    },
+    {
+      "name": "demo_meeting_search_loaded",
+      "value": "البحث في الأعضاء أو جهات الاتصال المحمّلة"
+    },
+    {
+      "name": "demo_meeting_search_participants",
+      "value": "البحث عن المشاركين"
+    },
+    {
+      "name": "demo_meeting_recent_contacts",
+      "value": "جهات الاتصال الأخيرة"
+    },
+    {
+      "name": "demo_meeting_select_all_format",
+      "value": "تحديد الكل (%d)"
+    },
+    {
+      "name": "demo_meeting_select_all_loaded_format",
+      "value": "تحديد المحمّلين (%d)"
+    },
+    {
+      "name": "demo_meeting_confirm_selection_format",
+      "value": "تأكيد (%d)"
+    },
+    {
+      "name": "demo_meeting_empty_participants",
+      "value": "لا يوجد أعضاء أو جهات اتصال لعرضها"
+    },
+    {
+      "name": "demo_meeting_limit_format",
+      "value": "يمكن دعوة %d أشخاص في كل مرة، ثم دعوة المزيد لاحقًا."
+    },
+    {
+      "name": "demo_meeting_partial_failure_format",
+      "value": "فشل إرسال %d دعوات. أعد المحاولة."
+    },
+    {
+      "name": "demo_meeting_sending",
+      "value": "جارٍ الإرسال"
+    },
+    {
+      "name": "demo_meeting_title_format",
+      "value": "اجتماع سريع لـ %s"
+    },
+    {
+      "name": "demo_meeting_login_required",
+      "value": "سجّل الدخول لاستخدام الاجتماعات"
+    },
+    {
+      "name": "demo_meeting_login_info_loading",
+      "value": "جارٍ تحميل بيانات تسجيل الدخول. يرجى المحاولة بعد قليل."
+    },
+    {
+      "name": "demo_meeting_busy",
+      "value": "توجد مكالمة أو اجتماع جارٍ. أنهه قبل بدء آخر."
+    },
+    {
+      "name": "demo_meeting_start_failed",
+      "value": "تعذر إنشاء الاجتماع. يرجى البدء مجددًا."
+    },
+    {
+      "name": "demo_meeting_still_in_meeting",
+      "value": "ما زلت في الاجتماع. ارجع وحاول المغادرة مجددًا."
+    },
+    {
+      "name": "demo_meeting_meeting_created",
+      "value": "لم يبدأ الاجتماع بعد. أعد إرسال الدعوة أو ألغِ البدء."
+    },
+    {
+      "name": "demo_meeting_select_participants",
+      "value": "اختيار المشاركين"
+    },
+    {
+      "name": "demo_meeting_load_more",
+      "value": "تحميل المزيد / إعادة المحاولة"
+    },
+    {
+      "name": "demo_meeting_running",
+      "value": "جارٍ"
+    },
+    {
+      "name": "demo_meeting_minimize",
+      "value": "تصغير"
     }
   ]
 }

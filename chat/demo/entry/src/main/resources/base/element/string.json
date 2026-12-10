@@ -53,6 +53,10 @@
       "value": "Logout"
     },
     {
+      "name": "demo_logout_confirm_message",
+      "value": "Logging out will not delete any history. You can still use this account next time you log in."
+    },
+    {
       "name": "demo_switch_language_button_name",
       "value": "Switch Language"
     },
@@ -217,6 +221,10 @@
       "value": "Profile Details"
     },
     {
+      "name": "profile_avatar",
+      "value": "Avatar"
+    },
+    {
       "name": "profile_account",
       "value": "Account"
     },
@@ -305,6 +313,18 @@
       "value": "Traditional Chinese"
     },
     {
+      "name": "language_chinese",
+      "value": "Chinese"
+    },
+    {
+      "name": "language_english",
+      "value": "English"
+    },
+    {
+      "name": "language_arabic",
+      "value": "العربية"
+    },
+    {
       "name": "login_success_message",
       "value": "User %s login success"
     },
@@ -351,6 +371,246 @@
     {
       "name": "relogin_button",
       "value": "Re-login"
+    },
+    {
+      "name": "demo_login_title",
+      "value": "Tencent Cloud IM"
+    },
+    {
+      "name": "demo_login_subtitle",
+      "value": "Welcome to experience Tencent Cloud IM services with this app"
+    },
+    {
+      "name": "demo_login_country",
+      "value": "Country/Region"
+    },
+    {
+      "name": "demo_login_country_china",
+      "value": "Chinese Mainland"
+    },
+    {
+      "name": "demo_login_phone",
+      "value": "Phone"
+    },
+    {
+      "name": "demo_login_phone_hint",
+      "value": "Enter phone number"
+    },
+    {
+      "name": "demo_login_verify_code",
+      "value": "Code"
+    },
+    {
+      "name": "demo_login_verify_code_hint",
+      "value": "Enter verification code"
+    },
+    {
+      "name": "demo_login_get_verify_code",
+      "value": "Get code"
+    },
+    {
+      "name": "demo_login_send_verify_code",
+      "value": "Verification code sent"
+    },
+    {
+      "name": "demo_ai_quick_question_1",
+      "value": "Why does UserSig expire?"
+    },
+    {
+      "name": "demo_ai_quick_question_2",
+      "value": "How long should ExpireTime be?"
+    },
+    {
+      "name": "demo_ai_quick_question_3",
+      "value": "Group messages not received?"
+    },
+    {
+      "name": "demo_ai_quick_question_4",
+      "value": "How to set up message roaming?"
+    },
+    {
+      "name": "demo_login_resend_seconds",
+      "value": "%s s"
+    },
+    {
+      "name": "demo_login_developer",
+      "value": "Developer login"
+    },
+    {
+      "name": "demo_login_website",
+      "value": "Website"
+    },
+    {
+      "name": "demo_privacy_intro",
+      "value": "Welcome to Tencent Cloud IM. To protect your personal information, we have updated our Privacy Policy, which now details what user information is collected and why, and describes the use of third-party SDKs."
+    },
+    {
+      "name": "demo_privacy_click",
+      "value": "Please read the "
+    },
+    {
+      "name": "demo_privacy_user_agreement",
+      "value": "User Agreement"
+    },
+    {
+      "name": "demo_privacy_summary",
+      "value": ", Privacy Summary"
+    },
+    {
+      "name": "demo_privacy_policy",
+      "value": ", Privacy Policy"
+    },
+    {
+      "name": "demo_privacy_collection",
+      "value": ", Personal Information Collection List"
+    },
+    {
+      "name": "demo_privacy_and",
+      "value": " and "
+    },
+    {
+      "name": "demo_privacy_third_party",
+      "value": "Third-party Information Sharing List"
+    },
+    {
+      "name": "demo_privacy_outro",
+      "value": " carefully. If you agree, tap \"Agree and Continue\" to start using our products and services."
+    },
+    {
+      "name": "demo_privacy_agree",
+      "value": "Agree and Continue"
+    },
+    {
+      "name": "demo_privacy_disagree",
+      "value": "Disagree and Exit"
+    },
+    {
+      "name": "demo_about_app_name",
+      "value": "Tencent Cloud Chat"
+    },
+    {
+      "name": "demo_about_sdk_version",
+      "value": "SDK Version"
+    },
+    {
+      "name": "demo_about_contact_us",
+      "value": "Contact us"
+    },
+    {
+      "name": "demo_about_privacy",
+      "value": "Privacy Policy"
+    },
+    {
+      "name": "demo_about_user_agreement",
+      "value": "User Agreement"
+    },
+    {
+      "name": "demo_about_statement",
+      "value": "Disclaimer"
+    },
+    {
+      "name": "demo_about_statement_content",
+      "value": "Tencent Cloud Chat APP (\"this product\") is a test product provided by Tencent Cloud, and Tencent Cloud enjoys the copyright and ownership of this product. This product is only used for functional experience and must not be used for any commercial purposes. In order to comply with the regulatory requirements of relevant departments, any pornography, abusive, violent, and politically related content is strictly prohibited during use."
+    },
+    {
+      "name": "demo_about_confirm",
+      "value": "OK"
+    },
+    {
+      "name": "demo_about_personal_info",
+      "value": "Personal Information Collected"
+    },
+    {
+      "name": "demo_about_third_party",
+      "value": "Information Shared with Third Parties"
+    },
+    {
+      "name": "demo_about_cancel_account",
+      "value": "Cancel Account"
+    },
+    {
+      "name": "demo_cancel_account_tip",
+      "value": "After canceling this account, you will be unable to use it, and related data will be permanently deleted. Current account: %s"
+    },
+    {
+      "name": "demo_cancel_account_confirm_title",
+      "value": "Are you sure you want to cancel this account?"
+    },
+    {
+      "name": "demo_cancel_account_action",
+      "value": "Cancel account"
+    },
+    {
+      "name": "demo_cancel_account_failed",
+      "value": "Cancellation failed. No token or mobile number associated with the current account is detected. Please log in with your mobile number."
+    },
+    {
+      "name": "demo_cancel_account_success",
+      "value": "Canceled"
+    },
+    {
+      "name": "demo_theme_color_item",
+      "value": "Theme color"
+    },
+    {
+      "name": "demo_theme_color_title",
+      "value": "Theme color"
+    },
+    {
+      "name": "demo_theme_color_done",
+      "value": "Done"
+    },
+    {
+      "name": "demo_theme_color_red",
+      "value": "Red"
+    },
+    {
+      "name": "demo_theme_color_orange",
+      "value": "Orange"
+    },
+    {
+      "name": "demo_theme_color_yellow",
+      "value": "Yellow"
+    },
+    {
+      "name": "demo_theme_color_green",
+      "value": "Green"
+    },
+    {
+      "name": "demo_theme_color_blue",
+      "value": "Blue"
+    },
+    {
+      "name": "demo_theme_color_purple",
+      "value": "Purple"
+    },
+    {
+      "name": "demo_theme_color_custom",
+      "value": "Custom"
+    },
+    {
+      "name": "demo_theme_color_custom_section",
+      "value": "Custom color"
+    },
+    {
+      "name": "demo_theme_color_hue",
+      "value": "Hue"
+    },
+    {
+      "name": "demo_theme_color_saturation",
+      "value": "Saturation"
+    },
+    {
+      "name": "demo_theme_color_brightness",
+      "value": "Brightness"
+    },
+    {
+      "name": "demo_theme_color_reset",
+      "value": "Reset"
+    },
+    {
+      "name": "demo_clear_all_unread_success",
+      "value": "All unread messages cleared"
     }
   ]
 }

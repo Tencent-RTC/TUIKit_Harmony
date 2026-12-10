@@ -139,6 +139,22 @@
     {
       "name": "menu_video_call",
       "value": "مكالمة فيديو"
+    },
+    {
+      "name": "message_input_transcribe_glyph",
+      "value": "نص"
+    },
+    {
+      "name": "message_input_group_call_in_progress",
+      "value": "توجد مكالمة جارية بالفعل في هذه المجموعة"
+    },
+    {
+      "name": "message_input_send_failed",
+      "value": "فشل الإرسال"
+    },
+    {
+      "name": "voice_auto_stop_countdown",
+      "value": "سيتوقف التسجيل بعد %s ث"
     }
   ]
 }

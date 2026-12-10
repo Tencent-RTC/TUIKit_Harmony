@@ -53,6 +53,10 @@
       "value": "Logout"
     },
     {
+      "name": "demo_logout_confirm_message",
+      "value": "Logging out will not delete any history. You can still use this account next time you log in."
+    },
+    {
       "name": "demo_switch_language_button_name",
       "value": "Switch Language"
     },
@@ -217,6 +221,10 @@
       "value": "Profile Details"
     },
     {
+      "name": "profile_avatar",
+      "value": "Avatar"
+    },
+    {
       "name": "profile_account",
       "value": "Account"
     },
@@ -327,7 +335,10 @@
     {
       "name": "MeMessageReadStatusCloseDesc",
       "value": "After turning it on, messages in group chats will show read status, so you can see if others have read them. If your friends also enable message read status, one-on-one chats will also show read status."
+    },
+    {
+      "name": "demo_clear_all_unread_success",
+      "value": "All unread messages cleared"
     }
   ]
 }
- 

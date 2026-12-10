@@ -59,13 +59,17 @@ export struct MergedMessageDetailContent {
   depth: number = 0;
   onClose?: () => void;
 
-  private readonly HEADER_HEIGHT: number = 56;
+  private readonly HEADER_HEIGHT: number = 44;
   private readonly ENRICHMENT_TIMEOUT_MS: number = 5000;
   private readonly config: MergedMessageListConfig = new MergedMessageListConfig();
   private loadVersion: number = 0;
   private enrichmentTimeoutID?: number;
+  private statusBarOverlayId: number = -1;
 
   aboutToAppear() {
+    this.statusBarOverlayId = this.themeState.pushStatusBarOverlay(
+      () => this.themeState.colors.bgColorOperate,
+      () => this.themeState.colors.bgColorOperate);
     this.loadVersion++;
     if (this.enrichmentTimeoutID !== undefined) {
       clearTimeout(this.enrichmentTimeoutID);
@@ -78,6 +82,10 @@ export struct MergedMessageDetailContent {
   }
 
   aboutToDisappear() {
+    if (this.statusBarOverlayId >= 0) {
+      this.themeState.popStatusBarOverlay(this.statusBarOverlayId);
+      this.statusBarOverlayId = -1;
+    }
     this.loadVersion++;
     if (this.enrichmentTimeoutID !== undefined) {
       clearTimeout(this.enrichmentTimeoutID);
@@ -171,12 +179,12 @@ export struct MergedMessageDetailContent {
         .textOverflow({ overflow: TextOverflow.Ellipsis })
 
       Row()
-        .width(24)
-        .height(24)
+        .width(44)
+        .height(44)
     }
     .width('100%')
     .height(this.HEADER_HEIGHT)
-    .padding({ left: 16, right: 16 })
+    .padding({ left: 12, right: 8 })
     .backgroundColor(this.themeState.colors.bgColorOperate)
   }
 
@@ -210,9 +218,17 @@ export struct MergedMessageDetailContent {
   @Builder
   private buildMessageList() {
     Scroll() {
-      Column({ space: 8 }) {
+      Column() {
         ForEach(this.subMessages, (message: MessageInfo) => {
-          this.buildMessageItem(message)
+          Column() {
+            this.buildMessageItem(message)
+            Divider()
+              .height(0.5)
+              .color(this.themeState.colors.strokeColorSecondary)
+              .margin({ left: this.config.horizontalPadding + 40 + this.config.avatarSpacing,
+                right: this.config.horizontalPadding })
+          }
+          .width('100%')
         }, (message: MessageInfo, index: number) =>
           `${message.msgID}_${MessageUtils.getMessageStateHash(message)}_${index}`)
       }
@@ -241,6 +257,6 @@ export struct MergedMessageDetailContent {
       onTranslationBubbleLongPress: (message: MessageInfo) => {
       }
     })
-      .padding({ left: this.config.horizontalPadding, right: this.config.horizontalPadding })
+      .padding({ left: this.config.horizontalPadding, right: this.config.horizontalPadding, top: 12, bottom: 12 })
   }
 }

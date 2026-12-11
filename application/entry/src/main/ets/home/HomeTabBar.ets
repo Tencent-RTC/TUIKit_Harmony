@@ -23,7 +23,9 @@ export struct HomeTabBar {
             .fontWeight(index === this.selected ? 600 : 500)
             .fontColor(this.selected === 1 ?
               (index === this.selected ? Color.White : $r('app.color.app_live_secondary')) :
-              (index === this.selected ? $r('app.color.app_text') : $r('app.color.app_secondary')))
+              (index === this.selected ?
+                (this.selected === 0 ? $r('app.color.app_room_primary') : $r('app.color.app_text')) :
+                $r('app.color.app_secondary')))
             .maxLines(1).minFontSize(12).maxFontSize(index === this.selected ? 17 : 16)
           if (index === 3 && this.unreadCount > 0) {
             Text(this.unreadCount > 99 ? '99+' : `${this.unreadCount}`).fontSize(10).fontColor(Color.White)

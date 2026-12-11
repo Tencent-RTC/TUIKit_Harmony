@@ -61,6 +61,7 @@ export struct MeetingPasswordDialog {
             Image(RoomResources.image(this.plainText ? 'roomkit_icon_eye' : 'roomkit_icon_eye_off'))
               .width(20)
               .height(20)
+              .fillColor($r('app.color.roomkit_fg_secondary'))
           }
           .width(32)
           .height(32)

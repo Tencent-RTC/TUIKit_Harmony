@@ -21,6 +21,7 @@ import {
   RoomType,
   RoomUser,
 } from '@tencentcloud/atomicxcore'
+import { RoomTheme } from '../../base/theme/RoomTheme'
 import { RoomDialog } from '../../base/dialog/RoomDialog'
 import { RoomPopup, RoomPopupContentHeight } from '../../base/popup/RoomPopup'
 import { ErrorLocalized, ErrorRule } from '../../base/error/ErrorLocalized'
@@ -85,6 +86,9 @@ export struct MeetingView {
   onClose?: () => void
   @State private roomState: RoomState = RoomStore.shared().state
   @State private participantState?: RoomParticipantState = undefined
+  @StorageProp(RoomTheme.revisionKey) @Watch('applyTheme') private themeRevision: number = 0
+  @StorageProp(RoomTheme.systemColorModeKey) @Watch('applyTheme') private systemColorMode: ColorMode = ColorMode.LIGHT
+  @State private colorMode: ThemeColorMode = RoomTheme.colorMode
   @State private isLoading: boolean = true
   @State private isPasswordPresented: boolean = false
   @State private wrongPassword: boolean = false
@@ -117,6 +121,10 @@ export struct MeetingView {
     if (this.lastWindow) this.setWindowKeepScreenOn(this.lastWindow, false)
     const context = getContext(this) as common.UIAbilityContext
     RoomAVSessionManager.stop(context)
+  }
+
+  private applyTheme(): void {
+    this.colorMode = RoomTheme.resolveColorMode(this.systemColorMode, RoomTheme.colorMode)
   }
 
   private enableKeepScreenOn(): void {
@@ -467,7 +475,8 @@ export struct MeetingView {
   }
 
   build() {
-    Stack() {
+    WithTheme({ colorMode: this.colorMode }) {
+      Stack() {
       Column() {
         MeetingTopBar({ roomID: this.roomID, onLeaveOrEnd: () => this.closeMeeting() })
         Stack({ alignContent: Alignment.Bottom }) {
@@ -540,6 +549,7 @@ export struct MeetingView {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.roomkit_bg_surface'))
+      .backgroundColor($r('app.color.roomkit_meeting_bg'))
+    }
   }
 }

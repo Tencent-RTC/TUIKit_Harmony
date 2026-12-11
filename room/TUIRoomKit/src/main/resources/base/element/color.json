@@ -203,6 +203,82 @@
     {
       "name": "roomkit_chat_other_bubble",
       "value": "#0A1C1B1C"
+    },
+    {
+      "name": "roomkit_copy_success_fg",
+      "value": "#FF2FA54D"
+    },
+    {
+      "name": "roomkit_bg_overlay",
+      "value": "#52141314"
+    },
+    {
+      "name": "roomkit_bg_camera",
+      "value": "#FFF4F4F4"
+    },
+    {
+      "name": "roomkit_bg_video",
+      "value": "#FFF5F4F5"
+    },
+    {
+      "name": "roomkit_meeting_bg",
+      "value": "#FFFFFFFF"
+    },
+    {
+      "name": "roomkit_bubble_self_bg",
+      "value": "#1F0071E3"
+    },
+    {
+      "name": "roomkit_bubble_self_fg",
+      "value": "#FF1C1B1C"
+    },
+    {
+      "name": "roomkit_bubble_other_bg",
+      "value": "#0A1C1B1C"
+    },
+    {
+      "name": "roomkit_bubble_other_fg",
+      "value": "#FF1C1B1C"
+    },
+    {
+      "name": "roomkit_caption_overlay_bg",
+      "value": "#94101218"
+    },
+    {
+      "name": "roomkit_caption_overlay_border",
+      "value": "#1FFFFFFF"
+    },
+    {
+      "name": "roomkit_caption_name",
+      "value": "#EBFFFFFF"
+    },
+    {
+      "name": "roomkit_caption_transcribing",
+      "value": "#EBFFFFFF"
+    },
+    {
+      "name": "roomkit_caption_translation",
+      "value": "#9EFFFFFF"
+    },
+    {
+      "name": "roomkit_copy_success_bg",
+      "value": "#1F34C759"
+    },
+    {
+      "name": "roomkit_room_info_copied_bg",
+      "value": "#1F34C759"
+    },
+    {
+      "name": "roomkit_danger_hover",
+      "value": "#FFF23F35"
+    },
+    {
+      "name": "roomkit_transcript_jump_shadow",
+      "value": "#2E000000"
+    },
+    {
+      "name": "roomkit_ico_slash",
+      "value": "#FFE0362B"
     }
   ]
 }

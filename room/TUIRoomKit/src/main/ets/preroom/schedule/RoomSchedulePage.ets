@@ -13,6 +13,7 @@ import { RoomScheduleUtil } from './RoomScheduleUtil'
 
 class RoomScheduleController {
   roomID: string = ''
+  isEditMode: boolean = false
   roomName: string = ''
   startTime: number = RoomScheduleUtil.defaultStartTime()
   durationMinutes: number = 60
@@ -42,7 +43,7 @@ class RoomScheduleController {
   detach(): void { this.generation++ }
 
   load(): void {
-    if (this.roomID.length === 0 || this.editingRoomInfo !== undefined || this.loadingRoomInfo) { return }
+    if (!this.isEditMode || this.editingRoomInfo !== undefined || this.loadingRoomInfo) { return }
     this.loadingRoomInfo = true
     const request = ++this.generation
     RoomStore.shared().getRoomInfo(this.roomID).then((info: RoomInfo) => {
@@ -93,7 +94,8 @@ class RoomScheduleController {
 
   async submit(passwordEnabled: boolean, password: string, microphoneOff: boolean, cameraOff: boolean): Promise<void> {
     if (this.isSubmitting || this.isLoadingAttendees) { return }
-    if (this.roomID.length > 0 && (this.editingRoomInfo === undefined || this.editingRoomInfo.roomStatus === RoomStatus.running)) { return }
+    const original: RoomInfo | undefined = this.isEditMode ? this.editingRoomInfo : undefined
+    if (this.isEditMode && (original === undefined || original.roomStatus === RoomStatus.running)) { return }
     const trimmedName = this.roomName.trim()
     this.roomName = trimmedName.length > 0 ? trimmedName : this.defaultRoomName()
     if (this.roomName.length === 0 || this.roomName.length > 15) {
@@ -101,7 +103,7 @@ class RoomScheduleController {
       return
     }
     const normalizedPassword = passwordEnabled ? password.trim() : ''
-    if (this.roomID.length === 0 && passwordEnabled && !/^\d{6}$/.test(normalizedPassword)) {
+    if (!this.isEditMode && passwordEnabled && !/^\d{6}$/.test(normalizedPassword)) {
       this.onError?.(RoomResources.string('roomkit_schedule_password_hint'))
       return
     }
@@ -116,12 +118,12 @@ class RoomScheduleController {
       Math.floor(this.startTime / 1000) + this.durationMinutes * 60, 300,
       this.attendees.map((user: RoomUser) => user.userID), microphoneOff, cameraOff)
     try {
-      if (this.editingRoomInfo === undefined) {
+      if (original === undefined) {
         const createdRoomID = Math.floor(Math.random() * 900000 + 100000).toString()
         await RoomStore.shared().scheduleRoom(createdRoomID, options)
         if (request === this.generation) { this.onCreated?.(createdRoomID) }
       } else {
-        const changed = await this.update(options, this.editingRoomInfo, request)
+        const changed = await this.update(options, original, request)
         if (request === this.generation) { this.onUpdated?.(changed) }
       }
     } catch (error) {
@@ -173,6 +175,8 @@ class RoomScheduleController {
 export struct RoomSchedulePage {
   @Prop @Watch('onActiveChanged') active: boolean = true
   @Prop roomID: string = ''
+  @Prop isEditMode: boolean = false
+  @Prop isShowDetailPage: boolean = true
   onBack: () => void = () => {}
   onCreated: (roomID: string) => void = () => {}
   onUpdated: () => void = () => {}
@@ -200,8 +204,12 @@ export struct RoomSchedulePage {
 
   aboutToAppear(): void {
     this.controller.roomID = this.roomID
+    this.controller.isEditMode = this.isEditMode
     this.controller.onChanged = () => this.sync()
-    this.controller.onCreated = (roomID: string) => this.onCreated(roomID)
+    this.controller.onCreated = (roomID: string) => {
+      this.onCreated(roomID)
+      if (!this.isShowDetailPage) { this.onBack() }
+    }
     this.controller.onUpdated = (changed: boolean) => {
       if (changed) { RoomToast.show(RoomResources.string('roomkit_pre_room_edit_meeting_success')) }
       this.onUpdated()
@@ -214,7 +222,7 @@ export struct RoomSchedulePage {
       if (info.roomID === this.roomID) { RoomToast.show(RoomResources.string('roomkit_schedule_meeting_cancelled')); this.onRemoved() }
     }
     RoomStore.shared().addRoomListener(this.listener)
-    if (this.roomID.length === 0) { this.controller.reset() } else if (this.active) { this.controller.load() }
+    if (!this.isEditMode) { this.controller.reset() } else if (this.active) { this.controller.load() }
   }
 
   aboutToDisappear(): void {
@@ -370,7 +378,7 @@ export struct RoomSchedulePage {
   build() {
     Stack() {
       Column() {
-        RoomNavigationBar({ title: RoomResources.string(this.roomID.length === 0 ? 'roomkit_schedule_title' : 'roomkit_pre_room_edit_meeting_info'),
+        RoomNavigationBar({ title: RoomResources.string(this.isEditMode ? 'roomkit_pre_room_edit_meeting_info' : 'roomkit_schedule_title'),
           onBack: () => this.handleBack() })
 
         Scroll() {
@@ -394,7 +402,7 @@ export struct RoomSchedulePage {
             }
             .width('100%').padding({ left: 16, right: 16, top: 4, bottom: 4 }).borderRadius(12).backgroundColor($r('app.color.roomkit_bg_surface'))
 
-            if (this.roomID.length === 0) {
+            if (!this.isEditMode) {
               Column() {
                 this.switchRow(RoomResources.string('roomkit_schedule_room_password'), () => this.passwordEnabled, (value: boolean) => this.togglePassword(value))
                 if (this.passwordEnabled) {
@@ -421,9 +429,9 @@ export struct RoomSchedulePage {
         .layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
 
         Row() {
-          Button(RoomResources.string(this.roomID.length === 0 ? 'roomkit_schedule_title' : 'roomkit_pre_room_save_meeting'))
+          Button(RoomResources.string(this.isEditMode ? 'roomkit_pre_room_save_meeting' : 'roomkit_schedule_title'))
             .layoutWeight(1).height(48).fontSize(15).fontWeight(FontWeight.Normal).fontColor($r('app.color.roomkit_fg_on_accent'))
-            .backgroundColor($r('app.color.roomkit_accent')).borderRadius(12).enabled(!this.isSubmitting && !this.isLoadingAttendees)
+            .backgroundColor($r('app.color.roomkit_accent')).borderRadius(12).enabled(!this.isSubmitting && !this.isLoadingAttendees && (!this.isEditMode || this.controller.editingRoomInfo !== undefined))
             .onClick(() => this.controller.submit(this.passwordEnabled, this.password, this.microphoneOff, this.cameraOff))
         }
         .width('100%').padding({ left: 16, right: 16, top: 8, bottom: this.safeBottom + 20 })

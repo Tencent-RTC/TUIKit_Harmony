@@ -1,19 +1,30 @@
+import { RoomTheme } from '../../../../base/theme/RoomTheme'
+
 @Component
 export struct RoomChatActionPopoverView {
+  @StorageProp(RoomTheme.revisionKey) @Watch('applyTheme') private themeRevision: number = 0
+  @StorageProp(RoomTheme.systemColorModeKey) @Watch('applyTheme') private systemColorMode: ColorMode = ColorMode.LIGHT
+  @State private colorMode: ThemeColorMode = RoomTheme.colorMode
   @Prop isPresented: boolean = false
   onClose?: () => void
   @BuilderParam anchor: () => void
   @BuilderParam content: () => void
 
+  private applyTheme(): void {
+    this.colorMode = RoomTheme.resolveColorMode(this.systemColorMode, RoomTheme.colorMode)
+  }
+
   @Builder
   private popupContent() {
-    Row() {
-      this.content()
+    WithTheme({ colorMode: this.colorMode }) {
+      Row() {
+        this.content()
+      }
+      .padding(4)
+      .backgroundColor($r('app.color.roomkit_bg_popover_solid'))
+      .border({ width: 1, color: $r('app.color.roomkit_border_strong') })
+      .borderRadius(14)
     }
-    .padding(4)
-    .backgroundColor($r('app.color.roomkit_bg_popover_solid'))
-    .border({ width: 1, color: $r('app.color.roomkit_border_strong') })
-    .borderRadius(14)
   }
 
   build() {

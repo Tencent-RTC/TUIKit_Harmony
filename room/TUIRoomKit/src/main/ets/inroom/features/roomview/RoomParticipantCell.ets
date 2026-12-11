@@ -145,10 +145,16 @@ export struct RoomParticipantCell {
   build() {
     Stack() {
       if (this.hasMatchingController() && this.hasVideo()) {
-        RoomParticipantView({ controller: this.controller })
-          .width('100%')
-          .height('100%')
-          .onAppear(() => this.schedulePlaybackSync())
+        Stack() {
+          RoomParticipantView({ controller: this.controller })
+            .width('100%')
+            .height('100%')
+            .onAppear(() => this.schedulePlaybackSync())
+        }
+        .width('100%')
+        .height('100%')
+        .backgroundColor(this.isScreenStream ?
+          $r('app.color.roomkit_bg_camera') : Color.Transparent)
       }
       RoomParticipantOverlayView({
         participant: this.currentParticipant,
@@ -162,7 +168,7 @@ export struct RoomParticipantCell {
     .height('100%')
     .borderRadius(12)
     .clip(true)
-    .backgroundColor($r(this.isScreenStream ? 'app.color.roomkit_bg_inverse' : 'app.color.roomkit_bg_canvas'))
+    .backgroundColor($r('app.color.roomkit_bg_video'))
     .onAreaChange((_: Area, area: Area) => {
       const width = area.width as number
       const height = area.height as number

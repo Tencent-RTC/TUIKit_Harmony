@@ -37,7 +37,7 @@ export struct CaptionButton {
         Image(RoomResources.image('roomkit_icon_caption'))
           .width(this.showsTitle ? 21 : 20)
           .height(this.showsTitle ? 21 : 20)
-          .fillColor(this.isRunning() ? $r('app.color.roomkit_accent') : $r('app.color.roomkit_fg_secondary'))
+          .fillColor(this.isRunning() ? $r('app.color.roomkit_accent') : $r('app.color.roomkit_fg_primary'))
       }
       .width(this.showsTitle ? 46 : 44)
       .height(this.showsTitle ? 46 : 44)

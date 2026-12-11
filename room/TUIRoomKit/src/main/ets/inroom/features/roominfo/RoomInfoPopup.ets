@@ -64,12 +64,14 @@ export struct RoomInfoPopup {
             'roomkit_icon_check_success' : 'roomkit_icon_copy_accent'))
             .width(16)
             .height(16)
+            .fillColor(this.copiedTarget === copyTarget ? $r('app.color.roomkit_copy_success_fg') :
+              $r('app.color.roomkit_accent'))
         }
         .width(22)
         .height(22)
         .margin({ left: 16 })
         .borderRadius(8)
-        .backgroundColor(this.copiedTarget === copyTarget ? $r('app.color.roomkit_success_soft') : Color.Transparent)
+        .backgroundColor(this.copiedTarget === copyTarget ? $r('app.color.roomkit_copy_success_bg') : Color.Transparent)
         .onClick(() => this.copy(value, copyTarget))
       }
     }
@@ -110,13 +112,13 @@ export struct RoomInfoPopup {
           Text(RoomResources.string(this.copiedTarget === 'invite' ? 'roomkit_common_copied' : 'roomkit_room_info_invitation'))
             .fontSize(15)
             .fontColor(this.copiedTarget === 'invite' ?
-              $r('app.color.roomkit_success_text') : $r('app.color.roomkit_fg_on_accent'))
+              $r('app.color.roomkit_copy_success_fg') : $r('app.color.roomkit_fg_on_accent'))
         }
         .width('100%')
         .height(44)
         .borderRadius(8)
         .backgroundColor(this.copiedTarget === 'invite' ?
-          $r('app.color.roomkit_success_soft') : $r('app.color.roomkit_accent'))
+          $r('app.color.roomkit_room_info_copied_bg') : $r('app.color.roomkit_accent'))
         .onClick(() => {
           const room = this.currentRoom()
           if (room !== undefined) {

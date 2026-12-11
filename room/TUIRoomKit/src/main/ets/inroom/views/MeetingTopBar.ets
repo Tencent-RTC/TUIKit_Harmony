@@ -24,6 +24,6 @@ export struct MeetingTopBar {
     .height(44 + this.safeTop)
     .alignItems(VerticalAlign.Center)
     .padding({ left: 10, right: 12, top: this.safeTop })
-    .backgroundColor($r('app.color.roomkit_bg_surface'))
+    .backgroundColor($r('app.color.roomkit_meeting_bg'))
   }
 }

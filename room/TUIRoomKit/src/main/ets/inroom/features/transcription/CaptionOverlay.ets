@@ -41,11 +41,11 @@ struct CaptionRowView {
           Text(this.row.speakerName)
             .fontSize(12.75)
             .fontWeight(600)
-            .fontColor('#EBFFFFFF')
+            .fontColor($r('app.color.roomkit_caption_name'))
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           if (!this.row.isCompleted) {
-            RoomLoadingDotsView({ dotColor: '#EBFFFFFF' })
+            RoomLoadingDotsView({ dotColor: $r('app.color.roomkit_caption_transcribing') })
           }
         }
         .width('100%')
@@ -55,7 +55,7 @@ struct CaptionRowView {
           .width('100%')
           .fontSize(15)
           .lineHeight(22)
-          .fontColor(Color.White)
+          .fontColor($r('app.color.roomkit_fg_on_accent'))
           .maxLines(5)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         if (this.row.translation.trim().length > 0) {
@@ -63,7 +63,7 @@ struct CaptionRowView {
             .width('100%')
             .fontSize(12.75)
             .lineHeight(18)
-            .fontColor('#9EFFFFFF')
+            .fontColor($r('app.color.roomkit_caption_translation'))
             .maxLines(5)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
@@ -245,7 +245,7 @@ struct CaptionOverlayContent {
           Image(RoomResources.image('roomkit_icon_close'))
             .width(14)
             .height(14)
-            .fillColor('#F2FFFFFF')
+            .fillColor($r('app.color.roomkit_fg_on_media_muted'))
         }
         .width(44)
         .height(44)
@@ -260,9 +260,9 @@ struct CaptionOverlayContent {
       .onAreaChange((_, area) => {
         this.cardHeight = area.height as number
       })
-      .backgroundColor('#94101218')
+      .backgroundColor($r('app.color.roomkit_caption_overlay_bg'))
       .borderRadius(12)
-      .border({ width: 1, color: '#1FFFFFFF' })
+      .border({ width: 1, color: $r('app.color.roomkit_caption_overlay_border') })
     }
     .width('100%')
     .height(this.cardHeight + 26)

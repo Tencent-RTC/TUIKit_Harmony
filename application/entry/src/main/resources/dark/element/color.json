@@ -1,0 +1,28 @@
+{
+  "color": [
+    {
+      "name": "app_room_canvas",
+      "value": "#FF0A0A0A"
+    },
+    {
+      "name": "app_room_surface",
+      "value": "#FF1C1C1C"
+    },
+    {
+      "name": "app_room_primary",
+      "value": "#FFF2F2F2"
+    },
+    {
+      "name": "app_room_secondary",
+      "value": "#FF9A9A9A"
+    },
+    {
+      "name": "app_room_tertiary",
+      "value": "#FF6E6E6E"
+    },
+    {
+      "name": "app_room_hover",
+      "value": "#0FF2F2F2"
+    }
+  ]
+}

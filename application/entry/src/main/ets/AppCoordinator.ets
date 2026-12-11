@@ -32,6 +32,7 @@ struct AppCoordinator {
   private unbindFloatingHost?: () => void
   @StorageProp('tuilivekit.safeArea.top') private safeTop: number = 0
   @StorageProp('tuilivekit.safeArea.bottom') private safeBottom: number = 0
+  @StorageProp('app.uikit.darkMode') @Watch('publishStyle') private darkMode: boolean = false
   private controller: LoginController = new LoginController()
 
   aboutToAppear(): void {
@@ -81,7 +82,9 @@ struct AppCoordinator {
 
   private publishStyle(): void {
     const context = getContext(this) as common.UIAbilityContext
-    context.eventHub.emit('app.uikit.lightContent', this.phase === LoginPhase.home && this.selectedTab === 1)
+    const lightContent = this.phase === LoginPhase.home &&
+      (this.selectedTab === 1 || (this.selectedTab === 0 && this.darkMode))
+    context.eventHub.emit('app.uikit.lightContent', lightContent)
   }
 
   private resetPlayerNavigation(): void {

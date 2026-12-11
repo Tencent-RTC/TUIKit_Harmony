@@ -112,7 +112,7 @@ struct TranscriptSettingsContent {
       } else {
         Column() {
           Row({ space: 6 }) {
-            Image(RoomResources.image('roomkit_icon_back'))
+            Image(RoomResources.image('roomkit_icon_back_primary'))
               .width(13)
               .height(13)
             Text(RoomResources.string('roomkit_caption_source_language'))

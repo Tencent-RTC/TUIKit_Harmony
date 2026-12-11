@@ -3,14 +3,14 @@ export function roomText(name: string, ...args: (string | number)[]): string {
 }
 
 export class RoomPageTheme {
-  static readonly accent: string = '#FF0071E3'
-  static readonly accentSoft: string = '#FF3890E9'
-  static readonly canvas: string = '#FFF5F4F5'
-  static readonly surface: string = '#FFFFFFFF'
-  static readonly primary: string = '#FF1C1B1C'
-  static readonly secondary: string = '#FF636263'
-  static readonly tertiary: string = '#FF8E8D8E'
-  static readonly hover: string = '#0F1C1B1C'
+  static readonly accent: ResourceColor = $r('app.color.app_room_accent')
+  static readonly accentSoft: ResourceColor = $r('app.color.app_room_accent_soft')
+  static readonly canvas: ResourceColor = $r('app.color.app_room_canvas')
+  static readonly surface: ResourceColor = $r('app.color.app_room_surface')
+  static readonly primary: ResourceColor = $r('app.color.app_room_primary')
+  static readonly secondary: ResourceColor = $r('app.color.app_room_secondary')
+  static readonly tertiary: ResourceColor = $r('app.color.app_room_tertiary')
+  static readonly hover: ResourceColor = $r('app.color.app_room_hover')
 }
 
 export enum RoomMediaDevice {

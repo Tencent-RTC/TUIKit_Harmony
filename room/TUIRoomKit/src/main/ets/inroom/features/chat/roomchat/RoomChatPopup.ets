@@ -528,6 +528,7 @@ export struct RoomChatPopup {
           Image(RoomResources.image('roomkit_icon_collapse'))
             .width(14)
             .height(14)
+            .fillColor($r('app.color.roomkit_fg_icon'))
         }
         .width(34)
         .height(34)

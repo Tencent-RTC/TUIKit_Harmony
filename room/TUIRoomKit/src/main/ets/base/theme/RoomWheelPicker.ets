@@ -61,7 +61,7 @@ export struct RoomWheelPicker {
             TextPicker({ range: column, selected: this.selected[index] ?? 0 })
               .layoutWeight(this.flexWeights[index] ?? 1)
               .height(240).divider(null)
-              .textStyle({ color: '#611C1B1C', font: { size: 15, weight: FontWeight.Normal } })
+              .textStyle({ color: $r('app.color.roomkit_fg_tertiary'), font: { size: 15, weight: FontWeight.Normal } })
               .selectedTextStyle({ color: $r('app.color.roomkit_fg_primary'), font: { size: 15, weight: FontWeight.Medium } })
               .onChange((value: string | string[], selected: number | number[]) => this.updateSelected(index, selected))
           }, (column: string[], index: number) => `${index}:${column.length}`)

@@ -1,3 +1,5 @@
+import { RoomTheme } from '../../../../base/theme/RoomTheme'
+
 export enum RoomLeavePopoverAlign {
   START,
   CENTER,
@@ -6,6 +8,9 @@ export enum RoomLeavePopoverAlign {
 
 @Component
 export struct RoomLeavePopoverView {
+  @StorageProp(RoomTheme.revisionKey) @Watch('applyTheme') private themeRevision: number = 0
+  @StorageProp(RoomTheme.systemColorModeKey) @Watch('applyTheme') private systemColorMode: ColorMode = ColorMode.LIGHT
+  @State private colorMode: ThemeColorMode = RoomTheme.colorMode
   @Prop isPresented: boolean = false
   @Prop popoverAlign: RoomLeavePopoverAlign = RoomLeavePopoverAlign.CENTER
   @Prop gap: number = 10
@@ -23,18 +28,24 @@ export struct RoomLeavePopoverView {
     }
   }
 
+  private applyTheme(): void {
+    this.colorMode = RoomTheme.resolveColorMode(this.systemColorMode, RoomTheme.colorMode)
+  }
+
   @Builder
   popupContent() {
-    Column() {
+    WithTheme({ colorMode: this.colorMode }) {
       Column() {
-        this.content()
+        Column() {
+          this.content()
+        }
+        .width(this.minWidth)
       }
-      .width(this.minWidth)
+      .padding(9)
+      .backgroundColor($r('app.color.roomkit_bg_popover_solid'))
+      .border({ width: 1, color: $r('app.color.roomkit_border_strong') })
+      .borderRadius(10)
     }
-    .padding(9)
-    .backgroundColor($r('app.color.roomkit_bg_popover_solid'))
-    .border({ width: 1, color: $r('app.color.roomkit_popup_border') })
-    .borderRadius(10)
   }
 
   build() {

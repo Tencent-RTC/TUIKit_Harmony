@@ -165,6 +165,7 @@ export struct RoomScheduleDetailPage {
         Stack({ alignContent: Alignment.Center }) {
           if (this.copyFeedback === feedbackKey) {
             Image($r('app.media.roomkit_icon_check_success')).width(16).height(16)
+              .fillColor($r('app.color.roomkit_copy_success_fg'))
           } else {
             Image($r('app.media.roomkit_icon_copy')).width(16).height(16).fillColor($r('app.color.roomkit_fg_tertiary'))
           }

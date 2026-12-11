@@ -1,7 +1,12 @@
 import { DeviceState, DeviceStore, MirrorType, VideoQuality } from '@tencentcloud/atomicxcore'
 import { RoomResources } from '../../../base/util/RoomResources'
 import { RoomSafeArea } from '../../../base/util/RoomSafeArea'
-import { RoomSettingsOptionsPage, roomVideoQualityDisplayName } from './RoomSettingsOptionsPage'
+import { RoomTheme, RoomThemeMode, themeDisplayName } from '../../../base/theme/RoomTheme'
+import {
+  RoomSettingsOptionsMode,
+  RoomSettingsOptionsPage,
+  roomVideoQualityDisplayName,
+} from './RoomSettingsOptionsPage'
 
 export enum RoomSettingsRowStyle {
   TOGGLE,
@@ -20,7 +25,7 @@ export struct RoomSettingsNavBar {
     Stack({ alignContent: Alignment.Center }) {
       Row() {
         Stack() {
-          Image(RoomResources.image('roomkit_icon_back'))
+          Image(RoomResources.image('roomkit_icon_back_primary'))
             .width(22)
             .height(22)
         }
@@ -150,8 +155,13 @@ export struct RoomSettingsRow {
 @Component
 export struct RoomSettingsPage {
   onBack?: () => void
+  @StorageProp(RoomTheme.revisionKey) @Watch('applyTheme') private themeRevision: number = 0
+  @StorageProp(RoomTheme.systemColorModeKey) @Watch('applyTheme') private systemColorMode: ColorMode = ColorMode.LIGHT
+  @State private colorMode: ThemeColorMode = RoomTheme.colorMode
+  @State private themeMode: RoomThemeMode = RoomTheme.mode
   @State private deviceState: DeviceState = DeviceStore.shared().state
   @State private isOptionsVisible: boolean = false
+  @State private optionsMode: RoomSettingsOptionsMode = RoomSettingsOptionsMode.RESOLUTION
 
   aboutToAppear(): void {
     RoomSafeArea.observe()
@@ -161,12 +171,23 @@ export struct RoomSettingsPage {
     RoomSafeArea.stopObserving()
   }
 
+  private applyTheme(): void {
+    this.themeMode = RoomTheme.mode
+    this.colorMode = RoomTheme.resolveColorMode(this.systemColorMode, RoomTheme.colorMode)
+  }
+
+  private openOptions(mode: RoomSettingsOptionsMode): void {
+    this.optionsMode = mode
+    this.isOptionsVisible = true
+  }
+
   private isMirrorOn(): boolean {
     return this.deviceState.isFrontCamera && this.deviceState.localMirrorType !== MirrorType.disable
   }
 
   build() {
-    Stack({ alignContent: Alignment.TopStart }) {
+    WithTheme({ colorMode: this.colorMode }) {
+      Stack({ alignContent: Alignment.TopStart }) {
       Column() {
         RoomSettingsNavBar({
           title: RoomResources.string('roomkit_settings_title'),
@@ -195,9 +216,24 @@ export struct RoomSettingsPage {
                 title: RoomResources.string('roomkit_settings_resolution'),
                 value: roomVideoQualityDisplayName(this.deviceState.localVideoQuality),
                 showsSeparator: true,
-                onTap: () => {
-                  this.isOptionsVisible = true
-                },
+                onTap: () => this.openOptions(RoomSettingsOptionsMode.RESOLUTION),
+              })
+            }
+            .backgroundColor($r('app.color.roomkit_bg_surface'))
+            .borderRadius(12)
+            .clip(true)
+            .margin({ left: 16, right: 16, top: 6 })
+            Text(RoomResources.string('roomkit_settings_group_general'))
+              .fontSize(11)
+              .fontColor($r('app.color.roomkit_fg_tertiary'))
+              .width('100%')
+              .padding({ left: 32, right: 32, top: 20 })
+            Column() {
+              RoomSettingsRow({
+                style: RoomSettingsRowStyle.NAVIGATION,
+                title: RoomResources.string('roomkit_settings_theme'),
+                value: themeDisplayName(this.themeMode),
+                onTap: () => this.openOptions(RoomSettingsOptionsMode.THEME),
               })
             }
             .backgroundColor($r('app.color.roomkit_bg_surface'))
@@ -216,6 +252,7 @@ export struct RoomSettingsPage {
       .height('100%')
       if (this.isOptionsVisible) {
         RoomSettingsOptionsPage({
+          mode: this.optionsMode,
           onBack: () => {
             this.isOptionsVisible = false
           },
@@ -230,6 +267,7 @@ export struct RoomSettingsPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.roomkit_bg_canvas'))
+      .backgroundColor($r('app.color.roomkit_bg_canvas'))
+    }
   }
 }

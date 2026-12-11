@@ -474,7 +474,7 @@ export struct RoomView {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.roomkit_bg_surface'))
+    .backgroundColor($r('app.color.roomkit_meeting_bg'))
     .onAreaChange((_: Area, area: Area) => {
       this.stageWidth = area.width as number
       this.stageHeight = area.height as number

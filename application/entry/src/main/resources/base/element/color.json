@@ -39,6 +39,34 @@
     {
       "name": "app_room_canvas",
       "value": "#F5F4F5"
+    },
+    {
+      "name": "app_room_accent",
+      "value": "#FF0071E3"
+    },
+    {
+      "name": "app_room_accent_soft",
+      "value": "#FF3890E9"
+    },
+    {
+      "name": "app_room_surface",
+      "value": "#FFFFFFFF"
+    },
+    {
+      "name": "app_room_primary",
+      "value": "#FF1C1B1C"
+    },
+    {
+      "name": "app_room_secondary",
+      "value": "#FF636263"
+    },
+    {
+      "name": "app_room_tertiary",
+      "value": "#FF8E8D8E"
+    },
+    {
+      "name": "app_room_hover",
+      "value": "#0F1C1B1C"
     }
   ]
 }

@@ -374,13 +374,14 @@ struct TranscriptListContent {
             Image(RoomResources.image('roomkit_icon_collapse'))
               .width(14)
               .height(14)
+              .fillColor($r('app.color.roomkit_fg_icon'))
           }
           .width(28)
           .height(28)
           .borderRadius(14)
           .backgroundColor($r('app.color.roomkit_bg_surface'))
           .border({ width: 1, color: $r('app.color.roomkit_border') })
-          .shadow({ radius: 4, color: '#2E000000', offsetY: 2 })
+          .shadow({ radius: 4, color: $r('app.color.roomkit_transcript_jump_shadow'), offsetY: 2 })
           .margin({ right: 16, bottom: 20 })
           .onClick(() => {
             this.isFollowingLatest = true

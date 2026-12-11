@@ -1,5 +1,6 @@
 import { inputMethod } from '@kit.IMEKit'
 import { RoomSafeArea } from '../util/RoomSafeArea'
+import { RoomTheme } from '../theme/RoomTheme'
 
 export enum RoomPopupContentHeight {
   FILL,
@@ -13,12 +14,15 @@ export enum RoomPopupDismissReason {
 
 @Component
 export struct RoomPopup {
+  @StorageProp(RoomTheme.revisionKey) @Watch('applyTheme') private themeRevision: number = 0
+  @StorageProp(RoomTheme.systemColorModeKey) @Watch('applyTheme') private systemColorMode: ColorMode = ColorMode.LIGHT
+  @State private colorMode: ThemeColorMode = RoomTheme.colorMode
   @Prop @Watch('onPresentationChanged') isPresented: boolean = false
   @Prop heightFraction: number = 0.84
   @Prop contentHeight: RoomPopupContentHeight = RoomPopupContentHeight.FILL
   @Prop panelBackgroundColor: ResourceColor = $r('app.color.roomkit_bg_surface')
   @Prop panelBorderWidth: number = 1
-  @Prop panelBorderColor: ResourceColor = $r('app.color.roomkit_popup_border')
+  @Prop panelBorderColor: ResourceColor = $r('app.color.roomkit_border_strong')
   @Prop showsHandleBar: boolean = true
   @Prop dismissKeyboardOnTouch: boolean = true
   @Prop closeOnMask: boolean = true
@@ -45,6 +49,10 @@ export struct RoomPopup {
     this.isMounted = false
     this.presentationRevision++
     clearTimeout(this.presentTask)
+  }
+
+  private applyTheme(): void {
+    this.colorMode = RoomTheme.resolveColorMode(this.systemColorMode, RoomTheme.colorMode)
   }
 
   private onPresentationChanged(): void {
@@ -127,11 +135,12 @@ export struct RoomPopup {
   @Builder
   private popupCover() {
     if (this.isShowing) {
-      Stack({ alignContent: Alignment.Bottom }) {
+      WithTheme({ colorMode: this.colorMode }) {
+        Stack({ alignContent: Alignment.Bottom }) {
         Column()
           .width('100%')
           .height('100%')
-          .backgroundColor($r('app.color.roomkit_scrim'))
+          .backgroundColor($r('app.color.roomkit_bg_overlay'))
           .opacity(this.dimmingOpacity)
           .onClick(() => {
             if (this.closeOnMask) { this.onDismiss?.(RoomPopupDismissReason.MASK) }
@@ -142,7 +151,7 @@ export struct RoomPopup {
               Column()
                 .width(36)
                 .height(4)
-                .backgroundColor($r('app.color.roomkit_drag_handle'))
+                .backgroundColor($r('app.color.roomkit_border_strong'))
                 .borderRadius(999)
             }
             .width('100%')
@@ -196,6 +205,7 @@ export struct RoomPopup {
           this.offsetY = this.panelHeight() ?? this.rootHeight
         }
       })
+      }
     }
   }
 }

@@ -106,7 +106,7 @@ export struct RoomUserPicker {
     }
     .width(20).height(20).borderRadius(10)
     .backgroundColor(this.isSelected(user) ? $r('app.color.roomkit_accent') : Color.Transparent)
-    .border({ width: this.isSelected(user) ? 0 : 1.5, color: '#381C1B1C' })
+    .border({ width: this.isSelected(user) ? 0 : 1.5, color: $r('app.color.roomkit_separator') })
   }
 
   @Builder
@@ -156,7 +156,7 @@ export struct RoomUserPicker {
         .padding({ left: 96, right: 96 })
       Row() {
         Row({ space: 2 }) {
-          Image($r('app.media.roomkit_icon_back_small')).width(16).height(16)
+          Image($r('app.media.roomkit_icon_back_small')).width(16).height(16).fillColor($r('app.color.roomkit_fg_secondary'))
           Text(RoomResources.string('roomkit_common_back')).fontSize(13).fontColor($r('app.color.roomkit_fg_secondary'))
         }
         .height(44).padding({ left: 12 }).onClick(() => this.handleBack())

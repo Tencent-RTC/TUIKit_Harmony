@@ -261,14 +261,14 @@ export struct RoomParticipantActionPopup {
   @Builder
   selfActions(target: RoomParticipant) {
     this.actionRow({
-      icon: target.microphoneStatus === DeviceStatus.on ? 'roomkit_icon_microphone' : 'roomkit_icon_microphone_off',
+      icon: target.microphoneStatus === DeviceStatus.on ? 'roomkit_icon_microphone_secondary' : 'roomkit_icon_microphone_off_secondary',
       title: RoomResources.string(target.microphoneStatus === DeviceStatus.on ?
         'roomkit_participants_mic_close' : 'roomkit_participants_mic_open'),
       danger: false,
       action: () => this.toggleSelfMicrophone(),
     })
     this.actionRow({
-      icon: target.cameraStatus === DeviceStatus.on ? 'roomkit_icon_camera' : 'roomkit_icon_camera_off',
+      icon: target.cameraStatus === DeviceStatus.on ? 'roomkit_icon_camera_secondary' : 'roomkit_icon_camera_off_secondary',
       title: RoomResources.string(target.cameraStatus === DeviceStatus.on ?
         'roomkit_participants_cam_close' : 'roomkit_participants_cam_open'),
       danger: false,
@@ -316,14 +316,14 @@ export struct RoomParticipantActionPopup {
     }
 
     this.actionRow({
-      icon: target.microphoneStatus === DeviceStatus.on ? 'roomkit_icon_microphone' : 'roomkit_icon_microphone_off',
+      icon: target.microphoneStatus === DeviceStatus.on ? 'roomkit_icon_microphone_secondary' : 'roomkit_icon_microphone_off_secondary',
       title: RoomResources.string(target.microphoneStatus === DeviceStatus.on ?
         'roomkit_participants_audio_disable' : 'roomkit_participants_audio_allow'),
       danger: false,
       action: () => this.toggleRemoteDevice(DeviceType.microphone),
     })
     this.actionRow({
-      icon: target.cameraStatus === DeviceStatus.on ? 'roomkit_icon_camera' : 'roomkit_icon_camera_off',
+      icon: target.cameraStatus === DeviceStatus.on ? 'roomkit_icon_camera_secondary' : 'roomkit_icon_camera_off_secondary',
       title: RoomResources.string(target.cameraStatus === DeviceStatus.on ?
         'roomkit_participants_video_disable' : 'roomkit_participants_video_allow'),
       danger: false,

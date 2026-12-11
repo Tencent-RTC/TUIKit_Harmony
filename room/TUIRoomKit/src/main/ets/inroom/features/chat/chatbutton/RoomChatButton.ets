@@ -99,7 +99,7 @@ export struct RoomChatButton {
       Image(RoomResources.image('roomkit_icon_chat'))
         .width(20)
         .height(20)
-        .fillColor(this.isChatPresented ? $r('app.color.roomkit_accent') : $r('app.color.roomkit_fg_icon'))
+        .fillColor(this.isChatPresented ? $r('app.color.roomkit_accent') : $r('app.color.roomkit_fg_primary'))
       if (this.unreadCount > 0) {
         Column()
           .width(8)

@@ -68,7 +68,7 @@ export struct RoomLeaveRoomButton {
   private menuItemColor(isDanger: boolean, kind: RoomLeaveKind): ResourceColor {
     const pressed = kind === RoomLeaveKind.ALL ? this.isEndPressed : this.isLeavePressed
     if (isDanger) {
-      return pressed ? $r('app.color.roomkit_danger_pressed') : $r('app.color.roomkit_danger')
+      return pressed ? $r('app.color.roomkit_danger_hover') : $r('app.color.roomkit_danger')
     }
     return pressed ? $r('app.color.roomkit_bg_press') : $r('app.color.roomkit_bg_hover')
   }
@@ -126,7 +126,7 @@ export struct RoomLeaveRoomButton {
     .padding({ left: 14, right: 14 })
     .borderRadius(14)
     .backgroundColor(this.isOpen ? $r('app.color.roomkit_bg_press') :
-      (this.isPressed ? $r('app.color.roomkit_danger_pressed') : $r('app.color.roomkit_danger')))
+      (this.isPressed ? $r('app.color.roomkit_danger_hover') : $r('app.color.roomkit_danger')))
     .scale({ x: this.isPressed ? 0.97 : 1, y: this.isPressed ? 0.97 : 1 })
     .onTouch((event: TouchEvent) => {
       animateTo({ duration: 80 }, () => {

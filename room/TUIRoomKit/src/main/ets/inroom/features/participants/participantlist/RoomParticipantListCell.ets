@@ -32,7 +32,8 @@ export struct RoomParticipantListCell {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .constraintSize({ maxWidth: 160 })
         if (this.participant.userID === LoginStore.shared().state.loginUserInfo?.userID) {
-          this.tag(RoomResources.string('roomkit_participants_me'), $r('app.color.roomkit_fg_secondary'), '#FFE8E8E8')
+          this.tag(RoomResources.string('roomkit_participants_me'), $r('app.color.roomkit_fg_secondary'),
+            $r('app.color.roomkit_bg_hover_strong'))
         }
         if (this.participant.role === ParticipantRole.owner) {
           this.tag(RoomResources.string('roomkit_common_host'), $r('app.color.roomkit_role_owner_fg'),
@@ -58,12 +59,12 @@ export struct RoomParticipantListCell {
       .layoutWeight(1)
       .margin({ left: 12, right: 16 })
       Image(RoomResources.image(this.participant.microphoneStatus === DeviceStatus.on ?
-        'roomkit_icon_microphone' : 'roomkit_icon_microphone_off'))
+        'roomkit_icon_microphone_tertiary' : 'roomkit_icon_microphone_off_tertiary'))
         .width(14)
         .height(14)
         .margin({ right: 18 })
       Image(RoomResources.image(this.participant.cameraStatus === DeviceStatus.on ?
-        'roomkit_icon_camera' : 'roomkit_icon_camera_off'))
+        'roomkit_icon_camera_tertiary' : 'roomkit_icon_camera_off_tertiary'))
         .width(14)
         .height(14)
         .margin({ right: 22 })

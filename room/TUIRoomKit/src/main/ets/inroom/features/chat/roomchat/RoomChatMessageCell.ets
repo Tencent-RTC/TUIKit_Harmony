@@ -143,7 +143,8 @@ export struct RoomChatMessageCell {
     if (this.message.messagePayload instanceof TextMessagePayload) {
       Text((this.message.messagePayload as TextMessagePayload).text)
         .fontSize(15)
-        .fontColor($r('app.color.roomkit_fg_primary'))
+        .fontColor(this.message.isSentBySelf ? $r('app.color.roomkit_bubble_self_fg') :
+          $r('app.color.roomkit_bubble_other_fg'))
         .padding({ left: 10, right: 10, top: 6, bottom: 6 })
         .wordBreak(WordBreak.BREAK_ALL)
     } else if (this.message.messagePayload instanceof ImageMessagePayload) {
@@ -166,8 +167,8 @@ export struct RoomChatMessageCell {
     Column() {
       this.payloadView()
     }
-    .backgroundColor(this.message.isSentBySelf ? $r('app.color.roomkit_chat_own_bubble') :
-      $r('app.color.roomkit_chat_other_bubble'))
+    .backgroundColor(this.message.isSentBySelf ? $r('app.color.roomkit_bubble_self_bg') :
+      $r('app.color.roomkit_bubble_other_bg'))
     .borderRadius(12)
     .clip(true)
   }

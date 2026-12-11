@@ -1,4 +1,5 @@
 import { inputMethod } from '@kit.IMEKit'
+import { RoomTheme } from '../theme/RoomTheme'
 
 export enum RoomDialogVariant {
   PRIMARY,
@@ -8,6 +9,9 @@ export enum RoomDialogVariant {
 
 @Component
 export struct RoomDialog {
+  @StorageProp(RoomTheme.revisionKey) @Watch('applyTheme') private themeRevision: number = 0
+  @StorageProp(RoomTheme.systemColorModeKey) @Watch('applyTheme') private systemColorMode: ColorMode = ColorMode.LIGHT
+  @State private colorMode: ThemeColorMode = RoomTheme.colorMode
   @Prop @Watch('onPresentationChanged') isPresented: boolean = false
   @Prop title: string = ''
   @Prop message: string = ''
@@ -23,11 +27,20 @@ export struct RoomDialog {
   onCancel?: () => void
   onDismiss?: () => void
   @BuilderParam content?: () => void
+  private focusTask: number = -1
 
   aboutToAppear(): void {
     if (this.isPresented) {
       this.focusInput()
     }
+  }
+
+  aboutToDisappear(): void {
+    clearTimeout(this.focusTask)
+  }
+
+  private applyTheme(): void {
+    this.colorMode = RoomTheme.resolveColorMode(this.systemColorMode, RoomTheme.colorMode)
   }
 
   private onPresentationChanged(): void {
@@ -40,7 +53,8 @@ export struct RoomDialog {
     if (this.inputFocusID.length === 0) {
       return
     }
-    setTimeout(() => {
+    clearTimeout(this.focusTask)
+    this.focusTask = setTimeout(() => {
       if (this.isPresented) {
         this.getUIContext().getFocusController().requestFocus(this.inputFocusID)
       }
@@ -75,7 +89,7 @@ export struct RoomDialog {
   private pressedColor(variant: RoomDialogVariant): ResourceColor {
     switch (variant) {
       case RoomDialogVariant.GHOST: return $r('app.color.roomkit_bg_press')
-      case RoomDialogVariant.DANGER: return $r('app.color.roomkit_danger_pressed')
+      case RoomDialogVariant.DANGER: return $r('app.color.roomkit_danger_hover')
       default: return $r('app.color.roomkit_accent_soft')
     }
   }
@@ -121,11 +135,12 @@ export struct RoomDialog {
 
   @Builder
   private dialogCover() {
-    Stack({ alignContent: Alignment.Center }) {
+    WithTheme({ colorMode: this.colorMode }) {
+      Stack({ alignContent: Alignment.Center }) {
         Column()
           .width('100%')
           .height('100%')
-          .backgroundColor($r('app.color.roomkit_scrim'))
+          .backgroundColor($r('app.color.roomkit_bg_overlay'))
           .onClick(() => {
             if (this.cancelable) {
               this.cancel()
@@ -203,5 +218,6 @@ export struct RoomDialog {
       .width('100%')
       .height('100%')
       .transition(TransitionEffect.OPACITY.animation({ duration: 200 }))
+    }
   }
 }

@@ -33,6 +33,7 @@ struct AppCoordinator {
   @StorageProp('tuilivekit.safeArea.top') private safeTop: number = 0
   @StorageProp('tuilivekit.safeArea.bottom') private safeBottom: number = 0
   @StorageProp('app.uikit.darkMode') @Watch('publishStyle') private darkMode: boolean = false
+  @StorageProp('roomkit.internal.theme.colorMode') @Watch('publishStyle') private roomColorMode: ThemeColorMode = ThemeColorMode.SYSTEM
   private controller: LoginController = new LoginController()
 
   aboutToAppear(): void {
@@ -82,8 +83,10 @@ struct AppCoordinator {
 
   private publishStyle(): void {
     const context = getContext(this) as common.UIAbilityContext
+    const roomDark = this.roomColorMode === ThemeColorMode.DARK ||
+      (this.roomColorMode === ThemeColorMode.SYSTEM && this.darkMode)
     const lightContent = this.phase === LoginPhase.home &&
-      (this.selectedTab === 1 || (this.selectedTab === 0 && this.darkMode))
+      (this.selectedTab === 1 || (this.selectedTab === 0 && roomDark))
     context.eventHub.emit('app.uikit.lightContent', lightContent)
   }
 
@@ -163,11 +166,13 @@ struct AppCoordinator {
         } else if (this.phase === LoginPhase.register) {
           RegisterView({ loading: this.loading, onBack: () => this.controller.cancelRegistration(), onRegister: (name: string) => this.controller.register(name) })
         } else {
-          HomeView({ fullscreen: $fullscreen, profileStyle: this.profileStyle,
-            roomContent: (active: boolean): void => this.roomContent(active),
-            liveContent: (active: boolean): void => this.liveContent(active),
-            interactionEnabled: !this.liveJoining && !this.playerPageVisible,
-            messageContent: (): void => this.messageContent(), mineContent: (): void => this.mineContent(), onTab: (index: number) => { this.selectedTab = index; this.publishStyle() } })
+          WithTheme({ colorMode: this.selectedTab === 0 ? this.roomColorMode : ThemeColorMode.SYSTEM }) {
+            HomeView({ fullscreen: $fullscreen, profileStyle: this.profileStyle,
+              roomContent: (active: boolean): void => this.roomContent(active),
+              liveContent: (active: boolean): void => this.liveContent(active),
+              interactionEnabled: !this.liveJoining && !this.playerPageVisible,
+              messageContent: (): void => this.messageContent(), mineContent: (): void => this.mineContent(), onTab: (index: number) => { this.selectedTab = index; this.publishStyle() } })
+          }
           if (this.pusherVisible) {
             PusherViewController({ liveID: this.pusherLiveID, onExit: () => {
               this.pusherVisible = false

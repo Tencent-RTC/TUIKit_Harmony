@@ -19,6 +19,7 @@ export function themeDisplayName(mode: RoomThemeMode): string {
 
 export class RoomTheme {
   static readonly revisionKey: string = 'roomkit.internal.theme.revision'
+  static readonly applicationColorModeKey: string = 'roomkit.internal.theme.colorMode'
   static readonly systemColorModeKey: string = 'colorMode'
   private static currentMode: RoomThemeMode = RoomThemeMode.SYSTEM
 
@@ -51,7 +52,9 @@ export class RoomTheme {
     RoomTheme.currentMode = mode
     const revision = AppStorage.get<number>(RoomTheme.revisionKey) ?? 0
     AppStorage.setOrCreate(RoomTheme.revisionKey, revision + 1)
+    AppStorage.setOrCreate(RoomTheme.applicationColorModeKey, RoomTheme.colorMode)
   }
 }
 
+AppStorage.setOrCreate(RoomTheme.applicationColorModeKey, RoomTheme.colorMode)
 Environment.envProp(RoomTheme.systemColorModeKey, ColorMode.LIGHT)

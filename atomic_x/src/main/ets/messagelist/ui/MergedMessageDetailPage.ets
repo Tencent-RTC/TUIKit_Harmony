@@ -1,4 +1,4 @@
-import { MessageListStore, MessageInfo } from '@tencentcloud/atomicxcore';
+import { LoginStore, MessageListStore, MessageInfo } from '@tencentcloud/atomicxcore';
 import { MessageActionStore } from '@tencentcloud/atomicxcore';
 import { AtomicxNavigator, BackButton, ThemeState } from '../../basecomponent/Index';
 import { MergedMessageListCompletionHandlerAdapter } from '../../basecomponent/utils/CompletionHandlers';
@@ -107,6 +107,10 @@ export struct MergedMessageDetailContent {
       }
       const sortedMessages = Array.from(messageList);
       sortedMessages.sort((a: MessageInfo, b: MessageInfo) => (a.timestamp ?? 0) - (b.timestamp ?? 0));
+      const selfUserID = LoginStore.shared().state.loginUserInfo?.userID ?? '';
+      for (const message of sortedMessages) {
+        message.isSentBySelf = selfUserID.length > 0 && message.from?.userID === selfUserID;
+      }
       const showMessages = (): void => {
         if (this.loadVersion !== loadVersion) {
           return;

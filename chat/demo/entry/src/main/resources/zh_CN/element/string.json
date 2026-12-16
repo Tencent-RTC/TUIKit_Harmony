@@ -198,7 +198,7 @@
     },
     {
       "name": "friend_request_allow_any",
-      "value": "同意任何人"
+      "value": "允许任何人"
     },
     {
       "name": "friend_request_need_confirm",

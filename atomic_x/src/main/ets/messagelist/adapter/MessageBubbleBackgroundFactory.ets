@@ -8,9 +8,11 @@ const BUBBLE_POINTED_CORNER_RADIUS: number = 4;
 const BUBBLE_BORDER_WIDTH: number = 1;
 
 export class MessageBubbleBackgroundFactory {
-  static shouldHideBubbleBackground(message: MessageInfo): boolean {
+  static shouldHideBubbleBackground(message: MessageInfo, isInMergedDetailView: boolean = false): boolean {
     if (message.messageType === MessageType.CUSTOM) {
-      return MessageItemDisplayPolicy.isRegisteredCustomCard(message);
+      // In the merged detail page custom cards are rendered as regular bubbles (green for self),
+      // aligned with Android/iOS merged detail list.
+      return isInMergedDetailView ? false : MessageItemDisplayPolicy.isRegisteredCustomCard(message);
     }
     return message.messageType === MessageType.IMAGE || message.messageType === MessageType.VIDEO ||
       message.messageType === MessageType.FACE;
@@ -18,7 +20,7 @@ export class MessageBubbleBackgroundFactory {
 
   static resolveBackgroundColor(message: MessageInfo, isSelf: boolean,
     colors: SemanticColorScheme, isInMergedDetailView: boolean = false): ResourceColor {
-    if (MessageBubbleBackgroundFactory.shouldHideBubbleBackground(message)) {
+    if (MessageBubbleBackgroundFactory.shouldHideBubbleBackground(message, isInMergedDetailView)) {
       return Color.Transparent;
     }
     // File and merged-record cards stay white on both sides (02-02 #268:97, aligned with WeChat).
@@ -34,7 +36,7 @@ export class MessageBubbleBackgroundFactory {
 
   static resolveBorderColor(message: MessageInfo, isSelf: boolean, colors: SemanticColorScheme,
     isInMergedDetailView: boolean = false): ResourceColor {
-    if (MessageBubbleBackgroundFactory.shouldHideBubbleBackground(message)) {
+    if (MessageBubbleBackgroundFactory.shouldHideBubbleBackground(message, isInMergedDetailView)) {
       return Color.Transparent;
     }
     return MessageBubbleBackgroundFactory.resolveBackgroundColor(message, isSelf, colors, isInMergedDetailView);

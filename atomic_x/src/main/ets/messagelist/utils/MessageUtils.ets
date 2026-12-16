@@ -2,8 +2,13 @@ import { MessageInfo, MessageType, MessageStatus, TextMessagePayload, AudioMessa
 import { ConversationType, LoginStore } from '@tencentcloud/atomicxcore';
 import { GroupJoinOption, GroupInviteOption } from '@tencentcloud/atomicxcore';
 import { GroupMember } from '@tencentcloud/atomicxcore';
-import { CallingMessageDataProvider } from './CallingMessageDataProvider';
+import {
+  CallingMessageDataProvider,
+  CallProtocolType,
+  CallStreamMediaType
+} from './CallingMessageDataProvider';
 import { CustomMessageRendererRegistry } from '../config/CustomMessageRendererRegistry';
+import { ChatbotMessageSummaryPolicy } from '../../chatbot/ChatbotMessageListSupport';
 import { TypingMessageProtocol } from '../typing/TypingIndicatorController';
 import TextUtils from '../../basecomponent/utils/TextUtils';
 
@@ -58,10 +63,11 @@ export class MessageUtils {
     return (payload?.markdown ?? '').length === 0;
   }
 
-  // TODO(harmony): IM SDK Harmony 版会把群 @ 系统镜像消息(sender 以 @TIM#SYSTEM 结尾)
-  // 透传到 onRecvNewMessage,Android SDK 在 native 层已消化。SDK 修复后可移除此方法及调用方。
+  // TODO(harmony): IM SDK Harmony leaks GroupSystemMessage (V2TIM_ELEM_TYPE_NONE -> MessageType.UNKNOWN,
+  // sender ending with @TIM#SYSTEM) into onRecvNewMessage when mixed with C API. Narrow to UNKNOWN
+  // so valid @TIM#SYSTEM messages (e.g. group call timeout CUSTOM hangup) are not dropped.
   static isMentionMirrorMessage(message: MessageInfo): boolean {
-    if (message.messageType === MessageType.TIPS) {
+    if (message.messageType !== MessageType.UNKNOWN) {
       return false;
     }
     const senderID = message.from?.userID ?? '';
@@ -200,12 +206,54 @@ export class MessageUtils {
       $r('app.string.group_create_tips_format', creatorName);
   }
 
+  static getCallStreamMediaType(messageInfo?: MessageInfo): CallStreamMediaType | undefined {
+    if (!messageInfo) {
+      return undefined;
+    }
+    if (messageInfo.messageType !== MessageType.CUSTOM) {
+      return undefined;
+    }
+    if (messageInfo.status === MessageStatus.REVOKED || messageInfo.status === MessageStatus.VIOLATION) {
+      return undefined;
+    }
+    const customPayload = messageInfo.messagePayload as CustomMessagePayload | undefined;
+    const dataStr = customPayload?.customData;
+    if (!dataStr) {
+      return undefined;
+    }
+    try {
+      const customInfo = JSON.parse(dataStr) as Record<string, string | number | boolean | object>;
+      const callingProvider = new CallingMessageDataProvider(messageInfo);
+      if (!callingProvider.isCallingSignal || callingProvider.protocolType === CallProtocolType.unknown) {
+        return undefined;
+      }
+      if (callingProvider.content.length === 0) {
+        return undefined;
+      }
+      if (callingProvider.streamMediaType === CallStreamMediaType.unknown) {
+        return undefined;
+      }
+      if (customInfo) {
+        const businessID = customInfo['businessID'];
+        if (typeof businessID === 'string' && CustomMessageRendererRegistry.getSummary(businessID) !== undefined) {
+          return undefined;
+        }
+      }
+      return callingProvider.streamMediaType;
+    } catch (e) {
+      return undefined;
+    }
+  }
+
   static getMessageAbstract(messageInfo?: MessageInfo): string | Resource {
     if (!messageInfo) {
       return '';
     }
     if (messageInfo.status === MessageStatus.REVOKED) {
       return MessageUtils.getRecallDisplayString(messageInfo);
+    }
+    if (messageInfo.status === MessageStatus.VIOLATION) {
+      return $r('app.string.message_list_violation_message');
     }
 
     switch (messageInfo.messageType) {
@@ -215,8 +263,14 @@ export class MessageUtils {
       }
       case MessageType.IMAGE:
         return $r('app.string.message_type_image');
-      case MessageType.AUDIO:
+      case MessageType.AUDIO: {
+        const audioPayload = messageInfo.messagePayload as AudioMessagePayload | undefined;
+        const duration = audioPayload?.audioDuration ?? 0;
+        if (duration > 0) {
+          return `${TextUtils.getResourceString($r('app.string.message_type_voice'))} ${duration}"`;
+        }
         return $r('app.string.message_type_voice');
+      }
       case MessageType.FILE:
         return $r('app.string.message_type_file');
       case MessageType.VIDEO:
@@ -225,7 +279,15 @@ export class MessageUtils {
         return $r('app.string.message_type_animate_emoji');
       case MessageType.MERGED:
         return $r('app.string.message_type_merged');
+      case MessageType.STREAM: {
+        const streamPayload = messageInfo.messagePayload as StreamMessagePayload | undefined;
+        return MessageUtils.flattenPreviewText(streamPayload?.markdown ?? '');
+      }
       case MessageType.CUSTOM: {
+        const chatbotSummary = ChatbotMessageSummaryPolicy.getSummary(messageInfo);
+        if (chatbotSummary !== undefined) {
+          return MessageUtils.flattenPreviewText(chatbotSummary);
+        }
         const customPayload = messageInfo.messagePayload as CustomMessagePayload | undefined;
         const dataStr = customPayload?.customData;
         if (!dataStr) {
@@ -270,6 +332,11 @@ export class MessageUtils {
       default:
         return '';
     }
+  }
+
+  // 会话列表是单行，流式回复里的换行和缩进要压平，对齐 Android。
+  private static flattenPreviewText(text: string): string {
+    return text.replace(/\s+/g, ' ').trim();
   }
 
   static formatMuteTime(seconds: number): string {
@@ -499,7 +566,12 @@ export class MessageUtils {
       const reactionList = message.reactionList;
       if (reactionList && reactionList.length > 0) {
         const reactionSignature = reactionList
-          .map((r) => `${r.reactionID}:${r.totalUserCount ?? 0}:${r.reactedByMyself ? 1 : 0}`)
+          .map((r) => {
+            const users = (r.partialUserList ?? [])
+              .map((u) => `${u.userID ?? ''}:${u.nickname ?? ''}`)
+              .join(',');
+            return `${r.reactionID}:${r.totalUserCount ?? 0}:${r.reactedByMyself ? 1 : 0}:${users}`;
+          })
           .join('|');
         stateObj.set('reactionSignature', reactionSignature);
       }

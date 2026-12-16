@@ -223,15 +223,14 @@ export struct ClassicInputBar {
           })
         } else if (!this.isVoiceMode && this.hasInputContent) {
           Button() {
-            Image($rawfile('messageinput/classic/send_icon.svg'))
-              .width(this.buttonSize)
-              .height(this.buttonSize)
-              .fillColor(this.themeState.colors.textColorButton)
+            Text($r('app.string.send_button_text'))
+              .fontSize(14)
+              .fontColor(this.themeState.colors.textColorButton)
           }
-          .width(this.buttonSize)
+          .width(60)
           .height(this.buttonSize)
           .backgroundColor(this.themeState.colors.buttonColorPrimaryDefault)
-          .borderRadius(this.buttonSize / 2)
+          .borderRadius(4)
           .onClick(() => {
             if (this.callbacks.onSend) {
               this.callbacks.onSend();
@@ -732,8 +731,6 @@ export struct ClassicInputBar {
                     if (this.callbacks.onActionItemClick) {
                       this.callbacks.onActionItemClick(item);
                     }
-                    // Close panel after action
-                    this.expandPanelType = 'none';
                   })
                 }
                 .height(this.getMorePanelCellHeight())

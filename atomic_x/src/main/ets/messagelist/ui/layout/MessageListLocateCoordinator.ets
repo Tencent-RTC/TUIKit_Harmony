@@ -2,7 +2,9 @@ import { MessageInfo, MessageLoadDirection } from '@tencentcloud/atomicxcore';
 import { MessageInfoDataSource } from '../../adapter/MessageListAdapter';
 
 const LOCATE_SCROLL_DELAY_MS: number = 200;
-const HIGHLIGHT_DURATION_MS: number = 3000;
+const HIGHLIGHT_VISIBLE_DELAY_MS: number = 150;
+const HIGHLIGHT_SETTLE_DELAY_MS: number = 150;
+const HIGHLIGHT_FALLBACK_DELAY_MS: number = 1000;
 const SCROLL_TO_BOTTOM_GUARD_MS: number = 500;
 
 export interface MessageListLocateHost {
@@ -24,8 +26,12 @@ export class MessageListLocateCoordinator {
   private firstVisibleIndex: number = -1;
   private lastVisibleIndex: number = -1;
   private lastScrollToBottomTime: number = 0;
-  private highlightTimer?: number;
   private locateTimer?: number;
+  private highlightDelayTimer?: number;
+  private highlightFallbackTimer?: number;
+  private pendingHighlightMessageID: string = '';
+  private pendingHighlightIndex: number = -1;
+  private scheduledHighlightMessageID: string = '';
 
   attach(host: MessageListLocateHost): void {
     this.host = host;
@@ -39,19 +45,46 @@ export class MessageListLocateCoordinator {
   }
 
   cancelPendingTimers(): void {
-    if (this.highlightTimer !== undefined) {
-      clearTimeout(this.highlightTimer);
-      this.highlightTimer = undefined;
-    }
     if (this.locateTimer !== undefined) {
       clearTimeout(this.locateTimer);
       this.locateTimer = undefined;
     }
+    if (this.highlightDelayTimer !== undefined) {
+      clearTimeout(this.highlightDelayTimer);
+      this.highlightDelayTimer = undefined;
+    }
+    if (this.highlightFallbackTimer !== undefined) {
+      clearTimeout(this.highlightFallbackTimer);
+      this.highlightFallbackTimer = undefined;
+    }
+    this.pendingHighlightMessageID = '';
+    this.pendingHighlightIndex = -1;
+    this.scheduledHighlightMessageID = '';
   }
 
   onScrollIndexChanged(firstIndex: number, lastIndex: number): void {
     this.firstVisibleIndex = firstIndex;
     this.lastVisibleIndex = lastIndex;
+    if (this.pendingHighlightMessageID.length > 0 && this.pendingHighlightIndex >= 0 &&
+      this.pendingHighlightIndex >= firstIndex && this.pendingHighlightIndex <= lastIndex) {
+      const targetMessageID = this.pendingHighlightMessageID;
+      this.clearPendingHighlightWait();
+      this.scheduleHighlightTrigger(targetMessageID, HIGHLIGHT_SETTLE_DELAY_MS);
+    }
+  }
+
+  onScrollStopped(): void {
+    if (this.pendingHighlightMessageID.length > 0) {
+      const targetMessageID = this.pendingHighlightMessageID;
+      this.clearPendingHighlightWait();
+      this.fireHighlight(targetMessageID);
+      return;
+    }
+    if (this.scheduledHighlightMessageID.length > 0) {
+      const targetMessageID = this.scheduledHighlightMessageID;
+      this.cancelHighlightDelayTimer();
+      this.fireHighlight(targetMessageID);
+    }
   }
 
   get firstIndex(): number {
@@ -152,26 +185,83 @@ export class MessageListLocateCoordinator {
       return;
     }
 
-    host.onHighlightChanged(shouldHighlight ? messageID : '');
+    this.cancelPendingTimers();
+    host.onHighlightChanged('');
 
-    if (this.locateTimer !== undefined) {
-      clearTimeout(this.locateTimer);
-    }
-    this.locateTimer = setTimeout(() => {
-      this.locateTimer = undefined;
-      host.getScroller().scrollToIndex(messageIndex, true, ScrollAlign.CENTER);
+    const executeLocate = (): void => {
+      const currentIndex = host.getDataSource().getIndex(messageID);
+      if (currentIndex === -1) {
+        host.clearLoadingAroundTargetMessage('message removed before locate');
+        return;
+      }
+      const wasVisible = this.isIndexVisible(currentIndex);
+      host.getScroller().scrollToIndex(currentIndex, true, ScrollAlign.CENTER);
       host.clearLoadingAroundTargetMessage('successful locate');
 
-      if (shouldHighlight) {
-        if (this.highlightTimer !== undefined) {
-          clearTimeout(this.highlightTimer);
-        }
-        this.highlightTimer = setTimeout(() => {
-          this.highlightTimer = undefined;
-          host.onHighlightChanged('');
-        }, HIGHLIGHT_DURATION_MS);
+      if (!shouldHighlight) {
+        return;
       }
-    }, LOCATE_SCROLL_DELAY_MS);
+      if (wasVisible) {
+        this.scheduleHighlightTrigger(messageID, HIGHLIGHT_VISIBLE_DELAY_MS);
+      } else {
+        this.pendingHighlightMessageID = messageID;
+        this.pendingHighlightIndex = currentIndex;
+        this.highlightFallbackTimer = setTimeout(() => {
+          this.highlightFallbackTimer = undefined;
+          if (this.pendingHighlightMessageID === messageID) {
+            this.pendingHighlightMessageID = '';
+            this.pendingHighlightIndex = -1;
+            this.fireHighlight(messageID);
+          }
+        }, HIGHLIGHT_FALLBACK_DELAY_MS);
+      }
+    };
+
+    if (host.isLoadingAroundTargetMessage()) {
+      this.locateTimer = setTimeout(() => {
+        this.locateTimer = undefined;
+        executeLocate();
+      }, LOCATE_SCROLL_DELAY_MS);
+    } else {
+      executeLocate();
+    }
+  }
+
+  private clearPendingHighlightWait(): void {
+    this.pendingHighlightMessageID = '';
+    this.pendingHighlightIndex = -1;
+    if (this.highlightFallbackTimer !== undefined) {
+      clearTimeout(this.highlightFallbackTimer);
+      this.highlightFallbackTimer = undefined;
+    }
+  }
+
+  private cancelHighlightDelayTimer(): void {
+    this.scheduledHighlightMessageID = '';
+    if (this.highlightDelayTimer !== undefined) {
+      clearTimeout(this.highlightDelayTimer);
+      this.highlightDelayTimer = undefined;
+    }
+  }
+
+  private scheduleHighlightTrigger(messageID: string, delayMs: number): void {
+    this.cancelHighlightDelayTimer();
+    this.scheduledHighlightMessageID = messageID;
+    this.highlightDelayTimer = setTimeout(() => {
+      this.highlightDelayTimer = undefined;
+      if (this.scheduledHighlightMessageID !== messageID) {
+        return;
+      }
+      this.scheduledHighlightMessageID = '';
+      this.fireHighlight(messageID);
+    }, delayMs);
+  }
+
+  private fireHighlight(messageID: string): void {
+    if (!messageID) {
+      return;
+    }
+    this.host?.onHighlightChanged(messageID);
   }
 
   locateToSequence(sequence: number): void {

@@ -1,5 +1,6 @@
 import { matrix4, window } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
+import { VideoData } from '../../videoplayer/Index';
 
 export interface EventHandler {
   onEvent(eventData: Record<string, Object>, callback: (result: Object) => void): void;
@@ -10,6 +11,7 @@ export interface ImageElement {
   type: number;
   width: number;
   height: number;
+  videoData?: VideoData;
 }
 
 export enum ImageSourceType {

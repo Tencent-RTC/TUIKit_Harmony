@@ -11,13 +11,17 @@ import { ChatbotMessageActionPolicy } from '../../chatbot/ChatbotMessageActionPo
 import { display } from '@kit.ArkUI';
 
 export const CLASSIC_MESSAGE_ACTION_POPUP_WIDTH: number = 336;
+const CLASSIC_POPUP_CELL_WIDTH: number = 64;
+const POPUP_CONTENT_PADDING: number = 8;
 const CLASSIC_POPUP_SCREEN_MARGIN: number = 8;
 
 /**
  * Popup width actually used: 336 (5 x 64 cells + 2 x 8 padding), shrunk to the screen width minus
  * margins on narrow screens so every cell is min(64, available / 5) and the popup stays on screen.
  */
-export function getClassicMessageActionPopupWidth(): number {
+export function getClassicMessageActionPopupWidth(columns: number = 5): number {
+  const cellColumns = Math.min(5, Math.max(1, columns));
+  const wanted = POPUP_CONTENT_PADDING * 2 + cellColumns * CLASSIC_POPUP_CELL_WIDTH;
   let screenWidth = CLASSIC_MESSAGE_ACTION_POPUP_WIDTH + CLASSIC_POPUP_SCREEN_MARGIN * 2;
   try {
     screenWidth = px2vp(display.getDefaultDisplaySync().width);
@@ -25,9 +29,9 @@ export function getClassicMessageActionPopupWidth(): number {
   }
   const available = screenWidth - CLASSIC_POPUP_SCREEN_MARGIN * 2;
   if (!(available > 0)) {
-    return CLASSIC_MESSAGE_ACTION_POPUP_WIDTH;
+    return wanted;
   }
-  return Math.min(CLASSIC_MESSAGE_ACTION_POPUP_WIDTH, available);
+  return Math.min(wanted, available);
 }
 export const CLASSIC_POPUP_BACKGROUND: string = '#4C4C4C';
 const ACTION_ICON_SIZE: number = 22;
@@ -35,7 +39,6 @@ const ACTION_LABEL_SIZE: number = 12;
 const ACTION_ITEM_VERTICAL_PADDING: number = 10;
 const ACTION_LABEL_MARGIN_TOP: number = 6;
 const ACTION_GRID_HORIZONTAL_PADDING: number = 0;
-const POPUP_CONTENT_PADDING: number = 8;
 const ACTION_GRID_BOTTOM_PADDING: number = 0;
 const ACTION_DIVIDER_WIDTH: string = '100%';
 
@@ -101,6 +104,14 @@ export struct ClassicMessageActionPopup {
       this.effectiveConfig = this.config;
     }
     this.initializeActions();
+  }
+
+  /** Keep the 5-column layout when reactions are shown; otherwise shrink to the real action count. */
+  private actionColumns(): number {
+    if (this.effectiveConfig.isSupportReaction || this.isReactionPickerVisible) {
+      return 5;
+    }
+    return Math.min(5, Math.max(1, this.actionItems.length));
   }
 
   private initializeActions() {
@@ -199,21 +210,16 @@ export struct ClassicMessageActionPopup {
   }
 
   /**
-   * Chatbot streaming answers only expose copy / forward / delete, and only once
-   * the answer has completed. Mirrors the Android buildActionCapability() branch.
+   * Chatbot streaming answers only expose forward / delete, and only once
+   * the answer has completed (aligned with Android/iOS and the dialog-style menu).
    */
   private buildChatbotActions(): ClassicMessageActionItem[] {
     const items: ClassicMessageActionItem[] = [];
     if (!ChatbotMessageActionPolicy.isComplete(this.message)) {
       return items;
     }
-    if (this.effectiveConfig.isSupportCopy) {
-      items.push({
-        text: $r('app.string.action_copy'),
-        icon: $rawfile('messagelist/icon_action_menu_copy.svg'),
-        action: 'copy'
-      });
-    }
+    // Aligned with Android/iOS and the dialog-style menu: AI conversation messages
+    // only offer Forward and Delete (the popup style is the default on the AI page).
     if (this.effectiveConfig.isSupportForward && this.message.status === MessageStatus.SEND_SUCCESS) {
       items.push({
         text: $r('app.string.action_forward'),
@@ -424,7 +430,7 @@ export struct ClassicMessageActionPopup {
   }
 
   @Builder
-  private ActionItem(item: ClassicMessageActionItem) {
+  private ActionItem(item: ClassicMessageActionItem, columns: number) {
     Column() {
       if (item.strokeIcon) {
         Image(item.icon)
@@ -453,7 +459,7 @@ export struct ClassicMessageActionPopup {
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
-    .width('20%')
+    .width(`${100 / columns}%`)
     .padding({ top: ACTION_ITEM_VERTICAL_PADDING, bottom: ACTION_ITEM_VERTICAL_PADDING })
     .alignItems(HorizontalAlign.Center)
     .onClick(() => {
@@ -515,7 +521,7 @@ export struct ClassicMessageActionPopup {
         if (this.actionItems.length > 0) {
           Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
             ForEach(this.actionItems.slice(0, 10), (item: ClassicMessageActionItem, index: number) => {
-              this.ActionItem(item)
+              this.ActionItem(item, this.actionColumns())
             }, (item: ClassicMessageActionItem, index: number) => `${item.action}_${index}`)
           }
           .width('100%')
@@ -524,7 +530,7 @@ export struct ClassicMessageActionPopup {
         }
       }
     }
-    .width(Math.max(0, getClassicMessageActionPopupWidth() - POPUP_CONTENT_PADDING * 2))
+    .width(Math.max(0, getClassicMessageActionPopupWidth(this.actionColumns()) - POPUP_CONTENT_PADDING * 2))
     .padding({ left: POPUP_CONTENT_PADDING, right: POPUP_CONTENT_PADDING, top: 4, bottom: 4 })
     .backgroundColor(CLASSIC_POPUP_BACKGROUND)
     .borderRadius(8)

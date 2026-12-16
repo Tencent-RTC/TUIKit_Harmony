@@ -1,5 +1,6 @@
 import { MessageInfo, MessageStatus, MessagePayload } from '@tencentcloud/atomicxcore';
 import { ThemeState, LanguageState } from '../../basecomponent/Index';
+import { ChatbotConversationPolicy } from '../../chatbot/ChatbotConversationPolicy';
 import { AtomicCallEventPublisher } from '../../common/AtomicCallEventPublisher';
 import { CallMessageClickContext, MessageListStyleProtocol } from '../config/MessageListConfig';
 import { MessageRenderContext } from '../context/MessageRenderContext';
@@ -109,21 +110,51 @@ export struct CallMessageBubbleViewContent {
   }
 
   private handleClick(): void {
-    const listener = this.config?.callMessageClickListener;
     const message = this.message;
-    if (!listener || !message) {
+    if (!message) {
       return;
     }
     const callingProvider = new CallingMessageDataProvider(message);
+    if (!callingProvider.isCallingSignal || callingProvider.participantType !== CallParticipantType.c2c) {
+      return;
+    }
     const mediaType = callingProvider.streamMediaType;
     if (mediaType !== CallStreamMediaType.audio && mediaType !== CallStreamMediaType.video) {
       return;
     }
-    listener(new CallMessageClickContext(message, callingProvider, (targetUserId: string) => {
-      AtomicCallEventPublisher.publishStartCall([targetUserId],
-        mediaType === CallStreamMediaType.video ? AtomicCallEventPublisher.MEDIA_TYPE_VIDEO :
-        AtomicCallEventPublisher.MEDIA_TYPE_AUDIO);
-    }));
+    const listener = this.config?.callMessageClickListener;
+    if (listener) {
+      const clickContext = new CallMessageClickContext(message, callingProvider, (targetUserId: string) => {
+        this.startCall(targetUserId, callingProvider);
+      });
+      if (listener(clickContext)) {
+        return;
+      }
+    }
+    this.reInitiateCall(message, callingProvider);
+  }
+
+  private reInitiateCall(message: MessageInfo, callingProvider: CallingMessageDataProvider): void {
+    const targetUserId = this.resolveReCallTargetUserId(message, callingProvider);
+    if (targetUserId.length === 0 || ChatbotConversationPolicy.isChatbotID(targetUserId)) {
+      return;
+    }
+    this.startCall(targetUserId, callingProvider);
+  }
+
+  private resolveReCallTargetUserId(message: MessageInfo, callingProvider: CallingMessageDataProvider): string {
+    if (callingProvider.isCaller) {
+      const invitee = callingProvider.inviteeList.find((userId: string) => userId.trim().length > 0);
+      return invitee ? invitee.trim() : (message.to ?? '').trim();
+    }
+    return callingProvider.caller.trim();
+  }
+
+  private startCall(targetUserId: string, callingProvider: CallingMessageDataProvider): void {
+    const mediaType = callingProvider.streamMediaType === CallStreamMediaType.video
+      ? AtomicCallEventPublisher.MEDIA_TYPE_VIDEO
+      : AtomicCallEventPublisher.MEDIA_TYPE_AUDIO;
+    AtomicCallEventPublisher.publishStartCall([targetUserId], mediaType);
   }
 
   @Builder

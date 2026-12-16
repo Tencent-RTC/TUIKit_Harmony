@@ -28,7 +28,7 @@ import { MessageInfo } from '@tencentcloud/atomicxcore'
 import { UIContext } from '@ohos.arkui.UIContext'
 import { promptAction, router, window, ImmersiveMode } from '@kit.ArkUI'
 import { common, Want } from '@kit.AbilityKit'
-import { setNotificationClickCallback, clearNotificationClickCallback } from '../push/TIMPushInterfaces';
+import { setNotificationClickCallback, clearNotificationClickCallback, clearPendingOfflinePush } from '../push/TIMPushInterfaces';
 import { TUICallKit, CallMediaType as CallKitMediaType, CallParams as CallKitParams } from '@tencentcloud/tuicallkit';
 import { PublishParams, TUIEventBus, TUIObserver, NotifyParams } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index'
 import { CompletionHandlerAdapter } from '@tencentcloud/atomicx/src/main/ets/basecomponent/utils/CompletionHandlers'
@@ -95,6 +95,12 @@ class CallStartObserver implements TUIObserver {
         callParams = new CallKitParams('', timeout, '', chatGroupId);
       }
       TUICallKit.createInstance(getContext()).calls(participantIds, callKitMediaType, callParams);
+    } else if (event === 'call.startJoin' && params?.data) {
+      const callId: string = (params.data['callId'] as string) ?? '';
+      if (callId.length === 0) {
+        return;
+      }
+      TUICallKit.createInstance(getContext()).join(callId);
     }
   }
 }
@@ -448,6 +454,7 @@ struct HomePage {
   private callEventObserver?: TUIObserver;
   private isCheckingHandoffStatus: boolean = false;
   private isPageActive: boolean = false;
+  private isTabsAttached: boolean = false;
 
   aboutToAppear() {
     this.isPageActive = true;
@@ -494,6 +501,7 @@ struct HomePage {
 
   aboutToDisappear() {
     this.isPageActive = false;
+    this.isTabsAttached = false;
     AtomicxNavigator.unbind(this.pathStack);
     if (this.unsubscribeLoginEvent) {
       this.unsubscribeLoginEvent();
@@ -502,20 +510,59 @@ struct HomePage {
     clearNotificationClickCallback();
     if (this.callEventObserver) {
       TUIEventBus.getInstance().unsubscribe('call.startCall', null, this.callEventObserver);
+      TUIEventBus.getInstance().unsubscribe('call.startJoin', null, this.callEventObserver);
     }
   }
 
   private initCallKit(): void {
-    TUICallKit.createInstance(getContext())
+    const callKit = TUICallKit.createInstance(getContext());
+    callKit.enableIncomingBanner(true);
     this.callEventObserver = new CallStartObserver();
     TUIEventBus.getInstance().subscribe('call.startCall', null, this.callEventObserver);
+    TUIEventBus.getInstance().subscribe('call.startJoin', null, this.callEventObserver);
   }
 
   private registerPushNotificationCallback() {
-    setNotificationClickCallback((conversationID: string, title: string, avatarUrl: string) => {
-      console.info(`[HomePage] Push notification clicked, navigating to: ${conversationID}`);
-      this.showChatDialog(conversationID, title, avatarUrl);
+    setNotificationClickCallback({
+      onChat: (conversationID: string, title: string, avatarUrl: string) => {
+        console.info(`[HomePage] Push notification clicked, navigating to: ${conversationID}`);
+        this.openChatFromPush(conversationID, title, avatarUrl);
+      },
+      onCall: () => {
+        console.info('[HomePage] Call push notification clicked, returning to home');
+        this.pathStack.clear();
+      }
     });
+  }
+
+  private openChatFromPush(conversationID: string, title: string, avatarUrl: string): void {
+    this.currentIndex = HomePage.TAB_MESSAGE;
+    this.applyTabStatusBarColor(HomePage.TAB_MESSAGE);
+    if (this.isTabsAttached) {
+      this.tabsController.changeIndex(HomePage.TAB_MESSAGE);
+    }
+    if (this.pathStack.size() > 0) {
+      this.pathStack.clear(false);
+    }
+
+    let resolvedTitle = title;
+    let resolvedAvatarUrl = avatarUrl;
+    const conversations = this.conversationListState.conversationList;
+    const count = conversations.totalCount();
+    for (let i = 0; i < count; i++) {
+      const conversation = conversations.getData(i);
+      if (conversation && conversation.conversationID === conversationID) {
+        if (conversation.title && conversation.title.trim().length > 0) {
+          resolvedTitle = conversation.title;
+        }
+        if (conversation.avatarURL && conversation.avatarURL.trim().length > 0) {
+          resolvedAvatarUrl = conversation.avatarURL;
+        }
+        break;
+      }
+    }
+
+    this.showChatDialog(conversationID, resolvedTitle, resolvedAvatarUrl, undefined, false);
   }
 
   private subscribeLoginEvent(): void {
@@ -531,7 +578,8 @@ struct HomePage {
 
   private handleKickedOffline() {
     console.warn('[HomePage] 🚫 Kicked offline - User logged in from another device');
-    
+    clearPendingOfflinePush();
+    ChatRoomModule.resetAccount();
     this.pathStack.clear();
 
     // Show alert dialog
@@ -552,7 +600,8 @@ struct HomePage {
 
   private handleUserSigExpired() {
     console.warn('[HomePage] ⏰ UserSig expired - Need to re-login');
-    
+    clearPendingOfflinePush();
+    ChatRoomModule.resetAccount();
     this.pathStack.clear();
 
     // Show alert dialog
@@ -592,6 +641,13 @@ struct HomePage {
           .borderRadius(5)
           .backgroundColor(this.themeState.colors.tabColorSelected)
         Image($r('app.media.tab_profile_glyph'))
+          .width(HomePage.ICON_SIZE)
+          .height(HomePage.ICON_SIZE)
+          .objectFit(ImageFit.Contain)
+      } else if (index === HomePage.TAB_AI && this.currentIndex !== index) {
+        // The AI tab's normal icon is a stroked outline; applying fillColor would fill the star.
+        // Its light/dark variants are provided by the base/dark media resource qualifiers.
+        Image(this.getTabItem(index).normalIcon)
           .width(HomePage.ICON_SIZE)
           .height(HomePage.ICON_SIZE)
           .objectFit(ImageFit.Contain)
@@ -943,6 +999,9 @@ struct HomePage {
           .barHeight(HomePage.TAB_BAR_HEIGHT + this.tabBarBottomGap)
           .barMode(BarMode.Fixed)
           .scrollable(false)
+          .onAppear(() => {
+            this.isTabsAttached = true;
+          })
           .onChange((index: number) => {
             this.currentIndex = index;
             this.applyTabStatusBarColor(index);
@@ -1170,7 +1229,13 @@ struct HomePage {
     }
   }
 
-  private showChatDialog(conversationID: string, title: string, avatarUrl?: string, locateMessage?: MessageInfo): void {
+  private showChatDialog(
+    conversationID: string,
+    title: string,
+    avatarUrl?: string,
+    locateMessage?: MessageInfo,
+    animated: boolean = true
+  ): void {
     const params: ChatDestinationParams = {
       conversationID: conversationID,
       title: ChatTitleResolver.resolve(title, conversationID),
@@ -1204,7 +1269,7 @@ struct HomePage {
     if (names.length > 0 && names[names.length - 1] === 'chat') {
       this.pathStack.pop(false);
     }
-    this.pathStack.pushPathByName('chat', params, true);
+    this.pathStack.pushPathByName('chat', params, animated);
   }
 
   private createChatMessageListConfig(conversationID: string): ChatMessageListConfig {

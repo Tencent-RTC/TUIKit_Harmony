@@ -2,7 +2,7 @@
   "string": [
     { "name": "uikit_ai_page_title", "value": "AI Assistant" },
     { "name": "uikit_ai_transfer_to_human", "value": "Transfer to agent" },
-    { "name": "uikit_ai_select_agent", "value": "Select assistant" },
+    { "name": "uikit_ai_select_agent", "value": "Select AI Assistant" },
     { "name": "uikit_ai_agents_empty", "value": "No assistants available" },
     { "name": "uikit_ai_call_button", "value": "Voice call" },
     { "name": "uikit_ai_call_handoff_waiting", "value": "Waiting for an agent to connect, please try again later" },

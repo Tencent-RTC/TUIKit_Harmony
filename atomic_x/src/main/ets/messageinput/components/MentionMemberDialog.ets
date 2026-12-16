@@ -161,14 +161,16 @@ export struct MentionMemberDialog {
           UserPicker({
             dataSource: this.dataSource,
             defaultSelectedItems: [],
-            maxCount: 1,
-            selectOnTap: true,
+            selectOnTap: false,
             showNavigationBar: false,
-            showSelectedTags: false,
+            showSelectedTags: true,
+            showBottomConfirm: false,
+            confirmButtonText: $r('app.string.chatsetting_confirm'),
             onSelectedChanged: (items: UserPickerData<ESObject>[]) => {
+              // Aligned with Android setOnSelectedChangedListener: only record the selection,
+              // keep the dialog open so multiple members can be picked.
               this.selectedItems = items as UserPickerData<GroupMember>[];
               this.selectedKeysOrder = items.map((i: UserPickerData<ESObject>): string => i.key);
-              this.handleConfirmClick();
             },
             onReachEnd: () => {
               this.loadMoreMembers();
@@ -217,9 +219,16 @@ export struct MentionMemberDialog {
 
       Blank()
 
-      Text($r('app.string.cancel_button'))
-        .fontSize(17)
-        .opacity(0)
+      Text($r('app.string.chatsetting_confirm'))
+        .fontSize(15)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.themeState.colors.textColorButton)
+        .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+        .borderRadius(4)
+        .backgroundColor(this.themeState.colors.buttonColorPrimaryDefault)
+        .onClick(() => {
+          this.handleConfirmClick();
+        })
     }
     .width('100%')
     .height(56)

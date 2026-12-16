@@ -183,6 +183,10 @@
     {
       "name": "voice_auto_stop_countdown",
       "value": "%ss until recording stops"
+    },
+    {
+      "name": "message_input_realtime_transcribing",
+      "value": "Listening…"
     }
   ]
 }

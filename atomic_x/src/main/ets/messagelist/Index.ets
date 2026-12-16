@@ -52,7 +52,6 @@ export {
 export { MessageReactionBar } from './ui/MessageReactionBar';
 export { ReactionEmojiPicker } from './ui/ReactionEmojiPicker';
 export { ReactionEmojiPickerSheet } from './ui/ReactionEmojiPickerSheet';
-export { ReactionDetailSheet } from './ui/ReactionDetailSheet';
 
 // Export ASR (voice to text) components
 export { AsrDisplayManager } from './utils/AsrDisplayManager';

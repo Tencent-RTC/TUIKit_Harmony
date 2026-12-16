@@ -1,4 +1,5 @@
 import { MessageInfo, TextMessagePayload } from '@tencentcloud/atomicxcore';
+import { display } from '@kit.ArkUI';
 import { ThemeState, LanguageState } from '../../basecomponent/Index';
 import { EmojiDataManager, EmojiTextSegment } from '../../emojipicker/Index';
 import { MessageListStyleProtocol } from '../config/MessageListConfig';
@@ -47,13 +48,35 @@ export struct TextMessageViewContent {
       .wordBreak(WordBreak.BREAK_ALL)
       .direction(this.languageState.getLayoutDirection() === LayoutDirection.RTL ? Direction.Rtl : Direction.Ltr)
     }
-    .constraintSize({ minWidth: 0, maxWidth: this.isInMergedDetailView ? 280 : 240 })
+    .constraintSize({ minWidth: 0, maxWidth: this.resolveMaxWidth() })
     .padding({
-      left: this.isInMergedDetailView ? 0 : 12,
-      right: this.isInMergedDetailView ? 0 : 12,
+      left: this.themeState.metrics.chatBubblePaddingH,
+      right: this.themeState.metrics.chatBubblePaddingH,
       top: 9,
       bottom: 9
     })
+  }
+
+  private resolveMaxWidth(): number {
+    if (this.isInMergedDetailView) {
+      return 280;
+    }
+    const defaultMaxWidth = this.themeState.metrics.chatBubbleMaxW;
+    const config = this.config;
+    if (config?.expandTextBubbleWithoutAvatar !== true ||
+      config.isShowLeftAvatar !== false || config.isShowRightAvatar !== false) {
+      return defaultMaxWidth;
+    }
+    let screenWidth = 360;
+    try {
+      screenWidth = px2vp(display.getDefaultDisplaySync().width);
+    } catch (_) {
+    }
+    const horizontalPadding = config.horizontalPadding ?? 12;
+    const avatarWidth = this.themeState.metrics.chatAvatar + (config.avatarSpacing ?? 10);
+    // Android adds the hidden avatar slot after applying the screen-ratio and design caps.
+    const preferredWidth = Math.min(screenWidth * 0.72, defaultMaxWidth) + avatarWidth;
+    return Math.max(0, Math.min(screenWidth - horizontalPadding * 2, preferredWidth));
   }
 
   private updateParsedSegments() {

@@ -1,13 +1,14 @@
 import Prompt from '@system.prompt'
 import bundleManager from '@ohos.bundle.bundleManager'
 import HttpManager from '../network/HttpManager'
-import { ImageSizeUtil, ThemeState, Log, Toast, TextUtils } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
+import { ImageSizeUtil, ThemeState, Log, Toast, TextUtils, ContextProvider } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
 import { MMKV } from '@tencent/mmkv';
 import router from '@ohos.router';
 import web_webview from '@ohos.web.webview'
 import DemoConstants from '../utils/DemoConstants';
 import { LoginSession } from '../utils/LoginSession';
 import { WelcomeMessageSender } from '../utils/WelcomeMessageSender';
+import { TIMPushInterfaces } from '../push/TIMPushInterfaces';
 import { LoginStore } from '@tencentcloud/atomicxcore';
 import { common } from '@kit.AbilityKit';
 import { Configuration } from '@kit.ArkUI';
@@ -655,6 +656,14 @@ struct LoginPage {
     this.inLogin = false;
     const loginUserID = LoginStore.shared().state.loginUserInfo?.userID || '';
     Toast.success($r('app.string.login_success_message', loginUserID), this.getUIContext());
+    try {
+      const appContext = ContextProvider.getAppContext();
+      if (appContext && (appContext as common.UIAbilityContext).resourceManager) {
+        TIMPushInterfaces.registerPush(appContext);
+      }
+    } catch (reason) {
+      Log.i("LoginPage", "register push failed, " + reason);
+    }
 
     WelcomeMessageSender.scheduleWelcomeMessage();
     router.replaceUrl({ url: "pages/HomePage" });

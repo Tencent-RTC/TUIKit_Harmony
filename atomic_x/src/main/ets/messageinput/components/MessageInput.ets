@@ -41,6 +41,8 @@ import { ClassicInputBar, ClassicInputBarCallbacks } from './ClassicInputBar';
 import { MinimalistInputBar, MinimalistInputBarCallbacks } from './MinimalistInputBar';
 import { VoiceTranscriptionDraftView } from './VoiceTranscriptionDraftView';
 import { AudioTranscriber } from './AudioTranscriber';
+import { AsrSession, AsrSessionListener, AsrSessionTranscript } from '../../aiassistant/audio/AsrSession';
+import { RealtimeAsrAudioCapture } from '../asr/RealtimeAsrAudioCapture';
 import {
   CompletionHandlerAdapter,
   GetConversationInfoCompletionHandlerAdapter
@@ -55,7 +57,7 @@ import { ChatbotConversationControllers } from '../../chatbot/ChatbotConversatio
 import { ChatbotConversationController, ChatbotStateListener } from '../../chatbot/ChatbotConversationController';
 import { createChatbotMessageInputConfig } from '../../chatbot/ChatbotMessageInputConfig';
 import { TypingIndicatorController, TypingStateListener } from '../../messagelist/typing/TypingIndicatorController';
-import { V2TIMGroupListener, V2TIMManager } from '@tencentcloud/imsdk';
+import { V2TIMGroupListener, V2TIMManager, V2TIMSDKListener } from '@tencentcloud/imsdk';
 
 interface VoiceActionTargetArea {
   x: number;
@@ -89,6 +91,14 @@ export struct MessageInput {
   @State private showEmojiPicker: boolean = false;
   private context = getContext(this) as common.UIAbilityContext;
   private audioTranscriber: AudioTranscriber = new AudioTranscriber();
+  @State private realtimeTranscript: string = '';
+  @State private realtimeAsrActive: boolean = false;
+  private realtimeAsrSession?: AsrSession;
+  private realtimeCapture?: RealtimeAsrAudioCapture;
+  private realtimeSdkListener?: V2TIMSDKListener;
+  private realtimeSentences: Map<number, string> = new Map();
+  private realtimePackets: ArrayBuffer[] = [];
+  private static readonly ASR_PREROLL_CAPACITY: number = 200;
   @State private inputFocused: boolean = false;
   private hiddenButtonId: string = 'hiddenFocusButton';
   @State private isVoiceRecording: boolean = false;
@@ -734,6 +744,19 @@ export struct MessageInput {
         }
       });
 
+    if (this.effectiveConfig.isShowVideoCall) {
+      menuItems.push({
+        id: MessageInputActionIDs.VIDEO_CALL,
+        text: $r('app.string.menu_video_call'),
+        icon: $rawfile('messageinput/video_call_icon.svg'),
+        showRedDot: this.isRedDotRequested(MessageInputActionIDs.VIDEO_CALL),
+        action: () => {
+          this.consumeRedDot(MessageInputActionIDs.VIDEO_CALL);
+          this.startVideoCall();
+        }
+      });
+    }
+
     if (this.effectiveConfig.isShowAudioCall) {
       menuItems.push({
         id: MessageInputActionIDs.AUDIO_CALL,
@@ -747,18 +770,18 @@ export struct MessageInput {
       });
     }
 
-    if (this.effectiveConfig.isShowVideoCall) {
+    (this.effectiveConfig.customActions ?? []).forEach((action: MessageInputCustomAction) => {
       menuItems.push({
-        id: MessageInputActionIDs.VIDEO_CALL,
-        text: $r('app.string.menu_video_call'),
-        icon: $rawfile('messageinput/video_call_icon.svg'),
-        showRedDot: this.isRedDotRequested(MessageInputActionIDs.VIDEO_CALL),
+        id: action.id,
+        text: action.text,
+        icon: action.icon,
+        showRedDot: this.isRedDotRequested(action.id),
         action: () => {
-          this.consumeRedDot(MessageInputActionIDs.VIDEO_CALL);
-          this.startVideoCall();
+          this.consumeRedDot(action.id);
+          action.onClick();
         }
       });
-    }
+    });
 
     menuItems.push({
       id: MessageInputActionIDs.CUSTOM_MESSAGE,
@@ -824,6 +847,8 @@ export struct MessageInput {
       recordingDuration: this.recordingDuration,
       shouldCancelRecording: $shouldCancelRecording,
       shouldTranscribeRecording: $shouldTranscribeRecording,
+      realtimeText: this.realtimeTranscript,
+      realtimeAsrActive: this.realtimeAsrActive,
       primaryColor: this.themeState.colors.textColorLink || '#4A90E2',
       fullScreen: true,
       extendToBottom: this.recordingOverlayExtendToBottom,
@@ -1351,19 +1376,6 @@ export struct MessageInput {
       }
     });
 
-    if (this.effectiveConfig.isShowAudioCall) {
-      menuItems.push({
-        id: MessageInputActionIDs.AUDIO_CALL,
-        text: $r('app.string.menu_voice_call'),
-        icon: $rawfile('messageinput/classic/voice_call_icon.svg'),
-        showRedDot: this.isRedDotRequested(MessageInputActionIDs.AUDIO_CALL),
-        action: () => {
-          this.consumeRedDot(MessageInputActionIDs.AUDIO_CALL);
-          this.startAudioCall();
-        }
-      });
-    }
-
     if (this.effectiveConfig.isShowVideoCall) {
       menuItems.push({
         id: MessageInputActionIDs.VIDEO_CALL,
@@ -1377,6 +1389,32 @@ export struct MessageInput {
       });
     }
 
+    if (this.effectiveConfig.isShowAudioCall) {
+      menuItems.push({
+        id: MessageInputActionIDs.AUDIO_CALL,
+        text: $r('app.string.menu_voice_call'),
+        icon: $rawfile('messageinput/classic/voice_call_icon.svg'),
+        showRedDot: this.isRedDotRequested(MessageInputActionIDs.AUDIO_CALL),
+        action: () => {
+          this.consumeRedDot(MessageInputActionIDs.AUDIO_CALL);
+          this.startAudioCall();
+        }
+      });
+    }
+
+    (this.effectiveConfig.customActions ?? []).forEach((action: MessageInputCustomAction) => {
+      menuItems.push({
+        id: action.id,
+        text: action.text,
+        icon: action.icon,
+        showRedDot: this.isRedDotRequested(action.id),
+        action: () => {
+          this.consumeRedDot(action.id);
+          action.onClick();
+        }
+      });
+    });
+
     menuItems.push({
       id: MessageInputActionIDs.CUSTOM_MESSAGE,
       text: $r('app.string.menu_custom'),
@@ -1386,15 +1424,6 @@ export struct MessageInput {
         this.consumeRedDot(MessageInputActionIDs.CUSTOM_MESSAGE);
         this.sendTextLinkCustomMessage();
       }
-    });
-
-    (this.effectiveConfig.customActions ?? []).forEach((action: MessageInputCustomAction) => {
-      menuItems.push({
-        id: action.id,
-        text: action.text,
-        icon: action.icon,
-        action: action.onClick
-      });
     });
 
     return menuItems;
@@ -1415,6 +1444,7 @@ export struct MessageInput {
       const payload = new CustomSendMessagePayload(customData, contentText, '');
       const option = new SendMessageOption();
       option.needReadReceipt = this.effectiveConfig.enableReadReceipt ?? false;
+      option.offlinePushInfo = this.createOfflinePushInfoForDescription(contentText);
 
       this.inputState.sendMessage(payload, option, new CompletionHandlerAdapter(() => {
         console.log('[MessageInput] sendTextLinkCustomMessage: sent successfully');
@@ -1886,8 +1916,114 @@ export struct MessageInput {
     }
   }
 
+  /**
+   * Aligned with Android primeRealtimeRecognizer(): bring up the ASR session and the Opus capture
+   * as soon as recording starts, so sliding onto "文" does not wait for a network round trip.
+   */
+  private primeRealtimeAsr(): void {
+    this.stopRealtimeAsr();
+    if (!RealtimeAsrAudioCapture.isSupported()) {
+      return;
+    }
+    this.realtimeSdkListener = {
+      onExperimentalNotify: (key: string, param: string | Object): void => {
+        const response = AsrSession.parseNotify(key, param);
+        if (response) {
+          this.onRealtimeTranscript(response);
+        }
+      }
+    };
+    V2TIMManager.getInstance().addSDKListener(this.realtimeSdkListener);
+    const listener: AsrSessionListener = {
+      onStarted: () => {
+        this.realtimeAsrActive = true;
+        // Upload from press: the pre-roll only covers the startRealtimeTranscriber round trip.
+        this.flushRealtimePackets();
+      },
+      onStartFailed: (_code: number, _desc: string) => {
+        this.realtimeAsrActive = false;
+      }
+    };
+    this.realtimeAsrSession = new AsrSession(listener);
+    this.realtimeAsrSession.start();
+    const capture = new RealtimeAsrAudioCapture((packet: ArrayBuffer) => this.onRealtimePacket(packet));
+    capture.start().then((started: boolean) => {
+      if (!started || !this.isVoiceRecording) {
+        capture.stop();
+        return;
+      }
+      this.realtimeCapture = capture;
+    });
+  }
+
+  private onRealtimePacket(packet: ArrayBuffer): void {
+    const session = this.realtimeAsrSession;
+    if (session && session.sessionId !== undefined) {
+      // Aligned with Android UPLOAD_FROM_PRESS: feed the ASR session from the first frame,
+      // not from the moment the finger reaches "文". Burst-feeding buffered audio later cannot
+      // produce text, because the backend emits results at realtime speaking pace.
+      session.pushPacket(packet);
+      return;
+    }
+    this.realtimePackets.push(packet);
+    if (this.realtimePackets.length > MessageInput.ASR_PREROLL_CAPACITY) {
+      this.realtimePackets.shift();
+    }
+  }
+
+  private flushRealtimePackets(): void {
+    const session = this.realtimeAsrSession;
+    if (!session || session.sessionId === undefined) {
+      return;
+    }
+    for (const packet of this.realtimePackets) {
+      session.pushPacket(packet);
+    }
+    this.realtimePackets = [];
+  }
+
+  private onRealtimeTranscript(response: AsrSessionTranscript): void {
+    const session = this.realtimeAsrSession;
+    if (!session) {
+      return;
+    }
+    const id = response.sessionID;
+    if (!id || (id !== session.sessionId && id !== session.drainSessionId)) {
+      return;
+    }
+    if (response.isFinished && id === session.sessionId) {
+      session.noteRemoteFinished(id);
+    }
+    if (response.text.length === 0) {
+      return;
+    }
+    this.realtimeSentences.set(response.chunkIndex, response.text);
+    const keys = Array.from(this.realtimeSentences.keys()).sort((a: number, b: number) => a - b);
+    let joined = '';
+    for (const key of keys) {
+      joined += this.realtimeSentences.get(key) ?? '';
+    }
+    this.realtimeTranscript = joined;
+  }
+
+  private stopRealtimeAsr(): void {
+    this.realtimePackets = [];
+    this.realtimeAsrSession?.stop();
+    this.realtimeAsrSession = undefined;
+    this.realtimeCapture?.stop();
+    this.realtimeCapture = undefined;
+    if (this.realtimeSdkListener) {
+      V2TIMManager.getInstance().removeSDKListener(this.realtimeSdkListener);
+      this.realtimeSdkListener = undefined;
+    }
+    this.realtimeAsrActive = false;
+    this.realtimeSentences.clear();
+    this.realtimeTranscript = '';
+  }
+
   // Start voice recording with gesture control
   private startVoiceRecording(fromTextInput: boolean = false): void {
+    this.stopRealtimeAsr();
     this.showEmojiPicker = false;
     if (!fromTextInput) {
       this.hideKeyboard();
@@ -1907,12 +2043,15 @@ export struct MessageInput {
       onRecordingStart: () => {
         this.recordingDuration = 0;
         this.isVoiceRecording = true;
+        this.primeRealtimeAsr();
       },
       onRecordingStop: (filePath: string, duration: number) => {
         const releaseAction = this.voiceRecordReleaseAction;
         this.voiceRecordReleaseAction = 'send';
+        const asrText = this.realtimeTranscript;
+        this.stopRealtimeAsr();
         if (releaseAction === 'transcribe') {
-          this.showVoiceTranscriptionDraftView(filePath, duration);
+          this.showVoiceTranscriptionDraftView(filePath, duration, asrText);
         }
         this.isVoiceRecording = false;
         this.isTextInputVoiceRecording = false;
@@ -1926,6 +2065,7 @@ export struct MessageInput {
         }
       },
       onRecordingCancel: () => {
+        this.stopRealtimeAsr();
         const releaseAction = this.voiceRecordReleaseAction;
         this.isVoiceRecording = false;
         this.isTextInputVoiceRecording = false;
@@ -1939,6 +2079,7 @@ export struct MessageInput {
         this.dragOffset = 0;
       },
       onRecordingTooShort: () => {
+        this.stopRealtimeAsr();
         const releaseAction = this.voiceRecordReleaseAction;
         this.isVoiceRecording = false;
         this.isTextInputVoiceRecording = false;
@@ -1969,6 +2110,10 @@ export struct MessageInput {
       this.shouldCancelRecording ? 8 : 0);
     this.shouldTranscribeRecording = !this.shouldCancelRecording &&
       this.isPointInVoiceActionTarget(x, y, this.transcribeActionTarget, this.shouldTranscribeRecording ? 8 : 0);
+    if (this.shouldTranscribeRecording && !this.realtimeAsrActive && !this.realtimeAsrSession?.isStarting) {
+      // Android beginRecognize(): retry the session if the one created on press failed.
+      this.realtimeAsrSession?.start();
+    }
   }
 
   private finishVoiceRecordingAt(x: number, y: number, forceCancel: boolean = false): void {
@@ -2010,16 +2155,19 @@ export struct MessageInput {
     }
   }
 
-  private showVoiceTranscriptionDraftView(filePath: string, duration: number): void {
+  private showVoiceTranscriptionDraftView(filePath: string, duration: number, asrText: string = ''): void {
     if (!filePath) {
       return;
     }
     this.voiceTranscriptionAudioPath = filePath;
     this.voiceTranscriptionAudioDuration = Math.max(1, Math.floor(duration));
-    this.voiceTranscriptionText = '';
-    this.voiceTranscriptionLoading = true;
+    this.voiceTranscriptionText = asrText.trim();
+    this.voiceTranscriptionLoading = this.voiceTranscriptionText.length === 0;
     this.showVoiceTranscriptionDraft = true;
-    this.convertLocalAudioToText(filePath);
+    if (this.voiceTranscriptionText.length === 0) {
+      // Fallback when realtime ASR is unavailable or produced nothing: convert the whole file.
+      this.convertLocalAudioToText(filePath);
+    }
   }
 
   private hideVoiceTranscriptionDraft(): void {
@@ -2400,7 +2548,7 @@ export struct MessageInput {
   MentionSpanBuilder(text: string) {
     Text(text)
       .fontSize(14)
-      .fontColor(this.themeState.colors.textColorLink || '#4A90E2')
+      .fontColor(this.themeState.colors.textColorPrimary)
       .fontWeight(FontWeight.Medium)
   }
 
@@ -2451,7 +2599,7 @@ export struct MessageInput {
   private createOfflinePushInfoForDescription(description: string): OfflinePushInfo {
     const loginUserInfo = LoginStore.shared().state.loginUserInfo;
     const selfUserId = loginUserInfo?.userID ?? '';
-    const selfName = loginUserInfo?.nickname ?? selfUserId;
+    const selfName = loginUserInfo?.nickname || selfUserId;
 
     const isGroup = this.conversationID.startsWith('group_');
     const groupId = isGroup ? this.conversationID.substring(6) : '';
@@ -2517,6 +2665,8 @@ export struct MessageInput {
     faceUrl?: string
   ): string {
     interface BusinessInfo {
+      version: number;
+      action: number;
       content: string;
       sender: string;
       nickname: string;
@@ -2525,6 +2675,8 @@ export struct MessageInput {
     }
 
     const businessInfo: BusinessInfo = {
+      version: 1,
+      action: 1,
       content: description,
       sender: senderId,
       nickname: senderNickName,

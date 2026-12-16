@@ -1,4 +1,4 @@
-import { ThemeState } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index'
+import { SemanticColorScheme, DarkSemanticScheme } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index'
 import { ChatMeetingCoordinator } from './ChatMeetingCoordinator'
 
 @Builder
@@ -8,12 +8,12 @@ export function ChatMeetingIncomingDialog() {
 
 @Component
 struct ChatMeetingIncomingView {
-  @StorageLink('ThemeState') themeState: ThemeState = ThemeState.getInstance()
   @StorageLink('ChatMeetingIncomingTitle') private title: string = ''
   @StorageLink('ChatMeetingIncomingCaller') private caller: string = ''
   @StorageLink('ChatMeetingIncomingOwner') private owner: string = ''
   @StorageLink('ChatMeetingIncomingCount') private count: number = 0
   @StorageLink('ChatMeetingIncomingResponding') responding: boolean = false
+  private darkColors: SemanticColorScheme = new DarkSemanticScheme()
   @State private offsetX: number = 0
   @State private dragging: boolean = false
   private static readonly THUMB: number = 64
@@ -58,7 +58,7 @@ struct ChatMeetingIncomingView {
 
   private stringWith(resource: Resource, value: string): string {
     try {
-      return getContext(this).resourceManager.getStringSync(resource.id, value)
+      return getContext(this).resourceManager.getStringSync(resource.id).replace(/%[ds]/, value)
     } catch (error) {
       return ''
     }
@@ -71,7 +71,7 @@ struct ChatMeetingIncomingView {
 
           Text(this.inviter())
             .fontSize(14)
-            .fontColor(this.themeState.colors.textColorSecondary)
+            .fontColor(this.darkColors.textColorSecondary)
             .maxLines(2)
             .textAlign(TextAlign.Center)
             .width('100%')
@@ -79,7 +79,7 @@ struct ChatMeetingIncomingView {
           Text(this.title)
             .fontSize(24)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.themeState.colors.textColorPrimary)
+            .fontColor(this.darkColors.textColorPrimary)
             .maxLines(2)
             .textAlign(TextAlign.Center)
             .width('100%')
@@ -88,7 +88,7 @@ struct ChatMeetingIncomingView {
           if (this.details().length > 0) {
             Text(this.details())
               .fontSize(14)
-              .fontColor(this.themeState.colors.textColorPrimary)
+              .fontColor(this.darkColors.textColorPrimary)
               .maxLines(2)
               .textAlign(TextAlign.Center)
               .width('100%')
@@ -107,12 +107,12 @@ struct ChatMeetingIncomingView {
               .width('100%')
               .height(ChatMeetingIncomingView.SLIDER_HEIGHT)
               .borderRadius(36)
-              .backgroundColor(this.themeState.colors.bgColorBubbleReciprocal)
+              .backgroundColor(this.darkColors.bgColorBubbleReciprocal)
 
             Text(this.responding ? $r('app.string.demo_meeting_joining') :
               $r('app.string.demo_meeting_call_slide'))
               .fontSize(14)
-              .fontColor(this.themeState.colors.textColorButton)
+              .fontColor(this.darkColors.textColorButton)
               .maxLines(2)
               .textAlign(TextAlign.Center)
               .padding({ left: this.responding ? ChatMeetingIncomingView.INSET : 76, right: 4 })
@@ -122,12 +122,12 @@ struct ChatMeetingIncomingView {
             if (!this.responding) {
               Text('➜')
                 .fontSize(24)
-                .fontColor(this.themeState.colors.textColorButton)
+                .fontColor(this.darkColors.textColorButton)
                 .width(ChatMeetingIncomingView.THUMB)
                 .height(ChatMeetingIncomingView.THUMB)
                 .textAlign(TextAlign.Center)
                 .borderRadius(ChatMeetingIncomingView.THUMB / 2)
-                .backgroundColor(this.themeState.colors.buttonColorAccept)
+                .backgroundColor(this.darkColors.buttonColorAccept)
                 .position({ x: ChatMeetingIncomingView.INSET + this.offsetX,
                   y: (ChatMeetingIncomingView.SLIDER_HEIGHT - ChatMeetingIncomingView.THUMB) / 2 })
             }
@@ -169,7 +169,7 @@ struct ChatMeetingIncomingView {
 
           Text($r('app.string.demo_meeting_call_decline'))
             .fontSize(14)
-            .fontColor(this.themeState.colors.textColorPrimary)
+            .fontColor(this.darkColors.textColorPrimary)
             .width('100%')
             .height(44)
             .textAlign(TextAlign.Center)
@@ -183,7 +183,7 @@ struct ChatMeetingIncomingView {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor(this.themeState.colors.bgColorOperate)
+      .backgroundColor(this.darkColors.bgColorOperate)
       .hitTestBehavior(HitTestMode.Default)
     }
   }

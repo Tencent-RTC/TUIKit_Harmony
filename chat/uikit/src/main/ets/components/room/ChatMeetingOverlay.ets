@@ -10,6 +10,7 @@ import { ChatRoomModule } from './ChatRoomModule'
 export struct ChatMeetingOverlay {
   @StorageLink('ChatMeetingViewRoomID') private roomID: string = ''
   @StorageLink('ChatMeetingMinimized') private minimized: boolean = false
+  @StorageLink('ChatMeetingJoined') private joined: boolean = false
   @StorageLink('ChatMeetingInviteMeetingID') private inviteMeetingID: string = ''
   @BuilderParam meetingContent: (request: ChatRoomViewRequest) => void = this.emptyMeeting
   @State private overlayWidth: number = 0
@@ -18,6 +19,14 @@ export struct ChatMeetingOverlay {
 
   @Builder
   private emptyMeeting(_request: ChatRoomViewRequest) {}
+
+  private hidesMeetingPage(): boolean {
+    if (this.minimized) {
+      return true
+    }
+    const request = ChatMeetingCoordinator.openRequest
+    return request !== undefined && request.createsRoom && !this.joined
+  }
 
   aboutToAppear(): void {
     const context = this.getUIContext()
@@ -43,7 +52,7 @@ export struct ChatMeetingOverlay {
         }
         .width('100%')
         .height('100%')
-        .visibility(this.minimized ? Visibility.Hidden : Visibility.Visible)
+        .visibility(this.hidesMeetingPage() ? Visibility.Hidden : Visibility.Visible)
       }
       if (this.roomID.length > 0 && this.minimized) {
         Stack({ alignContent: Alignment.TopStart }) {

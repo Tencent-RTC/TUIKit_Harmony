@@ -17,6 +17,10 @@
       "value": "Send"
     },
     {
+      "name": "send_button_text",
+      "value": "Send"
+    },
+    {
       "name": "permission_read_media",
       "value": "Read media files"
     },
@@ -163,6 +167,10 @@
     {
       "name": "voice_auto_stop_countdown",
       "value": "%ss until recording stops"
+    },
+    {
+      "name": "message_input_realtime_transcribing",
+      "value": "Listening…"
     }
   ]
 }

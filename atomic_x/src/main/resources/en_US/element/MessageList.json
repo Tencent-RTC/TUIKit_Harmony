@@ -277,16 +277,24 @@
       "value": "Chat History"
     },
     {
-      "name": "messagelist_reaction_tap_to_delete",
-      "value": "Tap to delete"
-    },
-    {
       "name": "messagelist_reaction_added",
       "value": "Reaction added"
     },
     {
       "name": "messagelist_reaction_removed",
       "value": "Reaction removed"
+    },
+    {
+      "name": "messagelist_reaction_failed",
+      "value": "Failed to add reaction"
+    },
+    {
+      "name": "messagelist_reaction_count_limit",
+      "value": "This message has reached the reaction limit"
+    },
+    {
+      "name": "messagelist_reaction_user_count_limit",
+      "value": "This reaction has reached the user limit"
     },
     {
       "name": "action_convert_to_text",
@@ -369,6 +377,10 @@
       "value": "Original message deleted"
     },
     {
+      "name": "message_list_quote_not_found",
+      "value": "Quoted content unavailable"
+    },
+    {
       "name": "message_list_quote_revoked",
       "value": "Original message recalled"
     },
@@ -407,6 +419,46 @@
     {
       "name": "custom_message_view_details",
       "value": "View Details"
+    },
+    {
+      "name": "message_list_join_group_call",
+      "value": "Join"
+    },
+    {
+      "name": "message_list_join_group_call_users",
+      "value": "%d people are in a call"
+    },
+    {
+      "name": "message_list_quote_original_unreachable",
+      "value": "Unable to locate the original message"
+    },
+    {
+      "name": "message_list_violation_message",
+      "value": "[Violation message]"
+    },
+    {
+      "name": "messagelist_reaction_tap_to_delete",
+      "value": "Tap to delete"
+    },
+    {
+      "name": "message_list_reaction_count_limit",
+      "value": "This message has reached the reaction limit"
+    },
+    {
+      "name": "voice_message_undo_translate",
+      "value": "Undo Translate"
+    },
+    {
+      "name": "voice_message_switch_language",
+      "value": "Switch Language"
+    },
+    {
+      "name": "voice_message_read_aloud",
+      "value": "Read Aloud"
+    },
+    {
+      "name": "voice_message_stop",
+      "value": "Stop"
     }
   ]
 }

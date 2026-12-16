@@ -20,6 +20,7 @@ export struct MessageQuoteBubbleView {
   private buildLabels(): MessageQuoteLabels {
     return {
       deleted: this.getString($r('app.string.message_list_quote_deleted')),
+      notFound: this.getString($r('app.string.message_list_quote_not_found')),
       revoked: this.getString($r('app.string.message_list_quote_revoked')),
       image: this.getString($r('app.string.message_list_message_type_image')),
       video: this.getString($r('app.string.message_list_message_type_video')),

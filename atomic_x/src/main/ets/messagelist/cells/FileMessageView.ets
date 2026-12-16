@@ -31,7 +31,7 @@ export struct FileMessageViewContent {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
 
-        Image($rawfile('messagelist/icon_message_file.svg'))
+        Image(this.getFileTypeIcon())
           .width(40)
           .height(40)
           .margin({ start: LengthMetrics.vp(12) })
@@ -206,6 +206,52 @@ export struct FileMessageViewContent {
     };
 
     return mimeTypes[extension] || 'application/octet-stream';
+  }
+
+  /** Aligned with Android resolveMessageFileTypeIcon / iOS fileTypeIcon. */
+  private getFileTypeIcon(): Resource {
+    const extension = this.getFileExtension(this.messagePayload?.fileName ?? '').toLowerCase();
+    switch (extension) {
+      case 'pdf':
+        return $rawfile('messagelist/message_file_type_pdf.png');
+      case 'ppt':
+      case 'pptx':
+      case 'key':
+      case 'keynote':
+        return $rawfile('messagelist/message_file_type_ppt.png');
+      case 'doc':
+      case 'docx':
+        return $rawfile('messagelist/message_file_type_word.png');
+      case 'xls':
+      case 'xlsx':
+      case 'csv':
+      case 'numbers':
+        return $rawfile('messagelist/message_file_type_excel.png');
+      case 'txt':
+      case 'log':
+      case 'md':
+      case 'rtf':
+        return $rawfile('messagelist/message_file_type_txt.png');
+      case 'zip':
+      case 'rar':
+      case '7z':
+      case 'tar':
+      case 'gz':
+      case 'bz2':
+        return $rawfile('messagelist/message_file_type_zip.png');
+      case 'jpg':
+      case 'jpeg':
+      case 'png':
+      case 'gif':
+      case 'bmp':
+      case 'webp':
+      case 'svg':
+      case 'heic':
+      case 'heif':
+        return $rawfile('messagelist/message_file_type_img.png');
+      default:
+        return $rawfile('messagelist/message_file_type_unknown.png');
+    }
   }
 
   private getFileExtension(fileName: string): string {

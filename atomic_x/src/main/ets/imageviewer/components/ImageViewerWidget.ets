@@ -1,4 +1,5 @@
 import { ImageViewer, ImageElement, EventHandler } from './ImageViewer';
+import { VideoPlayer } from '../../videoplayer/Index';
 
 @Component
 export struct ImageViewerWidget {
@@ -166,19 +167,23 @@ export struct ImageViewerWidget {
 
   @Builder
   private _buildMediaItem(element: ImageElement) {
-    ImageViewer({
-      imageElement: element,
-      onZoomChanged: (isZoomed: boolean) => {
-        if (this._isImageZoomed !== isZoomed) {
-          this._isImageZoomed = isZoomed;
+    if (element.videoData) {
+      VideoPlayer({ videoData: element.videoData })
+    } else {
+      ImageViewer({
+        imageElement: element,
+        onZoomChanged: (isZoomed: boolean) => {
+          if (this._isImageZoomed !== isZoomed) {
+            this._isImageZoomed = isZoomed;
+          }
+        },
+        onClose: () => {
+          if (this.onClose) {
+            this.onClose();
+          }
         }
-      },
-      onClose: () => {
-        if (this.onClose) {
-          this.onClose();
-        }
-      }
-    })
+      })
+    }
   }
 }
 

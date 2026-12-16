@@ -2,7 +2,7 @@
   "string": [
     { "name": "uikit_ai_page_title", "value": "مساعد الذكاء الاصطناعي" },
     { "name": "uikit_ai_transfer_to_human", "value": "التحويل إلى موظف" },
-    { "name": "uikit_ai_select_agent", "value": "اختيار المساعد" },
+    { "name": "uikit_ai_select_agent", "value": "اختيار مساعد الذكاء الاصطناعي" },
     { "name": "uikit_ai_agents_empty", "value": "لا يوجد مساعدون متاحون" },
     { "name": "uikit_ai_call_button", "value": "مكالمة صوتية" },
     { "name": "uikit_ai_call_handoff_waiting", "value": "في انتظار اتصال الموظف، يرجى المحاولة لاحقًا" },

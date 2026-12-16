@@ -179,6 +179,10 @@
     {
       "name": "voice_auto_stop_countdown",
       "value": "%s秒之后将停止录音"
+    },
+    {
+      "name": "message_input_realtime_transcribing",
+      "value": "识别中…"
     }
   ]
 }

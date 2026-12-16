@@ -23,6 +23,7 @@ import { ConversationDialogAction, ConversationDialogAction as DialogAction } fr
 import { router, ImmersiveMode, LevelMode } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
 import { MessageUtils } from '../../messagelist/utils/MessageUtils';
+import { CallStreamMediaType } from '../../messagelist/utils/CallingMessageDataProvider';
 import { EmojiDataManager, EmojiTextSegment } from '../../emojipicker/Index';
 import { MessageStatus } from '@tencentcloud/atomicxcore';
 import { ConversationActionConfigProtocol, ChatConversationActionConfig } from '../config/ConversationListConfig';
@@ -210,7 +211,9 @@ struct ConversationListRow {
                 .margin({ right: 4 })
             }
 
-            if (this.conversation.lastMessage?.isSentBySelf && this.conversation.lastMessage?.status === MessageStatus.SEND_FAIL) {
+            if (this.conversation.lastMessage?.isSentBySelf &&
+              (this.conversation.lastMessage?.status === MessageStatus.SEND_FAIL ||
+                this.conversation.lastMessage?.status === MessageStatus.VIOLATION)) {
               Image($rawfile('messagelist/icon_message_send_error.svg'))
                 .width(12)
                 .height(12)
@@ -364,6 +367,31 @@ struct ConversationListRow {
     return this.conversation.draft !== undefined && this.conversation.draft !== null && this.conversation.draft.length > 0;
   }
 
+  private getCallStreamMediaType(): CallStreamMediaType | undefined {
+    if (this.hasDraft()) {
+      return undefined;
+    }
+    return MessageUtils.getCallStreamMediaType(this.conversation.lastMessage);
+  }
+
+  private getCallIconResource(): Resource {
+    if (this.getCallStreamMediaType() === CallStreamMediaType.audio) {
+      return $rawfile('conversationlist/call_audio_icon.svg');
+    }
+    return $rawfile('conversationlist/call_video_icon.svg');
+  }
+
+  private getUnreadCountPrefix(): string {
+    if (this.conversation.receiveOption !== ReceiveMessageOption.RECEIVE && (this.conversation.unreadCount ?? 0) > 0) {
+      return `[${this.conversation.unreadCount}${TextUtils.getResourceString($r('app.string.conversation_list_message_count_unit'))}] `;
+    }
+    return '';
+  }
+
+  private getCallAbstractText(): string {
+    return MessageUtils.getMessageAbstractString(this.conversation.lastMessage);
+  }
+
   private buildAtTagText(): string {
     if ((this.conversation.unreadCount ?? 0) <= 0 || !this.conversation.conversationID ||
       !this.conversation.conversationID.startsWith('group_')) {
@@ -404,47 +432,60 @@ struct ConversationListRow {
 
   @Builder
   private buildMixedContent() {
-    if (typeof this.getDisplaySubTitle() === 'string') {
-      if (this.hasDraft()) {
-        Text() {
-          if (this.conversation.receiveOption !== ReceiveMessageOption.RECEIVE && (this.conversation.unreadCount ?? 0) > 0) {
-            Span(`[${this.conversation.unreadCount}${getContext().resourceManager.getStringSync($r('app.string.conversation_list_message_count_unit').id)}]`)
-              .fontColor(this.themeState.colors.textColorSummary)
-          }
-          if (this.buildAtTagText().length > 0) {
-            Span(this.buildAtTagText())
-              .fontColor(this.themeState.colors.textColorError)
-            Span(' ')
-          }
-          Span(getContext().resourceManager.getStringSync($r('app.string.conversation_draft_label').id))
+    if (this.hasDraft()) {
+      Text() {
+        if (this.conversation.receiveOption !== ReceiveMessageOption.RECEIVE && (this.conversation.unreadCount ?? 0) > 0) {
+          Span(`[${this.conversation.unreadCount}${getContext().resourceManager.getStringSync($r('app.string.conversation_list_message_count_unit').id)}]`)
+            .fontColor(this.themeState.colors.textColorSummary)
+        }
+        if (this.buildAtTagText().length > 0) {
+          Span(this.buildAtTagText())
             .fontColor(this.themeState.colors.textColorError)
           Span(' ')
-          ForEach(EmojiDataManager.parseEmojiText(this.getDisplaySubTitle() as string), (segment: EmojiTextSegment, index: number) => {
-            if (segment.type === 'text') {
-              Span(segment.content)
-                .fontColor(this.themeState.colors.textColorSummary)
-            } else if (segment.type === 'emoji' && segment.imageFile) {
-              ImageSpan(EmojiDataManager.getEmojiImageResource(segment.imageFile))
-                .width(16)
-                .height(16)
-                .objectFit(ImageFit.Contain)
-                .verticalAlign(ImageSpanAlignment.CENTER)
-            }
-          }, (segment: EmojiTextSegment, index: number) => `draft_${segment.type}_${index}_${segment.content}`)
         }
-        .fontSize(14)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-        .direction(this.languageState.getLayoutDirection() === LayoutDirection.RTL ? Direction.Rtl : Direction.Ltr)
-      } else {
-        Text() {
-          if (this.buildAtTagText().length > 0) {
-            Span(this.buildAtTagText())
-              .fontColor(this.themeState.colors.textColorError)
-            Span(' ')
+        Span(getContext().resourceManager.getStringSync($r('app.string.conversation_draft_label').id))
+          .fontColor(this.themeState.colors.textColorError)
+        Span(' ')
+        ForEach(EmojiDataManager.parseEmojiText(this.getDisplaySubTitle() as string), (segment: EmojiTextSegment, index: number) => {
+          if (segment.type === 'text') {
+            Span(segment.content)
+              .fontColor(this.themeState.colors.textColorSummary)
+          } else if (segment.type === 'emoji' && segment.imageFile) {
+            ImageSpan(EmojiDataManager.getEmojiImageResource(segment.imageFile))
+              .width(16)
+              .height(16)
+              .objectFit(ImageFit.Contain)
+              .verticalAlign(ImageSpanAlignment.CENTER)
           }
-          ForEach(EmojiDataManager.parseEmojiText(this.getDisplaySubTitle() as string), (segment: EmojiTextSegment, index: number) => {
+        }, (segment: EmojiTextSegment, index: number) => `draft_${segment.type}_${index}_${segment.content}`)
+      }
+      .fontSize(14)
+      .maxLines(1)
+      .textOverflow({ overflow: TextOverflow.Ellipsis })
+      .layoutWeight(1)
+      .direction(this.languageState.getLayoutDirection() === LayoutDirection.RTL ? Direction.Rtl : Direction.Ltr)
+    } else if (this.getCallStreamMediaType() !== undefined) {
+      Row() {
+        if (this.buildAtTagText().length > 0) {
+          Text(`${this.buildAtTagText()} `)
+            .fontSize(14)
+            .fontColor(this.themeState.colors.textColorError)
+            .maxLines(1)
+        }
+        if (this.getUnreadCountPrefix().length > 0) {
+          Text(this.getUnreadCountPrefix())
+            .fontSize(14)
+            .fontColor(this.themeState.colors.textColorSummary)
+            .maxLines(1)
+        }
+        Image(this.getCallIconResource())
+          .width(12)
+          .height(12)
+          .objectFit(ImageFit.Contain)
+          .fillColor(this.themeState.colors.textColorSecondary)
+          .margin(this.languageState.getLayoutDirection() === LayoutDirection.RTL ? { left: 4 } : { right: 4 })
+        Text() {
+          ForEach(EmojiDataManager.parseEmojiText(this.getCallAbstractText()), (segment: EmojiTextSegment, index: number) => {
             if (segment.type === 'text') {
               Span(segment.content)
             } else if (segment.type === 'emoji' && segment.imageFile) {
@@ -454,7 +495,7 @@ struct ConversationListRow {
                 .objectFit(ImageFit.Contain)
                 .verticalAlign(ImageSpanAlignment.CENTER)
             }
-          }, (segment: EmojiTextSegment, index: number) => `${segment.type}_${index}_${segment.content}`)
+          }, (segment: EmojiTextSegment, index: number) => `call_${segment.type}_${index}_${segment.content}`)
         }
         .fontSize(14)
         .fontColor(this.themeState.colors.textColorSummary)
@@ -463,6 +504,34 @@ struct ConversationListRow {
         .layoutWeight(1)
         .direction(this.languageState.getLayoutDirection() === LayoutDirection.RTL ? Direction.Rtl : Direction.Ltr)
       }
+      .layoutWeight(1)
+      .alignItems(VerticalAlign.Center)
+      .direction(this.languageState.getLayoutDirection() === LayoutDirection.RTL ? Direction.Rtl : Direction.Ltr)
+    } else if (typeof this.getDisplaySubTitle() === 'string') {
+      Text() {
+        if (this.buildAtTagText().length > 0) {
+          Span(this.buildAtTagText())
+            .fontColor(this.themeState.colors.textColorError)
+          Span(' ')
+        }
+        ForEach(EmojiDataManager.parseEmojiText(this.getDisplaySubTitle() as string), (segment: EmojiTextSegment, index: number) => {
+          if (segment.type === 'text') {
+            Span(segment.content)
+          } else if (segment.type === 'emoji' && segment.imageFile) {
+            ImageSpan(EmojiDataManager.getEmojiImageResource(segment.imageFile))
+              .width(16)
+              .height(16)
+              .objectFit(ImageFit.Contain)
+              .verticalAlign(ImageSpanAlignment.CENTER)
+          }
+        }, (segment: EmojiTextSegment, index: number) => `${segment.type}_${index}_${segment.content}`)
+      }
+      .fontSize(14)
+      .fontColor(this.themeState.colors.textColorSummary)
+      .maxLines(1)
+      .textOverflow({ overflow: TextOverflow.Ellipsis })
+      .layoutWeight(1)
+      .direction(this.languageState.getLayoutDirection() === LayoutDirection.RTL ? Direction.Rtl : Direction.Ltr)
     } else {
       Text() {
         if (this.buildAtTagText().length > 0) {

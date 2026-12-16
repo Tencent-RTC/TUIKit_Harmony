@@ -1,57 +1,18 @@
 {
   "string": [
-    {
-      "name": "action_copy",
-      "value": "Copy"
-    },
-    {
-      "name": "action_forward",
-      "value": "Forward"
-    },
-    {
-      "name": "action_multi_select",
-      "value": "Multi Select"
-    },
-    {
-      "name": "action_quote",
-      "value": "Quote"
-    },
-    {
-      "name": "action_more",
-      "value": "More"
-    },
-    {
-      "name": "action_reply",
-      "value": "Reply"
-    },
-    {
-      "name": "action_translate",
-      "value": "Translate"
-    },
-    {
-      "name": "messagelist_translate_failed",
-      "value": "Translation failed"
-    },
-    {
-      "name": "action_hide",
-      "value": "Hide"
-    },
-    {
-      "name": "action_recall",
-      "value": "Recall"
-    },
-    {
-      "name": "action_delete",
-      "value": "Delete"
-    },
-    {
-      "name": "action_detail",
-      "value": "Detail"
-    },
-    {
-      "name": "action_back",
-      "value": "Back"
-    },
+    { "name": "action_copy", "value": "Copy" },
+    { "name": "action_forward", "value": "Forward" },
+    { "name": "action_multi_select", "value": "Multi Select" },
+    { "name": "action_quote", "value": "Quote" },
+    { "name": "action_more", "value": "More" },
+    { "name": "action_reply", "value": "Reply" },
+    { "name": "action_translate", "value": "Translate" },
+    { "name": "messagelist_translate_failed", "value": "Translation failed" },
+    { "name": "action_hide", "value": "Hide" },
+    { "name": "action_recall", "value": "Recall" },
+    { "name": "action_delete", "value": "Delete" },
+    { "name": "action_detail", "value": "Detail" },
+    { "name": "action_back", "value": "Back" },
     { "name": "read_receipt_detail_title", "value": "Read Receipt" },
     { "name": "read_receipt_read_by", "value": "Read by" },
     { "name": "read_receipt_delivered_to", "value": "Delivered to" },
@@ -110,9 +71,11 @@
     { "name": "forward_violation_message_tip", "value": "Violation messages cannot be forwarded" },
     { "name": "merged_message_title", "value": "Chat History" },
     { "name": "merged_message_hint", "value": "Chat History" },
-    { "name": "messagelist_reaction_tap_to_delete", "value": "Tap to delete" },
     { "name": "messagelist_reaction_added", "value": "Reaction added" },
     { "name": "messagelist_reaction_removed", "value": "Reaction removed" },
+    { "name": "messagelist_reaction_failed", "value": "Failed to add reaction" },
+    { "name": "messagelist_reaction_count_limit", "value": "This message has reached the reaction limit" },
+    { "name": "messagelist_reaction_user_count_limit", "value": "This reaction has reached the user limit" },
     { "name": "action_convert_to_text", "value": "Convert to Text" },
     { "name": "action_listen_from_here", "value": "Listen" },
     { "name": "message_list_chatbot_forward_not_supported", "value": "Messages cannot be forwarded to an AI chat." },
@@ -132,6 +95,7 @@
     { "name": "messagelist_floating_back_to_latest", "value": "Back to latest" },
     { "name": "messagelist_floating_back_to_quote", "value": "Back to quoted message" },
     { "name": "message_list_quote_deleted", "value": "Original message deleted" },
+    { "name": "message_list_quote_not_found", "value": "Quoted content unavailable" },
     { "name": "message_list_quote_revoked", "value": "Original message recalled" },
     { "name": "message_list_message_type_image", "value": "[Image]" },
     { "name": "message_list_message_type_video", "value": "[Video]" },
@@ -141,6 +105,16 @@
     { "name": "message_list_message_type_custom", "value": "[Custom Message]" },
     { "name": "message_list_message_type_merged", "value": "[Chat History]" },
     { "name": "message_list_unsupported_message", "value": "[Unsupported Message]" },
-    { "name": "custom_message_view_details", "value": "View Details" }
+    { "name": "custom_message_view_details", "value": "View Details" },
+    { "name": "message_list_join_group_call", "value": "Join" },
+    { "name": "message_list_join_group_call_users", "value": "%d people are in a call" },
+    { "name": "message_list_quote_original_unreachable", "value": "Unable to locate the original message" },
+    { "name": "message_list_violation_message", "value": "[Violation message]" },
+    { "name": "messagelist_reaction_tap_to_delete", "value": "Tap to delete" },
+    { "name": "message_list_reaction_count_limit", "value": "This message has reached the reaction limit" },
+    { "name": "voice_message_undo_translate", "value": "Undo Translate" },
+    { "name": "voice_message_switch_language", "value": "Switch Language" },
+    { "name": "voice_message_read_aloud", "value": "Read Aloud" },
+    { "name": "voice_message_stop", "value": "Stop" }
   ]
 }

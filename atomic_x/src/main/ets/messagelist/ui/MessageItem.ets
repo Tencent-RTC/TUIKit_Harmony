@@ -1,5 +1,5 @@
-import { ImmersiveMode, LevelMode } from '@kit.ArkUI';
-import { MessageInfo, MessageType, MessageListStore, MessageStatus, TextMessagePayload, AudioMessagePayload, CustomMessagePayload } from '@tencentcloud/atomicxcore';
+import { AnimatorResult, ImmersiveMode, LevelMode } from '@kit.ArkUI';
+import { MessageInfo, MessageType, MessageListStore, MessageStatus, MessageReaction, TextMessagePayload, AudioMessagePayload, CustomMessagePayload } from '@tencentcloud/atomicxcore';
 import { MessageInputStore, SendMessagePayload, SendMessageOption } from '@tencentcloud/atomicxcore';
 import { MessageActionStore, MediaQuality } from '@tencentcloud/atomicxcore';
 import { ConversationType } from '@tencentcloud/atomicxcore';
@@ -23,8 +23,7 @@ import { CustomMessageView, parseCustomMessage } from '../cells/CustomMessageVie
 import { CustomMessageRendererRegistry } from '../config/CustomMessageRendererRegistry';
 import clipboard from '@ohos.pasteboard';
 import { MessageListStyleProtocol, ChatMessageListConfig } from '../config/MessageListConfig';
-import { MessageReactionBar } from './MessageReactionBar';
-import { ReactionDetailSheet } from './ReactionDetailSheet';
+import { MessageReactionBar, resolveAddReactionFailureMessage } from './MessageReactionBar';
 import { AsrDisplayManager } from '../utils/AsrDisplayManager';
 import { TranslationDisplayManager } from '../utils/TranslationDisplayManager';
 import { AuxiliaryTextPopupMenu, AuxiliaryTextMenuItemConfig } from './AuxiliaryTextPopupMenu';
@@ -45,6 +44,34 @@ import { MessageItemDisplayPolicy } from '../adapter/MessageItemDisplayPolicy';
 import { MessageBubbleBackgroundFactory } from '../adapter/MessageBubbleBackgroundFactory';
 import { MessageResendPayloadFactory } from '../adapter/MessageResendPayloadFactory';
 import { MessageListTimeGroupingPolicy } from '../viewmodel/MessageListTimeGroupingPolicy';
+import {
+  HIGHLIGHT_CUSTOM_CARD_CORNER_RADIUS_VP,
+  HIGHLIGHT_MEDIA_CORNER_RADIUS_VP,
+  HIGHLIGHT_TOTAL_DURATION_MS,
+  HIGHLIGHT_TOTAL_SEGMENTS,
+  MessageHighlightListener,
+  MessageHighlightManager,
+  computeHighlightFlashOpacity,
+  resolveBubbleHighlightSpec
+} from './MessageHighlightController';
+
+class MessageItemHighlightListener implements MessageHighlightListener {
+  private readonly onRequested: (messageID: string, token: number) => void;
+  private readonly onCleared: () => void;
+
+  constructor(onRequested: (messageID: string, token: number) => void, onCleared: () => void) {
+    this.onRequested = onRequested;
+    this.onCleared = onCleared;
+  }
+
+  onHighlightRequested(messageID: string, token: number): void {
+    this.onRequested(messageID, token);
+  }
+
+  onHighlightCleared(): void {
+    this.onCleared();
+  }
+}
 
 /**
  * Display mode for MessageItem
@@ -58,6 +85,9 @@ const BUBBLE_TAIL_WIDTH: number = 5.7;
 const BUBBLE_TAIL_HEIGHT: number = 11;
 const BUBBLE_TAIL_OFFSET_Y: number = 12.5;
 const BUBBLE_TAIL_INSET: number = 1;
+const COMPACT_ACTION_POPUP_TOP_CLEARANCE: number = 84;
+const COMPACT_ACTION_POPUP_GAP: number = 4;
+const HIGHLIGHT_WAIT_AREA_TIMEOUT_MS: number = 500;
 
 @Component
 struct BusinessCustomMessageView {
@@ -176,10 +206,14 @@ export struct MessageItem {
   @Watch('onInitialShowAvatarChanged')
   @Prop initialShowAvatar: boolean = true;
   @State showAvatar: boolean = true;
+  @Watch('onLegacyIsHighlightedChanged')
   @Prop isHighlighted: boolean = false;
+  highlightManager?: MessageHighlightManager = undefined;
   @Prop config?: MessageListStyleProtocol = undefined;
   @Prop isMultiSelectMode: boolean = false;
   @Prop displayMode: MessageDisplayMode = MessageDisplayMode.Normal;
+  @Prop messageListTop: number = 0;
+  private messageBubbleTop: number = 0;
   onLongPress?: (message: MessageInfo) => void;
   onUserClick?: (userID: string) => void;
   onUserLongPress?: (userID: string, nickname: string) => void;
@@ -192,10 +226,22 @@ export struct MessageItem {
   @ObjectLink messageListStore: MessageListStore;
   @State private shouldShowAvatarValue: boolean = true;
   @State private messageBubbleWidth: number = 0;
+  @State private messageBubbleHeight: number = 0;
+  @State private highlightOverlayColor: string = '#00000000';
+  @State private highlightOverlayOpacity: number = 0;
+  private highlightAnimator?: AnimatorResult = undefined;
+  private highlightStartTimer?: number = undefined;
+  private highlightPendingAreaTimer?: number = undefined;
+  private highlightGeneration: number = 0;
+  private pendingHighlightGeneration: number = 0;
+  private pendingHighlightMsgID: string = '';
+  private pendingHighlightToken?: number = undefined;
+  private registeredHighlightMessageID: string = '';
+  private highlightListener?: MessageHighlightListener = undefined;
+  private isDisposed: boolean = false;
   @State private inputStore?: MessageInputStore = undefined;
   @State private messageActionStore?: MessageActionStore = undefined;
   private resendDialogController?: CustomDialogController;
-  private reactionDetailController?: CustomDialogController;
   @State private effectiveConfig: MessageListStyleProtocol = new ChatMessageListConfig();
   // ASR menu popup state
   @State private showAsrMenu: boolean = false;
@@ -205,6 +251,7 @@ export struct MessageItem {
   @State private translationMenuMessage?: MessageInfo = undefined;
   // Classic action popup state (for popup style)
   @State private showClassicActionPopup: boolean = false;
+  @State private compactActionPopupPlacement: Placement = Placement.Bottom;
   // Custom actions for classic popup
   customActions?: ClassicCustomActionItem[] = [];
   // Classic popup action callbacks
@@ -219,9 +266,11 @@ export struct MessageItem {
   onQuote?: (message: MessageInfo) => void;
   onListenFromHere?: (message: MessageInfo) => void;
   onEmojiReaction?: (emoji: EmojiItem, message: MessageInfo) => void;
+  onReactionEmojiClick?: (reaction: MessageReaction, message: MessageInfo) => void;
   onExpandEmojiPicker?: (message: MessageInfo) => void;
 
   aboutToAppear() {
+    this.isDisposed = false;
     if (this.config) {
       this.effectiveConfig = this.config;
     }
@@ -239,6 +288,16 @@ export struct MessageItem {
       this.inputStore = MessageInputStore.create(conversationID);
       this.messageActionStore = MessageActionStore.create(this.message);
     }
+    this.registerHighlightListener();
+    if (this.isHighlighted) {
+      this.scheduleHighlightAnimation(undefined, true);
+    }
+  }
+
+  aboutToDisappear() {
+    this.isDisposed = true;
+    this.unregisterHighlightListener();
+    this.stopHighlightAnimation();
   }
 
   public refreshConfig(): void {
@@ -248,6 +307,195 @@ export struct MessageItem {
   private onInitialShowAvatarChanged(): void {
     this.showAvatar = this.initialShowAvatar;
     this.updateAvatarVisibility();
+  }
+
+  private onLegacyIsHighlightedChanged(): void {
+    if (this.isHighlighted) {
+      this.scheduleHighlightAnimation(undefined, false);
+    } else {
+      this.stopHighlightAnimation();
+    }
+  }
+
+  private registerHighlightListener(): void {
+    if (!this.highlightManager || !this.message?.msgID) {
+      return;
+    }
+    this.unregisterHighlightListener();
+    const msgID = this.message.msgID;
+    let isDuringRegistration = true;
+    const listener = new MessageItemHighlightListener(
+      (targetID: string, token: number): void => {
+        if (targetID !== this.message?.msgID) {
+          return;
+        }
+        this.scheduleHighlightAnimation(token, isDuringRegistration);
+      },
+      (): void => {
+        this.stopHighlightAnimation();
+      }
+    );
+    this.registeredHighlightMessageID = msgID;
+    this.highlightListener = listener;
+    this.highlightManager.register(msgID, listener);
+    isDuringRegistration = false;
+  }
+
+  private unregisterHighlightListener(): void {
+    if (this.highlightManager && this.highlightListener && this.registeredHighlightMessageID.length > 0) {
+      this.highlightManager.unregister(this.registeredHighlightMessageID, this.highlightListener);
+    }
+    this.registeredHighlightMessageID = '';
+    this.highlightListener = undefined;
+  }
+
+  private supportsHighlight(): boolean {
+    return !this.isCenteredStandaloneMessage();
+  }
+
+  private scheduleHighlightAnimation(token?: number, deferFrame: boolean = false): void {
+    if (this.isDisposed || !this.message?.msgID) {
+      return;
+    }
+    const msgID = this.message.msgID;
+    if (!this.supportsHighlight()) {
+      if (token !== undefined) {
+        this.highlightManager?.markConsumed(msgID, token);
+        this.highlightManager?.completeHighlight(msgID, token);
+      }
+      return;
+    }
+
+    this.stopHighlightAnimation();
+    if (token !== undefined) {
+      this.highlightManager?.markConsumed(msgID, token);
+    }
+    const generation = this.highlightGeneration;
+
+    if (deferFrame) {
+      this.highlightStartTimer = setTimeout(() => {
+        this.highlightStartTimer = undefined;
+        if (!this.isDisposed && this.highlightGeneration === generation) {
+          this.playHighlightFlash(generation, msgID, token);
+        }
+      }, 16);
+      return;
+    }
+    this.playHighlightFlash(generation, msgID, token);
+  }
+
+  private clearPendingHighlight(): void {
+    this.pendingHighlightGeneration = 0;
+    this.pendingHighlightMsgID = '';
+    this.pendingHighlightToken = undefined;
+    if (this.highlightPendingAreaTimer !== undefined) {
+      clearTimeout(this.highlightPendingAreaTimer);
+      this.highlightPendingAreaTimer = undefined;
+    }
+  }
+
+  private playHighlightFlash(generation: number, msgID: string, token?: number): void {
+    if (this.isDisposed || this.highlightGeneration !== generation) {
+      return;
+    }
+    if (this.messageBubbleWidth <= 0 || this.messageBubbleHeight <= 0) {
+      this.clearPendingHighlight();
+      this.pendingHighlightGeneration = generation;
+      this.pendingHighlightMsgID = msgID;
+      this.pendingHighlightToken = token;
+      this.highlightPendingAreaTimer = setTimeout(() => {
+        this.highlightPendingAreaTimer = undefined;
+        if (this.pendingHighlightGeneration !== generation) {
+          return;
+        }
+        this.pendingHighlightGeneration = 0;
+        this.pendingHighlightMsgID = '';
+        this.pendingHighlightToken = undefined;
+        if (!this.isDisposed && this.highlightGeneration === generation &&
+          this.messageBubbleWidth > 0 && this.messageBubbleHeight > 0) {
+          this.playHighlightFlash(generation, msgID, token);
+        } else if (token !== undefined) {
+          this.highlightManager?.completeHighlight(msgID, token);
+        }
+      }, HIGHLIGHT_WAIT_AREA_TIMEOUT_MS);
+      return;
+    }
+    const bubbleColor: ResourceColor = this.isMergedDisplay()
+      ? Color.Transparent
+      : this.getBubbleBackgroundColor();
+    const spec = resolveBubbleHighlightSpec(bubbleColor, this.themeState.colors.textColorWarning);
+    this.highlightOverlayColor = spec.color;
+    this.highlightOverlayOpacity = 0;
+
+    try {
+      const uiContext = this.getUIContext();
+      const animator = uiContext.createAnimator({
+        duration: HIGHLIGHT_TOTAL_DURATION_MS,
+        easing: 'linear',
+        delay: 0,
+        fill: 'none',
+        direction: 'normal',
+        iterations: 1,
+        begin: 0,
+        end: HIGHLIGHT_TOTAL_SEGMENTS
+      });
+      this.highlightAnimator = animator;
+      animator.onFrame = (phase: number): void => {
+        uiContext.runScopedTask(() => {
+          if (this.isDisposed || this.highlightGeneration !== generation || this.highlightAnimator !== animator) {
+            return;
+          }
+          this.highlightOverlayOpacity = computeHighlightFlashOpacity(phase, spec.maxAlpha);
+        });
+      };
+      animator.onFinish = (): void => {
+        uiContext.runScopedTask(() => {
+          if (this.highlightGeneration !== generation || this.highlightAnimator !== animator) {
+            return;
+          }
+          this.highlightAnimator = undefined;
+          this.highlightOverlayOpacity = 0;
+          if (token !== undefined) {
+            this.highlightManager?.completeHighlight(msgID, token);
+          }
+        });
+      };
+      animator.onCancel = (): void => {
+        uiContext.runScopedTask(() => {
+          if (this.highlightAnimator === animator) {
+            this.highlightAnimator = undefined;
+          }
+          if (this.highlightGeneration === generation) {
+            this.highlightOverlayOpacity = 0;
+          }
+        });
+      };
+      animator.play();
+    } catch (_error) {
+      this.highlightAnimator = undefined;
+      this.highlightOverlayOpacity = 0;
+      if (token !== undefined) {
+        this.highlightManager?.completeHighlight(msgID, token);
+      }
+    }
+  }
+
+  private stopHighlightAnimation(): void {
+    this.highlightGeneration++;
+    this.clearPendingHighlight();
+    if (this.highlightStartTimer !== undefined) {
+      clearTimeout(this.highlightStartTimer);
+      this.highlightStartTimer = undefined;
+    }
+    const animator = this.highlightAnimator;
+    this.highlightAnimator = undefined;
+    if (animator) {
+      try {
+        animator.cancel();
+      } catch (_error) {
+      }
+    }
+    this.highlightOverlayOpacity = 0;
   }
 
   private getConversationID(): string {
@@ -400,7 +648,7 @@ export struct MessageItem {
   }
 
   private shouldHideBubbleBackground(): boolean {
-    return MessageBubbleBackgroundFactory.shouldHideBubbleBackground(this.message);
+    return MessageBubbleBackgroundFactory.shouldHideBubbleBackground(this.message, this.isMergedDisplay());
   }
 
   /**
@@ -444,7 +692,10 @@ export struct MessageItem {
       return;
     }
     if (this.effectiveConfig.messageActionStyle === 'popup') {
-      // Show classic popup
+      if (this.usesBubbleActionPopup()) {
+        this.compactActionPopupPlacement = this.messageBubbleTop - this.messageListTop >=
+          COMPACT_ACTION_POPUP_TOP_CLEARANCE ? Placement.Top : Placement.Bottom;
+      }
       this.showClassicActionPopup = true;
     } else {
       // Default: call onLongPress callback
@@ -567,9 +818,8 @@ export struct MessageItem {
     }
   }
 
-  private shouldShowAudioSendingIndicator(): boolean {
+  private shouldShowSendingIndicator(): boolean {
     return this.getEffectiveIsSelf() &&
-      this.message.messageType === MessageType.AUDIO &&
       this.message.status === MessageStatus.SENDING;
   }
 
@@ -594,11 +844,55 @@ export struct MessageItem {
     return message.isSentBySelf ?? false;
   }
 
-  private updateMessageBubbleWidth(area: Area): void {
-    const width = Number(area.width);
+  private parseAreaDimension(value: Length): number {
+    if (typeof value === 'number') {
+      return value;
+    }
+    if (typeof value === 'string') {
+      return Number.parseFloat(value);
+    }
+    return Number.NaN;
+  }
+
+  private updateMessageBubbleArea(area: Area): void {
+    const width = this.parseAreaDimension(area.width);
+    const height = this.parseAreaDimension(area.height);
+    const top = this.parseAreaDimension(area.globalPosition.y ?? Number.NaN);
+    if (Number.isFinite(top)) {
+      this.messageBubbleTop = top;
+    }
     if (!Number.isNaN(width) && width > 0 && width !== this.messageBubbleWidth) {
       this.messageBubbleWidth = width;
     }
+    if (!Number.isNaN(height) && height > 0 && height !== this.messageBubbleHeight) {
+      this.messageBubbleHeight = height;
+    }
+    if (this.pendingHighlightGeneration > 0 &&
+      this.pendingHighlightGeneration === this.highlightGeneration &&
+      this.messageBubbleWidth > 0 && this.messageBubbleHeight > 0) {
+      const generation = this.pendingHighlightGeneration;
+      const msgID = this.pendingHighlightMsgID;
+      const token = this.pendingHighlightToken;
+      this.clearPendingHighlight();
+      this.playHighlightFlash(generation, msgID, token);
+    }
+  }
+
+  private getHiddenBubbleHighlightRadius(message: MessageInfo): number {
+    if (message.messageType === MessageType.CUSTOM) {
+      return HIGHLIGHT_CUSTOM_CARD_CORNER_RADIUS_VP;
+    }
+    return HIGHLIGHT_MEDIA_CORNER_RADIUS_VP;
+  }
+
+  private usesBubbleActionPopup(): boolean {
+    return this.effectiveConfig.isSupportReaction === false;
+  }
+
+  private isClassicActionPopupVisible(): boolean {
+    return this.showClassicActionPopup &&
+      this.effectiveConfig.messageActionStyle === 'popup' &&
+      this.message.status !== MessageStatus.REVOKED && this.message.status !== MessageStatus.VIOLATION;
   }
 
   private getActionPopupArrowOffset(): number {
@@ -624,94 +918,102 @@ export struct MessageItem {
       Text("")
         .width(0)
         .height(0)
-    } else if (MessageBubbleBackgroundFactory.shouldHideBubbleBackground(message)) {
+    } else if (MessageBubbleBackgroundFactory.shouldHideBubbleBackground(message, this.isMergedDisplay())) {
       Column() {
         GetMessageView(this.createRenderContext(message));
         this.TimeInBubbleView();
-        if (this.effectiveConfig.isSupportReaction && message.reactionList && message.reactionList.length > 0) {
-          MessageReactionBar({
-            reactionList: message.reactionList,
-            isSentBySelf: this.getMessageEffectiveIsSelf(message) && !this.isMergedDisplay(),
-            isMediaBubble: true,
-            onClickCallback: () => {
-              this.showReactionDetail();
-            }
-          })
-        }
       }
       .padding({ bottom: this.shouldShowTimeInBubble(message) ? 4 : 0 })
       .alignItems(this.getMessageEffectiveIsSelf(message) ? HorizontalAlign.End : HorizontalAlign.Start)
+      .clip(true)
+      .overlay(this.BubbleHighlightOverlay(this.getHiddenBubbleHighlightRadius(message)), { align: Alignment.TopStart })
       .onAreaChange((_old: Area, area: Area): void => {
-        this.updateMessageBubbleWidth(area);
+        this.updateMessageBubbleArea(area);
       })
     } else if (this.getMessageEffectiveIsSelf(message)) {
       Column() {
         Column() {
-          GetMessageView(this.createRenderContext(message));
-          this.TimeInBubbleView();
-        }
-        .borderRadius(this.getBubbleBorderRadiuses(true))
-        .backgroundColor(this.isMergedDisplay() ? Color.Transparent :
-          (this.isHighlighted ? 'rgba(0, 122, 255, 0.55)' : this.getBubbleBackgroundColor()))
-        .borderColor(this.getBubbleBorderColor())
-        .overlay(this.isMergedDisplay() ? undefined : this.BubbleTail(true),
-          { align: Alignment.TopEnd, offset: { x: BUBBLE_TAIL_WIDTH - BUBBLE_TAIL_INSET, y: BUBBLE_TAIL_OFFSET_Y } })
-        .padding({ bottom: this.shouldShowTimeInBubble(message) ? 4 : 0 })
-        .alignItems(HorizontalAlign.End)
-        .animation({
-          duration: 300,
-          curve: Curve.EaseInOut
-        })
-        .onAreaChange((_old: Area, area: Area): void => {
-          this.updateMessageBubbleWidth(area);
-        })
-
-        if (this.effectiveConfig.isSupportReaction && message.reactionList && message.reactionList.length > 0) {
-          MessageReactionBar({
-            reactionList: message.reactionList,
-            isSentBySelf: this.getMessageEffectiveIsSelf(message) && !this.isMergedDisplay(),
-            onClickCallback: () => {
-              this.showReactionDetail();
-            }
+          Column() {
+            GetMessageView(this.createRenderContext(message));
+            this.TimeInBubbleView();
+          }
+          .borderRadius(this.getBubbleBorderRadiuses(true))
+          .backgroundColor(this.getBubbleBackgroundColor())
+          .borderColor(this.getBubbleBorderColor())
+          .padding({ bottom: this.shouldShowTimeInBubble(message) ? 4 : 0 })
+          .alignItems(HorizontalAlign.End)
+          .clip(true)
+          .overlay(this.BubbleHighlightOverlay(this.getBubbleBorderRadiuses(true)), { align: Alignment.TopStart })
+          .onAreaChange((_old: Area, area: Area): void => {
+            this.updateMessageBubbleArea(area);
           })
         }
+        .overlay(this.isMergedDisplay() ? undefined : this.BubbleTail(true),
+          { align: Alignment.TopEnd, offset: { x: BUBBLE_TAIL_WIDTH - BUBBLE_TAIL_INSET, y: BUBBLE_TAIL_OFFSET_Y } })
       }
       .flexShrink(1)
       .alignItems(HorizontalAlign.End)
     } else {
       Column() {
         Column() {
-          GetMessageView(this.createRenderContext(message));
-          this.TimeInBubbleView();
-        }
-        .backgroundColor(this.isMergedDisplay() ? Color.Transparent :
-          (this.isHighlighted ? 'rgba(0, 122, 255, 0.55)' : this.getBubbleBackgroundColor()))
-        .borderRadius(this.getBubbleBorderRadiuses(false))
-        .overlay(this.isMergedDisplay() ? undefined : this.BubbleTail(false),
-          { align: Alignment.TopStart, offset: { x: -(BUBBLE_TAIL_WIDTH - BUBBLE_TAIL_INSET), y: BUBBLE_TAIL_OFFSET_Y } })
-        .padding({ bottom: this.shouldShowTimeInBubble(message) ? 4 : 0 })
-        .alignItems(HorizontalAlign.Start)
-        .animation({
-          duration: 300,
-          curve: Curve.EaseInOut
-        })
-        .onAreaChange((_old: Area, area: Area): void => {
-          this.updateMessageBubbleWidth(area);
-        })
-
-        if (this.effectiveConfig.isSupportReaction && message.reactionList && message.reactionList.length > 0) {
-          MessageReactionBar({
-            reactionList: message.reactionList,
-            isSentBySelf: this.getMessageEffectiveIsSelf(message) && !this.isMergedDisplay(),
-            onClickCallback: () => {
-              this.showReactionDetail();
-            }
+          Column() {
+            GetMessageView(this.createRenderContext(message));
+            this.TimeInBubbleView();
+          }
+          .backgroundColor(this.getBubbleBackgroundColor())
+          .borderRadius(this.getBubbleBorderRadiuses(false))
+          .padding({ bottom: this.shouldShowTimeInBubble(message) ? 4 : 0 })
+          .alignItems(HorizontalAlign.Start)
+          .clip(true)
+          .overlay(this.BubbleHighlightOverlay(this.getBubbleBorderRadiuses(false)), { align: Alignment.TopStart })
+          .onAreaChange((_old: Area, area: Area): void => {
+            this.updateMessageBubbleArea(area);
           })
         }
+        .overlay(this.isMergedDisplay() ? undefined : this.BubbleTail(false),
+          { align: Alignment.TopStart, offset: { x: -(BUBBLE_TAIL_WIDTH - BUBBLE_TAIL_INSET), y: BUBBLE_TAIL_OFFSET_Y } })
       }
       .flexShrink(1)
       .alignItems(HorizontalAlign.Start)
     }
+  }
+
+  @Builder
+  private BubbleWithActionPopup() {
+    // Anchor to the message, not its full-width row. ArkUI centers the arrow by default.
+    Column() {
+      this.MessageBubble(this.message)
+    }
+    .flexShrink(1)
+    .bindPopup(this.isClassicActionPopupVisible(), {
+      builder: this.ClassicActionPopupBuilder,
+      placement: this.compactActionPopupPlacement,
+      targetSpace: COMPACT_ACTION_POPUP_GAP,
+      enableArrow: true,
+      mask: false,
+      radius: 8,
+      popupColor: CLASSIC_POPUP_BACKGROUND,
+      backgroundBlurStyle: BlurStyle.NONE,
+      shadow: { radius: 8, color: '#33000000', offsetX: 0, offsetY: 2 },
+      onStateChange: (event) => {
+        if (!event.isVisible) {
+          this.showClassicActionPopup = false;
+        }
+      }
+    })
+  }
+
+  @Builder
+  BubbleHighlightOverlay(borderRadius: Length | BorderRadiuses | LocalizedBorderRadiuses) {
+    Column()
+      .width(this.messageBubbleWidth)
+      .height(this.messageBubbleHeight)
+      .borderRadius(borderRadius)
+      .backgroundColor(this.highlightOverlayColor)
+      .opacity(this.highlightOverlayOpacity)
+      .visibility(this.highlightOverlayOpacity > 0 && this.messageBubbleWidth > 0 && this.messageBubbleHeight > 0
+        ? Visibility.Visible : Visibility.Hidden)
+      .hitTestBehavior(HitTestMode.None)
   }
 
   @Builder
@@ -720,9 +1022,8 @@ export struct MessageItem {
       .width(BUBBLE_TAIL_WIDTH)
       .height(BUBBLE_TAIL_HEIGHT)
       .commands(this.bubbleTailCommands(isSelf))
-      .fill(this.isHighlighted ? 'rgba(0, 122, 255, 0.55)' :
-        MessageBubbleBackgroundFactory.resolveBackgroundColor(this.message, isSelf, this.themeState.colors,
-          this.isMergedDisplay()))
+      .fill(MessageBubbleBackgroundFactory.resolveBackgroundColor(this.message, isSelf, this.themeState.colors,
+        this.isMergedDisplay()))
       .stroke(Color.Transparent)
   }
 
@@ -745,6 +1046,7 @@ export struct MessageItem {
               'msgID': message.quoteInfo!.msgID,
               'sequence': message.quoteInfo!.sequence,
               'timestamp': message.quoteInfo!.timestamp,
+              'quoteStatus': message.quoteInfo!.status,
               'returnMsgID': message.msgID
             });
           }
@@ -1252,10 +1554,27 @@ export struct MessageItem {
               if (!isLeftSide) {
                 this.RightSideStatusCluster()
               }
-              this.MessageBubble(this.message)
+              if (this.usesBubbleActionPopup()) {
+                this.BubbleWithActionPopup()
+              } else {
+                this.MessageBubble(this.message)
+              }
             }
             .alignItems(VerticalAlign.Bottom)
             .alignSelf(isLeftSide ? ItemAlign.Start : ItemAlign.End)
+
+            if (this.shouldShowReactionBar(this.message)) {
+              MessageReactionBar({
+                message: this.message,
+                reactionList: this.message.reactionList ?? [],
+                isSentBySelf: !isLeftSide,
+                isMediaBubble: MessageBubbleBackgroundFactory.shouldHideBubbleBackground(this.message, this.isMergedDisplay()),
+                isClickable: !this.isMultiSelectMode && !this.isMergedDisplay(),
+                onEmojiClick: (reaction: MessageReaction) => {
+                  this.handleReactionChipClick(reaction);
+                }
+              })
+            }
 
             this.QuoteBubble(this.message, isLeftSide)
 
@@ -1304,10 +1623,7 @@ export struct MessageItem {
             })
         )
         .bindPopup(
-          this.showClassicActionPopup &&
-          this.effectiveConfig.messageActionStyle === 'popup' &&
-          this.message.status !== MessageStatus.REVOKED &&
-          this.message.status !== MessageStatus.VIOLATION,
+          !this.usesBubbleActionPopup() && this.isClassicActionPopupVisible(),
           {
             builder: this.ClassicActionPopupBuilder,
             placement: this.getEffectiveIsSelf() ? Placement.TopRight : Placement.TopLeft,
@@ -1356,7 +1672,7 @@ export struct MessageItem {
 
   @Builder
   RightSideStatusCluster() {
-    if (this.shouldShowAudioSendingIndicator()) {
+    if (this.shouldShowSendingIndicator()) {
       LoadingProgress()
         .width(12)
         .height(12)
@@ -1468,37 +1784,48 @@ export struct MessageItem {
     return MessageResendPayloadFactory.buildOption(message);
   }
 
-  private showReactionDetail() {
-    if (!this.message.reactionList || this.message.reactionList.length === 0) {
+  private shouldShowReactionBar(message: MessageInfo): boolean {
+    if (!this.effectiveConfig.isSupportReaction || !message.reactionList || message.reactionList.length === 0) {
+      return false;
+    }
+    if (!this.isMergedDisplay() && message.status !== MessageStatus.SEND_SUCCESS) {
+      return false;
+    }
+    if (message.messageType === MessageType.TIPS ||
+      (message.messageType === MessageType.CUSTOM && !isCallingC2C(message) &&
+        !isBusinessCustomMessage(message) && !isChatbotVisualMessage(message))) {
+      return false;
+    }
+    return message.reactionList.some((reaction) =>
+      (reaction.reactionID ?? '').trim().length > 0 && Math.floor(reaction.totalUserCount ?? 0) > 0
+    );
+  }
+
+  private handleReactionChipClick(reaction: MessageReaction): void {
+    if (this.isMultiSelectMode || this.isMergedDisplay()) {
       return;
     }
-
-    if (this.displayMode === MessageDisplayMode.Merged) {
-      console.info('[MessageItem] Reaction click ignored in merged message detail view');
+    if (this.onReactionEmojiClick) {
+      this.onReactionEmojiClick(reaction, this.message);
       return;
     }
-
-    const currentUserID = LoginStore.shared().state.loginUserInfo?.userID ?? '';
-
-    this.reactionDetailController = new CustomDialogController({
-      builder: ReactionDetailSheet({
-        reactionList: this.message.reactionList,
-        currentUserID: currentUserID,
-        onFetchUsers: (reactionID: string) => {
-          if (this.messageActionStore) {
-            this.messageActionStore.loadReactionUsers(reactionID, 50);
-          }
-        },
-        onRemoveReaction: (reactionID: string) => {
-          if (this.messageActionStore) {
-            this.messageActionStore.removeReaction(reactionID);
-          }
-        }
-      }),
-      alignment: DialogAlignment.Bottom,
-      customStyle: true
-    });
-
-    this.reactionDetailController.open();
+    const emoji = EmojiDataManager.getEmojiByName(reaction.reactionID);
+    if (emoji && this.onEmojiReaction) {
+      this.onEmojiReaction(emoji, this.message);
+      return;
+    }
+    if (!this.messageActionStore) {
+      this.messageActionStore = MessageActionStore.create(this.message);
+    }
+    if (reaction.reactedByMyself ?? false) {
+      this.messageActionStore.removeReaction(reaction.reactionID);
+    } else {
+      const addCompletion = new CompletionHandlerAdapter(() => {
+      }, (code: number, desc: string) => {
+        console.error('[MessageItem] Failed to add reaction:', code, desc);
+        Toast.warning(resolveAddReactionFailureMessage(code), this.getUIContext());
+      });
+      this.messageActionStore.addReaction(reaction.reactionID, addCompletion);
+    }
   }
 }

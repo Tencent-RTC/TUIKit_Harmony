@@ -10,7 +10,7 @@ import { Configuration, LengthMetrics, ImmersiveMode, LevelMode } from '@kit.Ark
 import { Want, common } from '@kit.AbilityKit';
 import { ThemeMode } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
 import { AvatarSelector } from '@tencentcloud/atomicx/src/main/ets/chatsetting/Index';
-import { TIMPushInterfaces } from '../push/TIMPushInterfaces';
+import { TIMPushInterfaces, clearPendingOfflinePush } from '../push/TIMPushInterfaces';
 
 // Brand-colored (WeChat green) entry icons follow the custom primary color.
 const BRAND_TINTED_SETTING_ICONS: string[] = ['settings_palette.svg', 'settings_read.svg', 'settings_voice.svg'];
@@ -284,6 +284,7 @@ export struct SettingsPage {
     let mmkv = MMKV.defaultMMKV();
     mmkv.removeValueForKey(DemoConstants.AUTO_LOGIN);
     mmkv.removeValueForKey(DemoConstants.LOGIN_USER_SIG);
+    clearPendingOfflinePush();
     TIMPushInterfaces.unRegisterPush();
     router.clear();
     router.replaceUrl({ url: "pages/LoginPage" });
@@ -343,7 +344,8 @@ struct SelfInfoView {
             .fontColor(this.themeState.colors.textColorSecondary)
             .fontSize(14)
 
-          Text(this.loginUserInfo?.selfSignature)
+          Text(this.loginUserInfo?.selfSignature ||
+            TextUtils.getResourceString($r('app.string.no_self_signature')))
             .fontColor(this.themeState.colors.textColorSecondary)
             .fontSize(14)
             .maxLines(1)
@@ -363,7 +365,7 @@ struct SelfInfoView {
     }
     .width('100%')
     .padding({ top: 44, bottom: 24, left: 16, right: 16 })
-    .alignItems(VerticalAlign.Top)
+    .alignItems(VerticalAlign.Center)
     .backgroundColor(this.themeState.colors.bgColorOperate)
     .margin({ bottom: 8 })
     .onClick(() => {
@@ -442,12 +444,11 @@ struct SettingItemView {
     if (!this.friendRequestDialogController) {
       this.friendRequestDialogController = new CustomDialogController({
         builder: ActionSheet({
-          title: $r('app.string.friend_request_title'),
           controller: this.friendRequestDialogController,
           options: [
             { text: $r('app.string.friend_request_allow_any'), value: AllowType.ALLOW_ANY },
-            { text: $r('app.string.friend_request_need_confirm'), value: AllowType.NEED_CONFIRM },
-            { text: $r('app.string.friend_request_deny_any'), value: AllowType.DENY_ANY }
+            { text: $r('app.string.friend_request_deny_any'), value: AllowType.DENY_ANY },
+            { text: $r('app.string.friend_request_need_confirm'), value: AllowType.NEED_CONFIRM }
           ],
           cancelText: $r('app.string.cancel'),
           onActionSelected: (item: ActionItem) => {
@@ -483,17 +484,27 @@ struct SettingItemView {
     this.navPathStack?.pushPathByName('languageList', params, true);
   }
 
-  private openTranslateLanguageList() {
+  private translateLanguageDialogController?: CustomDialogController;
+
+  private openTranslateLanguageDialog() {
     this.updateTranslateLanguageSelection();
-    const params: LanguageListRouteParams = {
-      title: $r('app.string.translate_target_language_setting'),
-      items: this.translateLanguageModels.map((model: TranslateLanguageModel): LanguageListItem =>
-      new LanguageListItem(model.languageCode, model.languageName, model.selected)),
-      onSelect: (id: string) => {
-        this.updateTranslateLanguage(id);
-      }
-    };
-    this.navPathStack?.pushPathByName('languageList', params, true);
+    this.translateLanguageDialogController = new CustomDialogController({
+      builder: ActionSheet({
+        controller: this.translateLanguageDialogController,
+        options: this.translateLanguageModels.map((model: TranslateLanguageModel): ActionItem => {
+          return { text: model.languageName, value: model.languageCode, isSelected: model.selected };
+        }),
+        cancelText: $r('app.string.cancel'),
+        onActionSelected: (item: ActionItem) => {
+          this.updateTranslateLanguage(item.value as string);
+        }
+      }),
+      autoCancel: true,
+      alignment: DialogAlignment.Bottom,
+      customStyle: true,
+      maskColor: 'rgba(0, 0, 0, 0.6)'
+    });
+    this.translateLanguageDialogController.open();
   }
 
   aboutToAppear() {
@@ -626,25 +637,27 @@ struct SettingItemView {
             this.friendRequestVisible = true;
           })
 
-        SettingItem({
-          icon: 'settings_translate.svg',
-          text: $r("app.string.translate_target_language_setting"),
-          status: this.currentTranslateLanguageText
-        })
-          .onClick(() => {
-            this.openTranslateLanguageList();
-          })
-
         SettingSwitchItem({
           icon: 'settings_read.svg',
           text: $r("app.string.setting_message_read_receipt"),
+          description: this.enableReadReceipt ?
+            $r('app.string.MeMessageReadStatusOpenDesc') : $r('app.string.MeMessageReadStatusCloseDesc'),
           isOn: this.enableReadReceipt,
-          showDivider: false,
           onToggle: (isOn: boolean) => {
             this.enableReadReceipt = isOn;
             AppBuilderConfig.getInstance().setEnableReadReceipt(isOn);
           }
         })
+
+        SettingItem({
+          icon: 'settings_translate.svg',
+          text: $r("app.string.translate_target_language_setting"),
+          status: this.currentTranslateLanguageText,
+          showDivider: false
+        })
+          .onClick(() => {
+            this.openTranslateLanguageDialog();
+          })
       }
       .width('100%')
       .backgroundColor(this.themeState.colors.bgColorOperate)
@@ -872,6 +885,7 @@ struct SettingItemView {
 struct SettingSwitchItem {
   icon: string = '';
   text: string | Resource = "";
+  description?: string | Resource = undefined;
   @Prop isOn: boolean = false;
   showDivider: boolean = true;
   onToggle?: (isOn: boolean) => void;
@@ -911,6 +925,14 @@ struct SettingSwitchItem {
       }
       .width('100%')
       .height(50)
+
+      if (this.description) {
+        Text(this.description)
+          .fontSize(13)
+          .fontColor(this.themeState.colors.textColorTertiary)
+          .padding({ left: 52, right: 16, bottom: 12 })
+          .width('100%')
+      }
 
       if (this.showDivider) {
         Divider()

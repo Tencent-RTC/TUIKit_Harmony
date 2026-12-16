@@ -6,7 +6,7 @@ import router from '@ohos.router';
 import HttpManager from '../network/HttpManager';
 import DemoConstants from '../utils/DemoConstants';
 import { DemoUrls, openUrl } from '../utils/UrlOpener';
-import { TIMPushInterfaces } from '../push/TIMPushInterfaces';
+import { TIMPushInterfaces, clearPendingOfflinePush } from '../push/TIMPushInterfaces';
 
 @Component
 struct AboutRow {
@@ -183,6 +183,7 @@ export struct CancelAccountPage {
           .finally(() => {
             mmkv.removeValueForKey(DemoConstants.AUTO_LOGIN);
             mmkv.removeValueForKey(DemoConstants.LOGIN_TOKEN);
+            clearPendingOfflinePush();
             TIMPushInterfaces.unRegisterPush();
             router.replaceUrl({ url: 'pages/LoginPage' });
           });

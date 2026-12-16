@@ -51,6 +51,7 @@ export interface MessageListConfigProtocol {
   isShowUnsupportMessage?: boolean;
   horizontalPadding?:number;
   avatarSpacing?:number;
+  expandTextBubbleWithoutAvatar?: boolean;
   enableReadReceipt?: boolean;
   messageActionStyle?: MessageActionStyle;
   messageExclusionMatchers?: MessageMatcher[];
@@ -100,6 +101,7 @@ export class ChatMessageListConfig implements MessageListStyleProtocol {
   private userIsShowUnsupportMessage?: boolean;
   private userHorizontalPadding?: number;
   private userAvatarSpacing?: number;
+  private userExpandTextBubbleWithoutAvatar: boolean = false;
   private userEnableReadReceipt?: boolean;
   private userMessageActionStyle?: MessageActionStyle;
   
@@ -132,6 +134,7 @@ export class ChatMessageListConfig implements MessageListStyleProtocol {
       this.userIsShowUnsupportMessage = config.isShowUnsupportMessage;
       this.userHorizontalPadding = config.horizontalPadding;
       this.userAvatarSpacing = config.avatarSpacing;
+      this.userExpandTextBubbleWithoutAvatar = config.expandTextBubbleWithoutAvatar ?? false;
       this.userEnableReadReceipt = config.enableReadReceipt;
       this.userMessageActionStyle = config.messageActionStyle;
       this.userIsSupportCopy = config.isSupportCopy;
@@ -199,7 +202,7 @@ export class ChatMessageListConfig implements MessageListStyleProtocol {
   }
 
   get isShowLeftNickname(): boolean {
-    return this.userIsShowLeftNickname ?? false;
+    return this.userIsShowLeftNickname ?? true;
   }
 
   get isShowRightAvatar(): boolean {
@@ -268,6 +271,10 @@ export class ChatMessageListConfig implements MessageListStyleProtocol {
 
   get avatarSpacing(): number {
     return this.userAvatarSpacing ?? 10.0;
+  }
+
+  get expandTextBubbleWithoutAvatar(): boolean {
+    return this.userExpandTextBubbleWithoutAvatar;
   }
 
   get enableReadReceipt(): boolean {

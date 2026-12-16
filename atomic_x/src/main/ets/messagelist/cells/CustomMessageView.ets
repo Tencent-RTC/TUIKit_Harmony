@@ -115,10 +115,10 @@ export struct CustomMessageViewContent {
     }
     .alignItems(HorizontalAlign.Start)
     .padding({
-      left: 8,
-      right: 8,
-      top: 8,
-      bottom: 6
+      left: 16,
+      right: 16,
+      top: 12,
+      bottom: 12
     })
   }
 
@@ -130,10 +130,10 @@ export struct CustomMessageViewContent {
         this.themeState.colors.textColorAntiPrimary :
         this.themeState.colors.textColorPrimary)
       .padding({
-        left: 8,
-        right: 8,
-        top: 8,
-        bottom: 8
+        left: 16,
+        right: 16,
+        top: 12,
+        bottom: 12
       })
   }
 

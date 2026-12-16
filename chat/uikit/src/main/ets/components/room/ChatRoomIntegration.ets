@@ -8,7 +8,7 @@ class ChatRoomMessageInputConfig extends ChatMessageInputConfig {
 
   constructor(config: MessageInputConfigProtocol, action: MessageInputCustomAction) {
     super(config)
-    this.actions = (config.customActions ?? []).concat([action])
+    this.actions = [action].concat(config.customActions ?? [])
   }
 
   get customActions(): MessageInputCustomAction[] {

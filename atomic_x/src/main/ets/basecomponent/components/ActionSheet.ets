@@ -50,6 +50,7 @@ export struct ActionSheet {
         }
 
         if (this.options.length > 0) {
+          Scroll() {
           Column() {
             ForEach(this.options, (option: ActionItem, index: number) => {
               Column() {
@@ -66,6 +67,11 @@ export struct ActionSheet {
           }
           .width('100%')
           .backgroundColor(this.themeState.colors.bgColorDialog)
+          }
+          .scrollable(ScrollDirection.Vertical)
+          .scrollBar(BarState.Auto)
+          .constraintSize({ maxHeight: 420 })
+          .width('100%')
         }
       }
       .width('100%')

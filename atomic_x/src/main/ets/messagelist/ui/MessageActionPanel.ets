@@ -442,12 +442,7 @@ export struct MessageActionDialog {
     if (!ChatbotMessageActionPolicy.isComplete(this.message)) {
       return actions;
     }
-    if (this.effectiveConfig.isSupportCopy) {
-      const actionConfig = this.getActionConfig(MessageAction.COPY);
-      if (actionConfig) {
-        actions.push(actionConfig);
-      }
-    }
+    // Aligned with Android/iOS: only Forward and Delete are offered for AI conversation messages.
     if (this.effectiveConfig.isSupportForward && this.message.status === MessageStatus.SEND_SUCCESS) {
       const actionConfig = this.getActionConfig(MessageAction.FORWARD);
       if (actionConfig) {

@@ -1,4 +1,4 @@
-import { MessageInfo, ImageMessagePayload, MessageListStore, MessageType, MessageListState } from '@tencentcloud/atomicxcore';
+import { MessageInfo, ImageMessagePayload, VideoMessagePayload, MessageListStore, MessageType, MessageListState } from '@tencentcloud/atomicxcore';
 import { MessageActionStore, MediaQuality } from '@tencentcloud/atomicxcore';
 import { ImageSizeUtil, ThemeState } from '../../basecomponent/Index';
 import { ImageSourceType, ImageElement, ImageViewerWidgetDialog } from '../../imageviewer/Index';
@@ -152,6 +152,32 @@ export struct ImageMessageViewContent {
           }
         }
         if (pushed && msgIdOut) {
+          msgIdOut.push(msg.msgID ?? '');
+        }
+      } else if (msg && msg.messageType === MessageType.VIDEO && msg.messagePayload) {
+        const body = msg.messagePayload as VideoMessagePayload;
+        const snapshotLocal = takeNonBlank(body.videoSnapshotPath);
+        const snapshotRemote = takeNonBlank(body.videoSnapshotURL);
+        const cover = snapshotLocal.length > 0 ? toLocalUri(snapshotLocal) : snapshotRemote;
+        if (cover.length === 0) {
+          continue;
+        }
+        imageElements.push({
+          data: cover,
+          type: snapshotLocal.length > 0 ? ImageSourceType.LOCAL : ImageSourceType.URL,
+          width: body.videoSnapshotWidth || 0,
+          height: body.videoSnapshotHeight || 0,
+          videoData: {
+            thumbnailPath: cover,
+            videoPath: takeNonBlank(body.videoPath) || takeNonBlank(body.videoURL),
+            width: body.videoSnapshotWidth,
+            height: body.videoSnapshotHeight,
+            duration: body.videoDuration,
+            messageInfo: msg,
+            messageListStore: this.messageListStore
+          }
+        });
+        if (msgIdOut) {
           msgIdOut.push(msg.msgID ?? '');
         }
       }

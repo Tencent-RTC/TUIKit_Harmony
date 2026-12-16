@@ -2,7 +2,7 @@
   "string": [
     { "name": "uikit_ai_page_title", "value": "AI 助手" },
     { "name": "uikit_ai_transfer_to_human", "value": "轉人工" },
-    { "name": "uikit_ai_select_agent", "value": "選擇助手" },
+    { "name": "uikit_ai_select_agent", "value": "選擇 AI 助手" },
     { "name": "uikit_ai_agents_empty", "value": "暫無可用助手" },
     { "name": "uikit_ai_call_button", "value": "語音通話" },
     { "name": "uikit_ai_call_handoff_waiting", "value": "正在排隊等待人工接入，請稍後再試" },

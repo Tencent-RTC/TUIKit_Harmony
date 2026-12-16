@@ -3,9 +3,14 @@ import { ChatRoomModule } from 'chatuikit';
 // Quick integration: https://cloud.tencent.com/document/product/269/108892
 
 import common from "@ohos.app.ability.common";
+import { Want } from '@kit.AbilityKit';
+import { notificationManager } from '@kit.NotificationKit';
+import { MMKV } from '@tencent/mmkv';
+import { LoginStatus, LoginStore } from '@tencentcloud/atomicxcore';
 import { TIMPushListener, TIMPushManager, TIMPushMessage, TIMPushResult } from '@tencentcloud/timpush';
 import { Log } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
 import { PushConfig } from '../signature/PushConfig';
+import DemoConstants from '../utils/DemoConstants';
 import { LoginSession } from '../utils/LoginSession';
 
 let pushListener: TIMPushListener = {
@@ -77,6 +82,14 @@ export class TIMPushInterfaces {
     TIMPushManager.getInstance().addPushListener(pushListener);
   }
 
+  static handleWant(want?: Want): void {
+    const rawExt = want?.parameters?.['ext'];
+    if (typeof rawExt === 'string' && rawExt.trim().length > 0) {
+      Log.i("TIMPush", `handleWant ext: ${rawExt}`);
+      handleNotificationClick(rawExt);
+    }
+  }
+
   static removePushListener() {
     TIMPushManager.getInstance().removePushListener(pushListener);
   }
@@ -97,25 +110,44 @@ export class TIMPushInterfaces {
   }
 }
 
+const SUPPORTED_PUSH_VERSION: number = 1;
+const REDIRECT_ACTION_CHAT: number = 1;
+const REDIRECT_ACTION_CALL: number = 2;
+const CHAT_TYPE_C2C: number = 1;
+const CHAT_TYPE_GROUP: number = 2;
+const DUPLICATE_CLICK_WINDOW_MS: number = 2000;
+
 /**
  * Push notification entity data structure
  * Corresponds to the "entity" field in the notification ext
  */
 export interface PushNotificationEntity {
-  action: number;
-  content: string;
-  sender: string;
-  nickname: string;
-  faceUrl: string;
-  chatType: number; // 1 = C2C (one-to-one chat), 2 = GROUP (group chat)
-  version: number;
+  action?: number | string;
+  content?: string;
+  sender?: string;
+  nickname?: string;
+  faceUrl?: string;
+  chatType?: number | string; // 1 = C2C (one-to-one chat), 2 = GROUP (group chat)
+  version?: number | string;
 }
 
 /**
  * Parsed push notification full data structure
  */
 export interface ParsedPushNotification {
-  entity: PushNotificationEntity;
+  entity?: PushNotificationEntity;
+}
+
+export enum OfflinePushTargetType {
+  CHAT = 'chat',
+  CALL = 'call'
+}
+
+export interface OfflinePushTarget {
+  type: OfflinePushTargetType;
+  conversationID?: string;
+  title?: string;
+  avatarUrl?: string;
 }
 
 /**
@@ -126,44 +158,93 @@ export interface ParsedPushNotification {
  */
 export type NotificationClickCallback = (conversationID: string, title: string, avatarUrl: string) => void;
 
-/**
- * Cached push navigation info (stored when callback is not yet registered during cold start)
- */
-interface PendingNavigation {
-  conversationID: string;
-  title: string;
-  avatarUrl: string;
+export interface NotificationClickCallbacks {
+  onChat: NotificationClickCallback;
+  onCall?: () => void;
 }
 
 /**
- * Notification click callback function
+ * Cached push navigation info (stored when callback is not yet registered during cold start)
  */
-let notificationClickCallback: NotificationClickCallback | null = null;
+interface PendingOfflinePush {
+  conversationID: string;
+  title: string;
+  avatarUrl: string;
+  targetUserID: string;
+}
 
-/**
- * Cached pending navigation (cold start scenario)
- */
-let pendingNavigation: PendingNavigation | null = null;
-
-/**
- * Fingerprint of the last handled notification data, used for deduplication to prevent duplicate SDK callbacks
- */
+let notificationClickCallbacks: NotificationClickCallbacks | null = null;
+let pendingOfflinePush: PendingOfflinePush | null = null;
 let lastHandledNotificationKey: string = '';
+let lastHandledNotificationTime: number = 0;
+
+function resolveStoredUserID(): string {
+  try {
+    return MMKV.defaultMMKV().decodeString(DemoConstants.LOGIN_USER_ID) ?? '';
+  } catch (error) {
+    Log.w("TIMPush", `Failed to read stored userID: ${error}`);
+    return '';
+  }
+}
+
+function resolveCurrentUserID(): string {
+  const loginUserID = LoginStore.shared().state.loginUserInfo?.userID ?? '';
+  if (loginUserID.length > 0) {
+    return loginUserID;
+  }
+  return resolveStoredUserID();
+}
+
+function cancelAllNotifications(): void {
+  try {
+    notificationManager.cancelAll().catch((error: Object) => {
+      Log.w("TIMPush", `cancelAll notifications failed: ${error}`);
+    });
+  } catch (error) {
+    Log.w("TIMPush", `cancelAll notifications threw: ${error}`);
+  }
+}
+
+function parseInteger(value: number | string | undefined | null): number | null {
+  if (typeof value === 'number') {
+    return Number.isInteger(value) ? value : null;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+      return null;
+    }
+    const parsed = Number(trimmed);
+    return Number.isInteger(parsed) ? parsed : null;
+  }
+  return null;
+}
 
 /**
- * Set the notification click callback for navigating to the chat page.
- * If there is cached cold-start navigation info, it will be consumed immediately.
- * @param callback Callback function
+ * Set the notification click callbacks for handling offline push navigation.
+ * If there is cached cold-start chat navigation info matching the logged-in account,
+ * it will be consumed immediately.
  */
-export function setNotificationClickCallback(callback: NotificationClickCallback): void {
-  notificationClickCallback = callback;
-  // Consume cached cold-start navigation info
-  if (pendingNavigation) {
-    const nav = pendingNavigation;
-    pendingNavigation = null; // Clear before invoking callback to avoid re-entry
-    Log.i("TIMPush", `Consuming pending navigation: ${nav.conversationID}`);
-    callback(nav.conversationID, nav.title, nav.avatarUrl);
+export function setNotificationClickCallback(callbacks: NotificationClickCallbacks): void {
+  notificationClickCallbacks = callbacks;
+  if (pendingOfflinePush) {
+    const push = pendingOfflinePush;
+    pendingOfflinePush = null;
+    const currentUserID = resolveCurrentUserID();
+    if (push.targetUserID.length === 0 || (currentUserID.length > 0 && push.targetUserID === currentUserID)) {
+      Log.i("TIMPush", `Consuming pending offline push: ${push.conversationID}`);
+      callbacks.onChat(push.conversationID, push.title, push.avatarUrl);
+    } else {
+      Log.w("TIMPush", `Discarding stale pending offline push for user=${push.targetUserID}, current=${currentUserID}`);
+    }
   }
+}
+
+/**
+ * Clear pending offline push cache without detaching listeners.
+ */
+export function clearPendingOfflinePush(): void {
+  pendingOfflinePush = null;
 }
 
 /**
@@ -172,33 +253,78 @@ export function setNotificationClickCallback(callback: NotificationClickCallback
  */
 export function clearNotificationClickCallback(): void {
   Log.i("TIMPush", "Clearing notification click callback and pending navigation");
-  notificationClickCallback = null;
-  pendingNavigation = null;
+  notificationClickCallbacks = null;
+  pendingOfflinePush = null;
   lastHandledNotificationKey = '';
+  lastHandledNotificationTime = 0;
 }
 
 /**
- * Parse the notification click JSON string data
- * @param jsonStr Push notification JSON string
- * @returns Parsed PushNotificationEntity or null
+ * Parse offline push ext JSON into a validated navigation target, aligned with Android OfflinePushExtInfo rules.
  */
-function parseNotificationEntity(jsonStr: string): PushNotificationEntity | null {
+export function parseOfflinePushTarget(ext: string): OfflinePushTarget | null {
   try {
-    if (!jsonStr) {
+    if (!ext || ext.trim().length === 0) {
       Log.w("TIMPush", "Notification data is empty");
       return null;
     }
 
-    const parsed = JSON.parse(jsonStr) as ParsedPushNotification;
-    if (!parsed || !parsed.entity) {
+    const parsed = JSON.parse(ext) as ParsedPushNotification;
+    if (!parsed || !parsed.entity || typeof parsed.entity !== 'object') {
       Log.w("TIMPush", "Invalid notification data structure");
       return null;
     }
 
     const entity = parsed.entity;
-    Log.i("TIMPush", `Parsed notification: chatType=${entity.chatType}, sender=${entity.sender}, nickname=${entity.nickname}`);
+    const version = (entity.version === undefined || entity.version === null)
+      ? SUPPORTED_PUSH_VERSION
+      : parseInteger(entity.version);
+    if (version !== SUPPORTED_PUSH_VERSION) {
+      Log.w("TIMPush", `Unsupported offline push version: ${entity.version}`);
+      return null;
+    }
 
-    return entity;
+    const action = (entity.action === undefined || entity.action === null)
+      ? REDIRECT_ACTION_CHAT
+      : parseInteger(entity.action);
+
+    if (action === REDIRECT_ACTION_CALL) {
+      return {
+        type: OfflinePushTargetType.CALL
+      };
+    }
+
+    if (action === REDIRECT_ACTION_CHAT) {
+      const sender = typeof entity.sender === 'string' ? entity.sender.trim() : '';
+      if (sender.length === 0) {
+        Log.w("TIMPush", "Chat notification missing sender");
+        return null;
+      }
+
+      const chatType = parseInteger(entity.chatType);
+      let conversationID: string = '';
+      if (chatType === CHAT_TYPE_C2C) {
+        conversationID = `c2c_${sender}`;
+      } else if (chatType === CHAT_TYPE_GROUP) {
+        conversationID = `group_${sender}`;
+      } else {
+        Log.w("TIMPush", `Unsupported chatType: ${entity.chatType}`);
+        return null;
+      }
+
+      const nickname = typeof entity.nickname === 'string' ? entity.nickname : '';
+      const faceUrl = typeof entity.faceUrl === 'string' ? entity.faceUrl : '';
+      Log.i("TIMPush", `Parsed chat notification: conversationID=${conversationID}, title=${nickname || sender}`);
+      return {
+        type: OfflinePushTargetType.CHAT,
+        conversationID: conversationID,
+        title: nickname.length > 0 ? nickname : sender,
+        avatarUrl: faceUrl
+      };
+    }
+
+    Log.w("TIMPush", `Unsupported offline push action: ${entity.action}`);
+    return null;
   } catch (error) {
     Log.e("TIMPush", `Failed to parse notification: ${error}`);
     return null;
@@ -206,51 +332,67 @@ function parseNotificationEntity(jsonStr: string): PushNotificationEntity | null
 }
 
 /**
- * Build conversation ID
- * @param chatType Chat type (1=C2C, 2=GROUP)
- * @param sender Sender ID
- * @returns Formatted conversation ID
- */
-function buildConversationID(chatType: number, sender: string): string {
-  // chatType: 1 = C2C (one-to-one chat), 2 = GROUP (group chat)
-  const prefix = chatType === 1 ? 'c2c_' : 'group_';
-  return `${prefix}${sender}`;
-}
-
-/**
- * Handle notification click event and trigger navigation.
- * If the callback is registered, navigates immediately; otherwise caches the navigation info for HomePage to consume.
- * Each notification is processed only once (deduplicated via notificationKey).
+ * Handle notification click event and dispatch navigation aligned with Android Application.handleOfflinePush.
  */
 function handleNotificationClick(data: string): void {
-  // Deduplication: do not process the same notification data twice
-  const notificationKey = data;
-  if (notificationKey === lastHandledNotificationKey) {
+  if (!data) {
+    Log.w("TIMPush", "Notification data is empty");
+    return;
+  }
+
+  const now = Date.now();
+  if (data === lastHandledNotificationKey && (now - lastHandledNotificationTime) < DUPLICATE_CLICK_WINDOW_MS) {
     Log.i("TIMPush", "Duplicate notification click ignored");
     return;
   }
-  lastHandledNotificationKey = notificationKey;
+  lastHandledNotificationKey = data;
+  lastHandledNotificationTime = now;
 
   if (ChatRoomModule.handleNotificationClick(data)) {
-    return;
-  }
-  const entity = parseNotificationEntity(data);
-  if (!entity) {
-    Log.w("TIMPush", "Cannot handle notification click: failed to parse entity");
+    pendingOfflinePush = null;
+    cancelAllNotifications();
     return;
   }
 
-  const conversationID = buildConversationID(entity.chatType, entity.sender);
-  const title = entity.nickname || entity.sender;
-  const avatarUrl = entity.faceUrl || '';
-
-  Log.i("TIMPush", `Navigating to chat: conversationID=${conversationID}, title=${title}`);
-
-  if (notificationClickCallback) {
-    notificationClickCallback(conversationID, title, avatarUrl);
-  } else {
-    // Cold start: callback not yet registered, cache navigation info
-    Log.i("TIMPush", "Callback not registered yet, caching pending navigation");
-    pendingNavigation = { conversationID, title, avatarUrl };
+  const target = parseOfflinePushTarget(data);
+  if (!target) {
+    Log.w("TIMPush", "Cannot handle notification click: unsupported or invalid payload");
+    return;
   }
+
+  cancelAllNotifications();
+
+  if (target.type === OfflinePushTargetType.CALL) {
+    pendingOfflinePush = null;
+    if (notificationClickCallbacks && LoginStore.shared().state.loginStatus !== LoginStatus.UNLOGIN) {
+      Log.i("TIMPush", "Call notification clicked, returning to home");
+      notificationClickCallbacks.onCall?.();
+    } else {
+      Log.i("TIMPush", "Call notification clicked before login ready, cleared pending push");
+    }
+    return;
+  }
+
+  const conversationID = target.conversationID ?? '';
+  const title = target.title ?? '';
+  const avatarUrl = target.avatarUrl ?? '';
+  if (conversationID.length === 0) {
+    return;
+  }
+
+  if (notificationClickCallbacks && LoginStore.shared().state.loginStatus !== LoginStatus.UNLOGIN) {
+    pendingOfflinePush = null;
+    Log.i("TIMPush", `Navigating to chat: conversationID=${conversationID}, title=${title}`);
+    notificationClickCallbacks.onChat(conversationID, title, avatarUrl);
+    return;
+  }
+
+  const targetUserID = resolveStoredUserID();
+  Log.i("TIMPush", `Callback not registered yet, caching pending offline push: ${conversationID}, user=${targetUserID}`);
+  pendingOfflinePush = {
+    conversationID: conversationID,
+    title: title,
+    avatarUrl: avatarUrl,
+    targetUserID: targetUserID
+  };
 }

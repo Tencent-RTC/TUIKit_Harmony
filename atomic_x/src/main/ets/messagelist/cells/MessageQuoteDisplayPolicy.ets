@@ -14,6 +14,7 @@ import {
 
 export interface MessageQuoteLabels {
   deleted: string;
+  notFound: string;
   revoked: string;
   image: string;
   video: string;
@@ -45,6 +46,14 @@ export class MessageQuoteDisplayPolicy {
   static resolve(quoteInfo: MessageQuoteInfo, labels: MessageQuoteLabels): MessageQuoteDisplayData {
     const senderName = MessageQuoteDisplayPolicy.resolveSenderName(quoteInfo);
     const payload = quoteInfo.messagePayload;
+    if (quoteInfo.status === MessageStatus.DELETED && !payload) {
+      return {
+        senderName: senderName,
+        contentText: labels.notFound,
+        isPartial: false,
+        isStatusText: true
+      };
+    }
     if (quoteInfo.status === MessageStatus.DELETED) {
       return {
         senderName: senderName,

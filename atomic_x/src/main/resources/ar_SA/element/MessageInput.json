@@ -155,6 +155,10 @@
     {
       "name": "voice_auto_stop_countdown",
       "value": "سيتوقف التسجيل بعد %s ث"
+    },
+    {
+      "name": "message_input_realtime_transcribing",
+      "value": "جارٍ الاستماع…"
     }
   ]
 }

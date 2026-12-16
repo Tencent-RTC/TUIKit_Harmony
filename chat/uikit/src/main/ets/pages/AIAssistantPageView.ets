@@ -1,7 +1,7 @@
 import { MessageInfo, MessageInputStore, TextSendMessagePayload } from '@tencentcloud/atomicxcore';
 import { ImmersiveMode, LevelMode } from '@kit.ArkUI';
 import { KeyboardAvoidMode as UIContextKeyboardAvoidMode } from '@ohos.arkui.UIContext';
-import { ThemeState, Toast, ActionSheet, ActionItem } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
+import { ThemeState, Toast } from '@tencentcloud/atomicx/src/main/ets/basecomponent/Index';
 import { CompletionHandlerAdapter } from '@tencentcloud/atomicx/src/main/ets/basecomponent/utils/CompletionHandlers';
 import { AtomicCallEventPublisher } from '@tencentcloud/atomicx/src/main/ets/common/AtomicCallEventPublisher';
 import {
@@ -44,7 +44,7 @@ export struct AIAssistantPageView {
   @State private showEmpty: boolean = false;
   @State private isMultiSelectMode: boolean = false;
   @State private selectedCount: number = 0;
-  @State private transferOverlayHeight: number = 0;
+  @State private showAgentPicker: boolean = false;
   private selectedAgent?: AIAssistantAgent;
   private multiSelectActions?: MultiSelectActions;
   private messageListConfig: ChatMessageListConfig = new ChatMessageListConfig();
@@ -56,7 +56,6 @@ export struct AIAssistantPageView {
   private isCheckingHandoffStatus: boolean = false;
   private callDialogController?: CustomDialogController;
   private previousKeyboardAvoidMode?: UIContextKeyboardAvoidMode;
-  private agentSheetController?: CustomDialogController;
 
   aboutToAppear(): void {
     this.attached = true;
@@ -74,8 +73,6 @@ export struct AIAssistantPageView {
     this.isCheckingHandoffStatus = false;
     this.callDialogController?.close();
     this.callDialogController = undefined;
-    this.agentSheetController?.close();
-    this.agentSheetController = undefined;
   }
 
   onPageVisible(): void {
@@ -154,9 +151,21 @@ export struct AIAssistantPageView {
         .height('100%')
         .justifyContent(FlexAlign.Center)
         .alignItems(VerticalAlign.Center)
+        .bindPopup(this.showAgentPicker, {
+          builder: this.AgentPickerBuilder,
+          placement: Placement.Bottom,
+          enableArrow: false,
+          radius: 12,
+          popupColor: this.themeState.colors.bgColorOperate,
+          onStateChange: (event) => {
+            if (!event.isVisible) {
+              this.showAgentPicker = false;
+            }
+          }
+        })
         .onClick(() => {
           if (this.agents.length > 1) {
-            this.openAgentSheet();
+            this.showAgentPicker = true;
           }
         })
 
@@ -184,31 +193,54 @@ export struct AIAssistantPageView {
     .backgroundColor(this.themeState.colors.bgColorTopBar)
   }
 
-  private openAgentSheet(): void {
-    this.agentSheetController?.close();
-    const options: ActionItem[] = this.agents.map((agent: AIAssistantAgent): ActionItem => {
-      const item: ActionItem = { text: agent.displayName, value: agent.id };
-      return item;
-    });
-    this.agentSheetController = new CustomDialogController({
-      builder: ActionSheet({
-        title: $r('app.string.uikit_ai_select_agent'),
-        options: options,
-        controller: this.agentSheetController,
-        cancelText: $r('app.string.cancel'),
-        onActionSelected: (item: ActionItem) => {
-          const target = this.agents.find((agent: AIAssistantAgent) => agent.id === item.value);
-          if (target) {
-            this.bindAgent(target, this.agents);
+  @Builder
+  AgentPickerBuilder() {
+    Column() {
+      Text($r('app.string.uikit_ai_select_agent'))
+        .fontSize(13)
+        .fontColor(this.themeState.colors.textColorSecondary)
+        .padding({ left: 16, right: 16, top: 12, bottom: 8 })
+        .width('100%')
+
+      ForEach(this.agents, (agent: AIAssistantAgent) => {
+        Row() {
+          Stack() {
+            Text(agent.displayName.length > 0 ? agent.displayName.substring(0, 1) : 'A')
+              .fontSize(14)
+              .fontColor(this.themeState.colors.textColorButton)
+          }
+          .width(28)
+          .height(28)
+          .borderRadius(14)
+          .backgroundColor(this.themeState.colors.buttonColorPrimaryDefault)
+
+          Text(agent.displayName)
+            .fontSize(15)
+            .fontColor(this.themeState.colors.textColorPrimary)
+            .layoutWeight(1)
+            .margin({ left: 12 })
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+          if (this.selectedAgent?.id === agent.id) {
+            Text('✓')
+              .fontSize(16)
+              .fontColor(this.themeState.colors.buttonColorPrimaryDefault)
           }
         }
-      }),
-      autoCancel: true,
-      alignment: DialogAlignment.Bottom,
-      customStyle: true,
-      maskColor: 'rgba(0, 0, 0, 0.6)'
-    });
-    this.agentSheetController.open();
+        .width('100%')
+        .height(48)
+        .padding({ left: 16, right: 16 })
+        .onClick(() => {
+          this.bindAgent(agent, this.agents);
+          this.showAgentPicker = false;
+        })
+      }, (agent: AIAssistantAgent) => agent.id)
+    }
+    .width(240)
+    .padding({ top: 4, bottom: 8 })
+    .backgroundColor(this.themeState.colors.bgColorOperate)
+    .borderRadius(12)
   }
 
   @Builder
@@ -218,7 +250,7 @@ export struct AIAssistantPageView {
         MessageList({
           conversationID: conversationID,
           config: this.messageListConfig,
-          bottomContentInset: this.isMultiSelectMode ? 0 : this.transferOverlayHeight,
+          bottomContentInset: 0,
           onMultiSelectModeChange: (isMultiSelectMode: boolean, selectedCount: number,
             actions?: MultiSelectActions) => {
             this.isMultiSelectMode = isMultiSelectMode;
@@ -228,25 +260,6 @@ export struct AIAssistantPageView {
         })
           .width('100%')
           .height('100%')
-
-        if (!this.isMultiSelectMode) {
-          Text($r('app.string.uikit_ai_transfer_to_human'))
-            .fontSize(14)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .textAlign(TextAlign.Center)
-            .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-            .borderRadius(16)
-            .borderWidth(1)
-            .borderColor(this.themeState.colors.strokeColorPrimary)
-            .backgroundColor(this.themeState.colors.bgColorOperate)
-            .margin({ left: 12, bottom: 8 })
-            .onAreaChange((_oldValue: Area, newValue: Area) => {
-              this.transferOverlayHeight = Number(newValue.height) + 8;
-            })
-            .onClick(() => {
-              this.sendTransferToHuman();
-            })
-        }
       }
       .width('100%')
       .layoutWeight(1)
@@ -336,7 +349,19 @@ export struct AIAssistantPageView {
       }
       this.messageListConfig = new ChatMessageListConfig({
         isShowLeftAvatar: false,
-        isShowRightAvatar: false
+        isShowRightAvatar: false,
+        expandTextBubbleWithoutAvatar: true,
+        // Aligned with Android/iOS: the AI conversation menu only offers Forward and Delete.
+        // Disable the other long-press capabilities at the conversation level (chatbot protocol
+        // markers are absent on plain text replies from the AI assistant demo).
+        isSupportCopy: false,
+        isSupportQuote: false,
+        isSupportMultiSelect: false,
+        isSupportRecall: false,
+        isSupportReaction: false,
+        isSupportConvertToText: false,
+        isSupportTranslate: false,
+        isSupportListenFromHere: false
       })
         .addMessageExclusion((message: MessageInfo): boolean => AIAssistantControlMessages.isControlMessage(message))
         .setEnableChatbotReplyPlaceholder(false)
@@ -490,22 +515,6 @@ export struct AIAssistantPageView {
   private sendQuickQuestion(conversationID: string, question: string): void {
     MessageInputStore.create(conversationID).sendMessage(
       new TextSendMessagePayload(question),
-      undefined,
-      new CompletionHandlerAdapter(() => {
-        this.usageReporter.onMessageSent();
-      }, () => {
-        Toast.info($r('app.string.uikit_ai_call_send_failed'), this.getUIContext());
-      })
-    );
-  }
-
-  private sendTransferToHuman(): void {
-    const conversationID = this.boundConversationID;
-    if (conversationID.length === 0) {
-      return;
-    }
-    MessageInputStore.create(conversationID).sendMessage(
-      new TextSendMessagePayload(AIConstants.TRANSFER_TO_HUMAN_TEXT),
       undefined,
       new CompletionHandlerAdapter(() => {
         this.usageReporter.onMessageSent();

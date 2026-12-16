@@ -1,57 +1,18 @@
 {
   "string": [
-    {
-      "name": "action_copy",
-      "value": "复制"
-    },
-    {
-      "name": "action_forward",
-      "value": "转发"
-    },
-    {
-      "name": "action_multi_select",
-      "value": "多选"
-    },
-    {
-      "name": "action_quote",
-      "value": "引用"
-    },
-    {
-      "name": "action_more",
-      "value": "更多"
-    },
-    {
-      "name": "action_reply",
-      "value": "回复"
-    },
-    {
-      "name": "action_translate",
-      "value": "翻译"
-    },
-    {
-      "name": "messagelist_translate_failed",
-      "value": "翻译失败"
-    },
-    {
-      "name": "action_hide",
-      "value": "隐藏"
-    },
-    {
-      "name": "action_recall",
-      "value": "撤回"
-    },
-    {
-      "name": "action_delete",
-      "value": "删除"
-    },
-    {
-      "name": "action_detail",
-      "value": "详情"
-    },
-    {
-      "name": "action_back",
-      "value": "返回"
-    },
+    { "name": "action_copy", "value": "复制" },
+    { "name": "action_forward", "value": "转发" },
+    { "name": "action_multi_select", "value": "多选" },
+    { "name": "action_quote", "value": "引用" },
+    { "name": "action_more", "value": "更多" },
+    { "name": "action_reply", "value": "回复" },
+    { "name": "action_translate", "value": "翻译" },
+    { "name": "messagelist_translate_failed", "value": "翻译失败" },
+    { "name": "action_hide", "value": "隐藏" },
+    { "name": "action_recall", "value": "撤回" },
+    { "name": "action_delete", "value": "删除" },
+    { "name": "action_detail", "value": "详情" },
+    { "name": "action_back", "value": "返回" },
     { "name": "read_receipt_detail_title", "value": "已读回执" },
     { "name": "read_receipt_read_by", "value": "已读" },
     { "name": "read_receipt_delivered_to", "value": "未读" },
@@ -110,9 +71,11 @@
     { "name": "forward_violation_message_tip", "value": "安全打击消息不支持转发" },
     { "name": "merged_message_title", "value": "聊天记录" },
     { "name": "merged_message_hint", "value": "聊天记录" },
-    { "name": "messagelist_reaction_tap_to_delete", "value": "点击删除" },
     { "name": "messagelist_reaction_added", "value": "表情已添加" },
     { "name": "messagelist_reaction_removed", "value": "表情已移除" },
+    { "name": "messagelist_reaction_failed", "value": "添加表情回应失败" },
+    { "name": "messagelist_reaction_count_limit", "value": "该消息的表情回应数量已达上限" },
+    { "name": "messagelist_reaction_user_count_limit", "value": "该表情的回应人数已达上限" },
     { "name": "action_convert_to_text", "value": "转文字" },
     { "name": "action_listen_from_here", "value": "从当前听" },
     { "name": "message_list_chatbot_forward_not_supported", "value": "不能转发消息到 AI 聊天" },
@@ -133,6 +96,7 @@
     { "name": "messagelist_floating_back_to_quote", "value": "回到引用位置" },
     { "name": "messagelist_violation_warning", "value": "涉及敏感内容" },
     { "name": "message_list_quote_deleted", "value": "原消息已被删除" },
+    { "name": "message_list_quote_not_found", "value": "无法找到引用内容" },
     { "name": "message_list_quote_revoked", "value": "原消息已被撤回" },
     { "name": "message_list_message_type_image", "value": "[图片]" },
     { "name": "message_list_message_type_video", "value": "[视频]" },
@@ -142,6 +106,16 @@
     { "name": "message_list_message_type_custom", "value": "[自定义消息]" },
     { "name": "message_list_message_type_merged", "value": "[聊天记录]" },
     { "name": "message_list_unsupported_message", "value": "[未支持消息]" },
-    { "name": "custom_message_view_details", "value": "查看详情" }
+    { "name": "custom_message_view_details", "value": "查看详情" },
+    { "name": "message_list_join_group_call", "value": "加入" },
+    { "name": "message_list_join_group_call_users", "value": "%d 人正在通话中" },
+    { "name": "message_list_quote_original_unreachable", "value": "无法定位到原消息" },
+    { "name": "message_list_violation_message", "value": "[违规消息]" },
+    { "name": "messagelist_reaction_tap_to_delete", "value": "点击删除" },
+    { "name": "message_list_reaction_count_limit", "value": "该消息的表情回应数量已达上限" },
+    { "name": "voice_message_undo_translate", "value": "取消翻译" },
+    { "name": "voice_message_switch_language", "value": "切换语言" },
+    { "name": "voice_message_read_aloud", "value": "朗读" },
+    { "name": "voice_message_stop", "value": "停止" }
   ]
 }

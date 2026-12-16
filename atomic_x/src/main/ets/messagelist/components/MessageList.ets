@@ -1,5 +1,5 @@
 import { LoginStore } from '@tencentcloud/atomicxcore';
-import { MessageListStore, MessageInfo, MessageType, MessageLoadDirection, MessageEvent, OnReceiveNewMessage, OnMessageReactionUpdated, OnMessageRevoked, OnMessageDeleted, MessageStatus, MessageListState, MessageForwardType, ForwardMessageOption, MergedForwardInfo, TextMessagePayload, AudioMessagePayload, CustomMessagePayload, TipsMessagePayload, OfflinePushInfo } from '@tencentcloud/atomicxcore';
+import { MessageListStore, MessageInfo, MessageType, MessageLoadDirection, MessageEvent, OnReceiveNewMessage, OnMessageReactionUpdated, OnMessageRevoked, OnMessageDeleted, MessageStatus, MessageReaction, MessageListState, MessageForwardType, ForwardMessageOption, MergedForwardInfo, TextMessagePayload, AudioMessagePayload, CustomMessagePayload, TipsMessagePayload, OfflinePushInfo } from '@tencentcloud/atomicxcore';
 import { V2TIMAdvancedMsgListener, V2TIMManager, V2TIMMessage } from '@tencentcloud/imsdk';
 import { ChatbotConversationPolicy } from '../../chatbot/ChatbotConversationPolicy';
 import { ChatbotMessageProtocol, ChatbotMessageSource } from '../../chatbot/ChatbotMessageProtocol';
@@ -8,8 +8,10 @@ import { ConversationListStore, ConversationListState, ConversationInfo, Convers
 import { MessageInputStore, TextSendMessagePayload, SendMessageOption } from '@tencentcloud/atomicxcore';
 import { AlertDialog, AppBuilderConfig, ThemeState, TextUtils, ActionItem, Toast, EventBus, TUIEventBus, TUIObserver, NotifyParams } from '../../basecomponent/Index';
 import { MessageItem } from '../ui/MessageItem';
+import { MessageHighlightManager } from '../ui/MessageHighlightController';
 import { MessageActionDialog } from '../ui/MessageActionPanel';
 import { MessageQuoteEvent } from '../ui/MessageQuoteEvent';
+import { MessageQuoteLocatePolicy } from '../ui/MessageQuoteLocatePolicy';
 import emitter from '@ohos.events.emitter';
 import { MultiSelectBottomBar } from '../ui/MultiSelectBottomBar';
 import { ForwardTargetSelector, pushForwardTargetSelectorPage } from '../ui/ForwardTargetSelector';
@@ -17,6 +19,7 @@ import { ForwardTypeDialog } from '../ui/ForwardTypeDialog';
 import { MessageReadReceiptDetailPage, pushMessageReadReceiptDetailPage } from '../ui/MessageReadReceiptDetailPage';
 import { MessageCheckBox } from '../ui/MessageCheckBox';
 import { ReactionEmojiPickerSheet } from '../ui/ReactionEmojiPickerSheet';
+import { resolveAddReactionFailureMessage } from '../ui/MessageReactionBar';
 import { EmojiItem } from '../../emojipicker/data/EmojiData';
 import { TextMessageView } from '../cells/TextMessageView';
 import { MessageAlignment } from '../../basecomponent/utils/AppBuilderHelper';
@@ -62,6 +65,7 @@ import { MessageListTranslateCoordinator, MessageListTranslateHost } from '../vi
 import { MessageListChatbotCoordinator, MessageListChatbotHost } from '../viewmodel/MessageListChatbotCoordinator';
 import { MessageListAsrCoordinator, MessageListAsrHost } from '../viewmodel/MessageListAsrCoordinator';
 import { MessageForwardFlow, MessageForwardFlowHost } from '../viewmodel/MessageForwardCoordinator';
+import { MessageListJoinCallBanner } from '../ui/MessageListJoinCallBanner';
 
 function isGroupCallingMessage(message: MessageInfo): boolean {
   const callingProvider = new CallingMessageDataProvider(message);
@@ -280,7 +284,7 @@ export struct MessageList {
   emojiPickerController: CustomDialogController | null = null;
   conversationID: string = '';
   locateMessage?: MessageInfo = undefined;
-  @State highlightedMessageID: string = '';
+  private highlightManager: MessageHighlightManager = new MessageHighlightManager();
   scroller: Scroller = new Scroller();
   onMessageLongPress?: (message: MessageInfo) => void;
   onUserClick?: (userID: string) => void;
@@ -297,6 +301,9 @@ export struct MessageList {
   private floatingEntryStateController: MessageListFloatingEntryStateController = new MessageListFloatingEntryStateController();
   @State private effectiveConfig: MessageListStyleProtocol = new ChatMessageListConfig();
   @State private floatingEntry?: MessageListFloatingEntry = undefined;
+  @State private joinCallBannerTopInset: number = 0;
+  @State private messageListTop: number = 0;
+  @State private joinCallBannerRefreshSignal: number = 0;
   @State private chatBackgroundImageUri: string | null = null;
   private listenController: ListenFromHereController = new ListenFromHereController();
   @State private listenState: ListenPlaybackState = { isActive: false, isLoading: false, currentText: '' };
@@ -338,6 +345,7 @@ export struct MessageList {
       this.streamScrollBarTimer = undefined;
     }
     this.locateCoordinator.cancelPendingTimers();
+    this.highlightManager.clear();
     this.stopInitialLatestAnchor();
     this.cancelDebouncedUnreadClear();
     this.detachChatbotController();
@@ -440,7 +448,11 @@ export struct MessageList {
       (): Scroller => this.scroller,
       (): MessageInfoDataSource => this.messageDataSource,
       (messageID: string): void => {
-        this.highlightedMessageID = messageID;
+        if (messageID.length > 0) {
+          this.highlightManager.triggerHighlight(messageID);
+        } else {
+          this.highlightManager.clear();
+        }
       },
       (cursor: MessageInfo): void => {
         this.locateMessage = cursor;
@@ -511,6 +523,7 @@ export struct MessageList {
     this.stickToBottom = true;
     this.pagingController.reset();
     this.locateCoordinator.reset();
+    this.highlightManager.clear();
     this.stopInitialLatestAnchor();
     this.floatingEntryStateController.reset();
     this.floatingEntry = undefined;
@@ -898,9 +911,10 @@ export struct MessageList {
         MessageItem({
           message: message,
           initialShowAvatar: this.shouldShowAvatar(message, index),
-          isHighlighted: this.highlightedMessageID === message.msgID,
+          highlightManager: this.highlightManager,
           config: this.effectiveConfig,
           isMultiSelectMode: this.isMultiSelectMode,
+          messageListTop: this.messageListTop,
           onLongPress: (message: MessageInfo) => {
             if (!this.isMultiSelectMode) {
               this.showMessageActionDialog(message);
@@ -982,6 +996,9 @@ export struct MessageList {
           onEmojiReaction: (emoji: EmojiItem, msg: MessageInfo) => {
             this.handleEmojiReaction(emoji, msg);
           },
+          onReactionEmojiClick: (reaction: MessageReaction, msg: MessageInfo) => {
+            this.toggleMessageReaction(reaction.reactionID, msg);
+          },
           onExpandEmojiPicker: (msg: MessageInfo) => {
             this.selectedMessage = msg;
             this.showFullEmojiPicker();
@@ -1053,7 +1070,7 @@ export struct MessageList {
   }
 
   build() {
-    Stack() {
+    Stack({ alignContent: Alignment.Top }) {
       if (this.chatBackgroundImageUri) {
         Image(this.chatBackgroundImageUri)
           .width('100%')
@@ -1066,6 +1083,14 @@ export struct MessageList {
       }
       .width('100%')
       .height('100%');
+
+      MessageListJoinCallBanner({
+        conversationID: this.conversationID,
+        refreshSignal: this.joinCallBannerRefreshSignal,
+        onCollapsedHeightChanged: (height: number): void => {
+          this.joinCallBannerTopInset = height;
+        }
+      })
 
       if (this.messageListState) {
         MessageListStateWatcher({
@@ -1129,7 +1154,7 @@ export struct MessageList {
           }
           .width('100%')
           .justifyContent(FlexAlign.Center)
-          .padding({ top: 8, bottom: 8 })
+          .padding({ top: 8 + this.joinCallBannerTopInset, bottom: 8 })
         }
 
         List({
@@ -1156,6 +1181,7 @@ export struct MessageList {
           }, (message: MessageInfo, index: number) => this.getMessageKey(message, index))
         }
         .padding({
+          top: (this.isLoadingMore && this.loadingDirection === MessageLoadDirection.OLDER) ? 0 : this.joinCallBannerTopInset,
           left: this.effectiveConfig.horizontalPadding,
           right: this.effectiveConfig.horizontalPadding,
           bottom: this.bottomContentInset
@@ -1167,6 +1193,10 @@ export struct MessageList {
           this.anchorToInitialLatestMessage();
         })
         .onAreaChange((_old: Area, area: Area): void => {
+          const top = Number(area.globalPosition.y);
+          if (Number.isFinite(top)) {
+            this.messageListTop = top;
+          }
           if (Number(area.height) > 0) {
             this.anchorToInitialLatestMessage();
             if (this.stickToBottom && !this.userScrolling) {
@@ -1250,7 +1280,7 @@ export struct MessageList {
           EventBus.getInstance().post('onBlankAreaClick', scrollEventData);
         })
         .onScrollStop(() => {
-
+          this.locateCoordinator.onScrollStopped();
           setTimeout(() => {
             this.userScrolling = false;
             console.info('[MessageList] User scroll stopped');
@@ -1302,7 +1332,7 @@ export struct MessageList {
         .width('100%')
         .alignItems(HorizontalAlign.Center)
         .justifyContent(FlexAlign.Start)
-        .padding({ top: 12 })
+        .padding({ top: 12 + this.joinCallBannerTopInset })
         .hitTestBehavior(HitTestMode.Transparent)
       }
     }
@@ -1369,6 +1399,11 @@ export struct MessageList {
     if (!data) {
       return;
     }
+    const quoteStatus = data['quoteStatus'] as MessageStatus | undefined;
+    if (MessageQuoteLocatePolicy.isOriginalMessageUnreachable(quoteStatus)) {
+      Toast.info($r('app.string.message_list_quote_original_unreachable'), this.getUIContext());
+      return;
+    }
     const msgID = data['msgID'] as string | undefined;
     const sequence = data['sequence'] as number | undefined;
     const timestamp = data['timestamp'] as number | undefined;
@@ -1413,6 +1448,7 @@ export struct MessageList {
       this.pagingController.clearLoadingAroundTargetMessage('store not ready');
       return;
     }
+    this.stickToBottom = false;
     this.locateCoordinator.locateToMessage(messageID, shouldHighlight);
   }
 
@@ -1540,6 +1576,9 @@ export struct MessageList {
     if (event instanceof OnReceiveNewMessage) {
       if (TypingMessageProtocol.isTypingMessage(event.message)) {
         return;
+      }
+      if (event.message && event.message.messageType === MessageType.CUSTOM && isGroupCallingMessage(event.message)) {
+        this.joinCallBannerRefreshSignal++;
       }
       if (AppStorage.get<string>('ActiveConversationID') === this.conversationID) {
         this.scheduleDebouncedUnreadClear();
@@ -1841,9 +1880,20 @@ export struct MessageList {
    * Handle emoji reaction on a message
    */
   private handleEmojiReaction(emoji: EmojiItem, message: MessageInfo) {
-    const messageActionStore = MessageActionStore.create(message);
-    const reactionID = emoji.name;
-    const existingReaction = message.reactionList?.find(r => r.reactionID === reactionID);
+    this.toggleMessageReaction(emoji.name, message);
+  }
+
+  private toggleMessageReaction(reactionID: string, message: MessageInfo) {
+    if (!reactionID || reactionID.trim().length === 0) {
+      return;
+    }
+    const latestMessage = this.messageListStore?.state.messageList.find(
+      (item: MessageInfo) => item.msgID === message.msgID
+    ) ?? message;
+    const messageActionStore = MessageActionStore.create(latestMessage);
+    const existingReaction = latestMessage.reactionList?.find(
+      (r: MessageReaction) => r.reactionID === reactionID
+    );
 
     const refreshAfterReaction = () => {
       this.refreshDataSource();
@@ -1853,7 +1903,6 @@ export struct MessageList {
     };
 
     if (existingReaction && (existingReaction.reactedByMyself ?? false)) {
-      // Remove reaction if already reacted
       const removeCompletion = new CompletionHandlerAdapter(() => {
         refreshAfterReaction();
       }, (code: number, desc: string) => {
@@ -1861,11 +1910,11 @@ export struct MessageList {
       });
       messageActionStore.removeReaction(reactionID, removeCompletion);
     } else {
-      // Add reaction
       const addCompletion = new CompletionHandlerAdapter(() => {
         refreshAfterReaction();
       }, (code: number, desc: string) => {
         console.error('[MessageList] Failed to add reaction:', code, desc);
+        Toast.warning(resolveAddReactionFailureMessage(code), this.getUIContext());
       });
       messageActionStore.addReaction(reactionID, addCompletion);
     }

@@ -60,7 +60,7 @@ export struct MessageInputMoreDialog {
           this.dismissedRedDotIds = this.dismissedRedDotIds.concat([item.id]);
         }
         item.action();
-        this.controller?.close();
+        // Aligned with Android MoreActionsPanelView: tapping an action keeps the more panel open.
       })
     }
   }

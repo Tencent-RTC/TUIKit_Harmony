@@ -11,6 +11,8 @@ const GROUP_CONVERSATION_PREFIX: string = 'group_';
 const PUSH_DESCRIPTION_MAX_LENGTH: number = 50;
 
 interface BusinessInfo {
+  version: number;
+  action: number;
   content: string;
   sender: string;
   nickname: string;
@@ -36,7 +38,7 @@ export class MessageOfflinePushInfoFactory {
   static create(conversationID: string, conversationTitle?: string): OfflinePushInfo {
     const loginUserInfo = LoginStore.shared().state.loginUserInfo;
     const selfUserId = loginUserInfo?.userID ?? '';
-    const selfName = loginUserInfo?.nickname ?? selfUserId;
+    const selfName = loginUserInfo?.nickname || selfUserId;
 
     const isGroup = conversationID.startsWith(GROUP_CONVERSATION_PREFIX);
     const groupId = isGroup ? conversationID.substring(GROUP_CONVERSATION_PREFIX.length) : '';
@@ -109,6 +111,8 @@ export class MessageOfflinePushInfoFactory {
   private static createExtJson(isGroup: boolean, description: string, senderId: string,
     senderNickName: string, faceUrl?: string): string {
     const businessInfo: BusinessInfo = {
+      version: 1,
+      action: 1,
       content: description,
       sender: senderId,
       nickname: senderNickName,

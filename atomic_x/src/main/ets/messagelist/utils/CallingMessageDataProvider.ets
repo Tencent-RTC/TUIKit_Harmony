@@ -87,6 +87,18 @@ export class CallingMessageDataProvider {
     return this._excludeFromHistory;
   }
 
+  get caller(): string {
+    return this._callerId;
+  }
+
+  get inviteeList(): string[] {
+    return this._inviteeList.slice();
+  }
+
+  get isCaller(): boolean {
+    return this._participantRole === CallParticipantRole.caller;
+  }
+
   constructor(messageInfo: MessageInfo) {
     this.messageInfo = messageInfo;
     this._isExcludedFromLastMessage = messageInfo.rawMessage?.isExcludedFromLastMessage ?? false;
@@ -110,9 +122,19 @@ export class CallingMessageDataProvider {
 
       this._actionType = this.toNumber(outerData['actionType']);
       this._groupID = (outerData['groupID'] as string) ?? '';
-      const inviteeList = outerData['inviteeList'] as string[];
-      if (inviteeList) {
-        this._inviteeList = inviteeList;
+      const rawInviteeList: Object | undefined = outerData['inviteeList'];
+      if (Array.isArray(rawInviteeList)) {
+        const invitees: string[] = [];
+        for (let i = 0; i < rawInviteeList.length; i++) {
+          const item: Object = rawInviteeList[i];
+          if (typeof item === 'string') {
+            const trimmed = item.trim();
+            if (trimmed.length > 0) {
+              invitees.push(trimmed);
+            }
+          }
+        }
+        this._inviteeList = invitees;
       }
 
       const innerDataStr = outerData['data'] as string;
@@ -250,10 +272,10 @@ export class CallingMessageDataProvider {
       return;
     }
 
-    const data = this._jsonData?.['data'] as Record<string, Object>;
+    const data = this._jsonData?.['data'] as Record<string, Object> | undefined;
     if (data) {
-      const inviter = data['inviter'] as string;
-      if (inviter) {
+      const inviter: Object | undefined = data['inviter'];
+      if (typeof inviter === 'string' && inviter.length > 0) {
         this._callerId = inviter;
       }
     }
@@ -265,7 +287,7 @@ export class CallingMessageDataProvider {
 
   private setParticipantRole(): void {
     const loginUserId = LoginStore.shared().state.loginUserInfo?.userID;
-    this._participantRole = this._callerId === loginUserId
+    this._participantRole = (loginUserId !== undefined && loginUserId.length > 0 && this._callerId === loginUserId)
       ? CallParticipantRole.caller
       : CallParticipantRole.callee;
   }
@@ -299,7 +321,7 @@ export class CallingMessageDataProvider {
       } else if (this._protocolType === CallProtocolType.hangup) {
         const callEnd = this.toNumber(this._jsonData?.['call_end']);
         const time = this.getShowTime(callEnd);
-        this._content = `${time} ${this.getStr(ctx, $r('app.string.call_stop_tip'))}`;
+        this._content = `${this.getStr(ctx, $r('app.string.call_stop_tip'))} ${time}`;
       } else if (this._protocolType === CallProtocolType.timeout) {
         this._content = this.getStr(ctx, isCaller ? $r('app.string.call_timeout_caller') : $r('app.string.call_timeout_callee'));
       } else if (this._protocolType === CallProtocolType.lineBusy) {

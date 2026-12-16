@@ -316,12 +316,35 @@ struct ChatMeetingCard {
           .margin({ left: CARD_PADDING, top: 32 })
           .width(this.cardWidth - CARD_PADDING * 2)
 
-        Row({ space: CARD_AVATAR_GAP }) {
+        Row() {
           Scroll() {
             Row({ space: CARD_AVATAR_GAP }) {
               ForEach(this.people(), (person: ChatMeetingPerson) => {
                 this.AvatarBuilder(person)
               }, (person: ChatMeetingPerson) => person.id)
+              if (this.canInvite()) {
+                Stack({ alignContent: Alignment.Center }) {
+                  Column()
+                    .width(18)
+                    .height(1.4)
+                    .backgroundColor(this.themeState.colors.textColorLinkDisabled)
+                  Column()
+                    .width(1.4)
+                    .height(18)
+                    .backgroundColor(this.themeState.colors.textColorLinkDisabled)
+                }
+                .width(CARD_AVATAR_SIZE)
+                .height(CARD_AVATAR_SIZE)
+                .borderRadius(4)
+                .backgroundColor(this.themeState.colors.bgColorEntryCard)
+                .accessibilityText($r('app.string.demo_meeting_invite'))
+                .onClick(() => {
+                  const message = this.message()
+                  if (message !== undefined) {
+                    ChatMeetingCoordinator.invite(message)
+                  }
+                })
+              }
             }
           }
           .scrollable(ScrollDirection.Horizontal)
@@ -329,30 +352,6 @@ struct ChatMeetingCard {
           .align(Alignment.Start)
           .layoutWeight(1)
           .height(CARD_AVATAR_SIZE)
-
-          if (this.canInvite()) {
-            Stack({ alignContent: Alignment.Center }) {
-              Column()
-                .width(18)
-                .height(1.4)
-                .backgroundColor(this.themeState.colors.textColorLinkDisabled)
-              Column()
-                .width(1.4)
-                .height(18)
-                .backgroundColor(this.themeState.colors.textColorLinkDisabled)
-            }
-            .width(CARD_AVATAR_SIZE)
-            .height(CARD_AVATAR_SIZE)
-            .borderRadius(4)
-            .backgroundColor(this.themeState.colors.bgColorEntryCard)
-            .accessibilityText($r('app.string.demo_meeting_invite'))
-            .onClick(() => {
-              const message = this.message()
-              if (message !== undefined) {
-                ChatMeetingCoordinator.invite(message)
-              }
-            })
-          }
         }
         .alignItems(VerticalAlign.Center)
         .margin({ left: CARD_PADDING, right: CARD_PADDING, top: 64 })

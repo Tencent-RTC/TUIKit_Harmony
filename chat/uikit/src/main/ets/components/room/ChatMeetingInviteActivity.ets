@@ -69,6 +69,27 @@ struct ChatMeetingInviteView {
     return this.selected.some((item: ChatMeetingPerson): boolean => item.id === person.id)
   }
 
+  private selectablePeople(): ChatMeetingPerson[] {
+    return this.visiblePeople().filter((person: ChatMeetingPerson): boolean => !this.isLocked(person))
+  }
+
+  private allSelected(): boolean {
+    const selectable = this.selectablePeople()
+    return selectable.length > 0 &&
+      selectable.every((person: ChatMeetingPerson): boolean => this.isSelected(person))
+  }
+
+  private moreAvailable(): boolean {
+    return this.source === ChatMeetingInviteSource.GROUP ? this.hasMore : !this.contactsLoaded
+  }
+
+  private confirmLabel(): ResourceStr {
+    if (this.sending) {
+      return `${this.stringOf($r('app.string.demo_meeting_sending'))}(${this.selected.length})`
+    }
+    return $r('app.string.demo_meeting_confirm_selection_format', this.selected.length)
+  }
+
   private toggle(person: ChatMeetingPerson): void {
     if (this.sending || this.isLocked(person)) {
       return
@@ -114,7 +135,7 @@ struct ChatMeetingInviteView {
 
   private stringWith(resource: Resource, value: string): string {
     try {
-      return getContext(this).resourceManager.getStringSync(resource.id, value)
+      return getContext(this).resourceManager.getStringSync(resource.id).replace(/%[ds]/, value)
     } catch (error) {
       return ''
     }
@@ -299,18 +320,21 @@ struct ChatMeetingInviteView {
             .layoutWeight(1)
             .textAlign(TextAlign.Center)
 
-          Text($r('app.string.demo_meeting_search_participants'))
-            .fontSize(14)
-            .fontColor(this.themeState.colors.textColorPrimary)
-            .width(60)
-            .height(44)
-            .textAlign(TextAlign.Center)
-            .onClick(() => {
-              this.searching = !this.searching
-              if (!this.searching) {
-                this.query = ''
-              }
-            })
+          Stack({ alignContent: Alignment.Center }) {
+            Image($r('app.media.search_icon'))
+              .width(16)
+              .height(16)
+              .fillColor(this.themeState.colors.textColorPrimary)
+          }
+          .width(44)
+          .height(44)
+          .accessibilityText($r('app.string.demo_meeting_search_participants'))
+          .onClick(() => {
+            this.searching = !this.searching
+            if (!this.searching) {
+              this.query = ''
+            }
+          })
         }
         .width('100%')
         .height(44)
@@ -369,22 +393,28 @@ struct ChatMeetingInviteView {
           .height(40)
         }
 
-        Row() {
-          Text(this.visiblePeople().length > 0 ?
-            this.stringWith($r('app.string.demo_meeting_confirm_selection_format'), `${this.selected.length}`) :
-            this.stringOf($r('app.string.demo_meeting_empty_participants')))
-            .fontSize(13)
-            .fontColor(this.themeState.colors.textColorSecondary)
-            .layoutWeight(1)
-
-          Text(this.stringWith($r('app.string.demo_meeting_select_all_format'), `${this.visiblePeople().length}`))
-            .fontSize(13)
-            .fontColor(this.themeState.colors.textColorLink)
+        Row({ space: 8 }) {
+          Checkbox()
+            .width(24)
+            .height(24)
+            .select(this.allSelected())
+            .selectedColor(this.themeState.colors.textColorLink)
+            .enabled(!this.sending && this.selectablePeople().length > 0)
             .onClick(() => this.toggleAll())
+
+          Text(this.message()?.hasGroupContext() === true && this.hasMore
+            ? $r('app.string.demo_meeting_select_all_loaded_format', this.visiblePeople().length)
+            : $r('app.string.demo_meeting_select_all_format', this.visiblePeople().length))
+            .fontSize(18)
+            .fontColor(this.selectablePeople().length > 0 && !this.sending ?
+              this.themeState.colors.textColorLink : this.themeState.colors.textColorDisable)
+            .layoutWeight(1)
+            .maxLines(1)
         }
         .width('100%')
-        .height(40)
+        .height(56)
         .padding({ left: 16, right: 16 })
+        .onClick(() => this.toggleAll())
 
         Divider().color(this.themeState.colors.strokeColorPrimary).strokeWidth(0.5)
 
@@ -431,7 +461,29 @@ struct ChatMeetingInviteView {
         .layoutWeight(1)
         .width('100%')
         .scrollBar(BarState.Off)
+        .visibility(this.visiblePeople().length === 0 ? Visibility.None : Visibility.Visible)
         .onReachEnd(() => this.load())
+
+        if (this.visiblePeople().length === 0) {
+          Column() {
+            Text(this.loading ? $r('app.string.demo_meeting_checking') :
+              $r('app.string.demo_meeting_empty_participants'))
+              .fontSize(15)
+              .fontColor(this.themeState.colors.textColorSecondary)
+          }
+          .width('100%')
+          .layoutWeight(1)
+          .justifyContent(FlexAlign.Center)
+        } else if (this.moreAvailable()) {
+          Text(this.loading ? $r('app.string.demo_meeting_checking') : $r('app.string.demo_meeting_load_more'))
+            .fontSize(13)
+            .fontColor(this.loading || this.sending ?
+              this.themeState.colors.textColorDisable : this.themeState.colors.textColorLink)
+            .width('100%')
+            .height(40)
+            .textAlign(TextAlign.Center)
+            .onClick(() => this.load())
+        }
 
         if (this.status.length > 0) {
           Text(this.status)
@@ -442,7 +494,7 @@ struct ChatMeetingInviteView {
         }
 
         Row() {
-          Text(this.stringWith($r('app.string.demo_meeting_confirm_selection_format'), `${this.selected.length}`))
+          Text(this.confirmLabel())
             .fontSize(16)
             .fontColor(Color.White)
             .width('100%')

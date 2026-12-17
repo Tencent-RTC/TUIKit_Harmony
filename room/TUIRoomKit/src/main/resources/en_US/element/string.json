@@ -701,6 +701,10 @@
       "value": "Running"
     },
     {
+      "name": "roomkit_invitation_link",
+      "value": "Link"
+    },
+    {
       "name": "roomkit_invitation_room_id",
       "value": "Meeting ID"
     },
@@ -2486,7 +2490,7 @@
     },
     {
       "name": "roomkit_settings_video_effect_title",
-      "value": "Background & beauty"
+      "value": "Visual effects"
     },
     {
       "name": "roomkit_settings_video_title",

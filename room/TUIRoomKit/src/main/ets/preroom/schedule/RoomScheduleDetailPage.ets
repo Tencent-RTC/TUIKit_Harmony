@@ -16,7 +16,6 @@ export struct RoomScheduleDetailPage {
   onEnter: (roomID: string) => void = () => {}
   onCancelled: () => void = () => {}
   @State private roomInfo: RoomInfo = new RoomInfo()
-  @State private hasRoomInfo: boolean = false
   @State private attendees: RoomUser[] = []
   @State private menuVisible: boolean = false
   @State private memberListVisible: boolean = false
@@ -25,30 +24,25 @@ export struct RoomScheduleDetailPage {
   @State private pressedMenuAction: string = ''
   @StorageProp('tuilivekit.safeArea.top') private safeTop: number = 0
   @StorageProp('tuilivekit.safeArea.bottom') private safeBottom: number = 0
-  private generation: number = 0
   private loading: boolean = false
   private listener: RoomListener = new RoomListener()
   private feedbackTimer: number = -1
-  private cancelTimer: number = -1
 
   aboutToAppear(): void {
-    this.listener.onScheduledRoomCancelled = (info: RoomInfo) => this.handleRemoved(info)
-    this.listener.onRemovedFromScheduledRoom = (info: RoomInfo) => this.handleRemoved(info)
+    this.listener.onScheduledRoomCancelled = () => this.handleRemoved()
+    this.listener.onRemovedFromScheduledRoom = () => this.handleRemoved()
     RoomStore.shared().addRoomListener(this.listener)
     if (this.active) { this.load() }
   }
 
   aboutToDisappear(): void {
-    this.generation++
     RoomStore.shared().removeRoomListener(this.listener)
     if (this.feedbackTimer >= 0) { clearTimeout(this.feedbackTimer) }
-    if (this.cancelTimer >= 0) { clearTimeout(this.cancelTimer) }
   }
 
-  private onActiveChanged(): void { if (this.active && !this.isCancelling) { this.load() } }
+  private onActiveChanged(): void { if (this.active) { this.load() } }
 
-  private handleRemoved(info: RoomInfo): void {
-    if (info.roomID !== this.roomID || this.isCancelling) { return }
+  private handleRemoved(): void {
     RoomToast.show(RoomResources.string('roomkit_schedule_meeting_cancelled'))
     this.onCancelled()
   }
@@ -56,28 +50,22 @@ export struct RoomScheduleDetailPage {
   private load(): void {
     if (this.roomID.length === 0 || this.loading) { return }
     this.loading = true
-    const request = ++this.generation
     RoomStore.shared().getRoomInfo(this.roomID).then((info: RoomInfo) => {
-      if (request !== this.generation) { return }
       this.loading = false
-      if (!this.active) { return }
       this.roomInfo = info
-      this.hasRoomInfo = true
       this.attendees = info.scheduleAttendees
-      this.loadAttendees(request)
+      this.loadAttendees()
     }).catch((error: Error) => {
-      if (request !== this.generation) { return }
       this.loading = false
       RoomToast.show(error.message)
     })
   }
 
-  private loadAttendees(request: number): void {
+  private loadAttendees(): void {
     const allAttendees: RoomUser[] = []
     const cursors = new Set<string>()
     const loadPage = (cursor: string | undefined): void => {
       RoomStore.shared().getScheduledAttendees(this.roomID, cursor).then((result) => {
-        if (request !== this.generation || !this.active || this.isCancelling) { return }
         allAttendees.push(...result.data)
         if (result.cursor.length > 0 && !cursors.has(result.cursor)) {
           cursors.add(result.cursor)
@@ -91,7 +79,7 @@ export struct RoomScheduleDetailPage {
           return true
         })
       }).catch((error: Error) => {
-        if (request === this.generation) { RoomToast.show(error.message) }
+        RoomToast.show(error.message)
       })
     }
     loadPage(undefined)
@@ -102,7 +90,7 @@ export struct RoomScheduleDetailPage {
   }
 
   private canManage(): boolean {
-    return this.hasRoomInfo && this.roomInfo.roomOwner.userID === LoginStore.shared().state.loginUserInfo?.userID &&
+    return !this.roomInfo.isEmpty && this.roomInfo.roomOwner.userID === LoginStore.shared().state.loginUserInfo?.userID &&
       this.roomInfo.roomStatus === RoomStatus.scheduled
   }
 
@@ -180,7 +168,6 @@ export struct RoomScheduleDetailPage {
   }
 
   private copyField(value: string, feedbackKey: string): void {
-    if (value.length === 0) { return }
     try {
       const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, value)
       pasteboard.getSystemPasteboard().setDataSync(data)
@@ -203,25 +190,19 @@ export struct RoomScheduleDetailPage {
   }
 
   private cancelRoom(): void {
-    if (this.isCancelling) { return }
     this.menuVisible = false
     this.isCancelling = true
-    const request = ++this.generation
     RoomStore.shared().cancelScheduledRoom(this.roomID).then(() => {
-      if (request !== this.generation) { return }
       RoomToast.show(RoomResources.string('roomkit_schedule_meeting_cancelled'))
-      this.cancelTimer = setTimeout(() => {
-        if (request === this.generation) { this.onCancelled() }
-      }, 500)
+      this.onCancelled()
     }).catch((error: Error) => {
-      if (request !== this.generation) { return }
       this.isCancelling = false
       RoomToast.show(error.message)
     })
   }
 
   private handleBack(): void {
-    if (!this.isCancelling) { this.onBack() }
+    this.onBack()
   }
 
   @Builder
@@ -231,6 +212,7 @@ export struct RoomScheduleDetailPage {
     }
     .width(32).height(32).borderRadius(8).backgroundColor(Color.Transparent)
     .accessibilityText(RoomResources.string('roomkit_calendar_more'))
+    .enabled(!this.isCancelling)
     .onClick(() => this.menuVisible = true)
   }
 
@@ -268,7 +250,7 @@ export struct RoomScheduleDetailPage {
         this.header()
 
         Scroll() {
-          if (this.hasRoomInfo) {
+          if (!this.roomInfo.isEmpty) {
             Column({ space: 12 }) {
               Column() {
                 this.valueRow(RoomResources.string('roomkit_pre_room_meeting_name'), () => this.roomInfo.roomName)
@@ -297,10 +279,10 @@ export struct RoomScheduleDetailPage {
         Row({ space: 12 }) {
           Button(RoomResources.string('roomkit_pre_room_copy_invite')).layoutWeight(1).height(48).fontSize(15).fontWeight(FontWeight.Normal)
             .fontColor($r('app.color.roomkit_fg_primary')).backgroundColor($r('app.color.roomkit_bg_surface')).borderRadius(12)
-            .enabled(this.hasRoomInfo && !this.isCancelling).onClick(() => this.copyInvitation())
+            .enabled(!this.roomInfo.isEmpty && !this.isCancelling).onClick(() => this.copyInvitation())
           Button(RoomResources.string('roomkit_calendar_enter')).layoutWeight(1).height(48).fontSize(15).fontWeight(FontWeight.Normal)
             .fontColor($r('app.color.roomkit_fg_on_accent')).backgroundColor($r('app.color.roomkit_accent')).borderRadius(12)
-            .enabled(this.hasRoomInfo && !this.isCancelling).onClick(() => this.onEnter(this.roomID))
+            .enabled(!this.roomInfo.isEmpty && !this.isCancelling).onClick(() => this.onEnter(this.roomID))
         }
         .width('100%').padding({ left: 16, right: 16, top: 8, bottom: this.safeBottom + 20 })
       }

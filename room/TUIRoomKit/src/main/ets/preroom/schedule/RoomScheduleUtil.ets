@@ -1,4 +1,5 @@
 import { RoomInfo } from '@tencentcloud/atomicxcore'
+import { RoomKitManagerImpl } from '../../core/impl/RoomKitManagerImpl'
 import { RoomResources } from '../../base/util/RoomResources'
 
 export class RoomScheduleUtil {
@@ -139,6 +140,8 @@ export class RoomScheduleUtil {
       `${RoomResources.string('roomkit_invitation_room_id')}${separator}${RoomScheduleUtil.formatRoomID(info.roomID.length > 0 ? info.roomID : roomID)}`,
     ]
     if ((info.password ?? '').length > 0) { lines.push(`${RoomResources.string('roomkit_schedule_password')}${separator}${info.password}`) }
+    const shareLink = RoomKitManagerImpl.instance?.shareLinkFor(info.roomID.length > 0 ? info.roomID : roomID) ?? ''
+    if (shareLink.length > 0) { lines.push(`${RoomResources.string('roomkit_invitation_link')}${separator}${shareLink}`) }
     return lines.join('\n')
   }
 }

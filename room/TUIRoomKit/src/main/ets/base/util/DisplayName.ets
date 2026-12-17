@@ -8,6 +8,11 @@ export function getUserDisplayName(profile: UserProfile): string {
   return nonBlank(profile.nickname, profile.userID)
 }
 
+export function getUserRoomUser(profile: UserProfile | undefined): RoomUser {
+  if (profile === undefined) { return new RoomUser() }
+  return new RoomUser(profile.userID, getUserDisplayName(profile), profile.avatarURL ?? '')
+}
+
 export function getParticipantDisplayName(participant: RoomParticipant): string {
   return nonBlank(participant.nameCard, nonBlank(participant.userName, participant.userID))
 }

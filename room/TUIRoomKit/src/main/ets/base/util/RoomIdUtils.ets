@@ -1,10 +1,8 @@
-const roomIDLength: number = 6
+import { RoomStore } from '@tencentcloud/atomicxcore'
 
-export function generateRoomID(length: number = roomIDLength): string {
-  if (!Number.isInteger(length) || length <= 0 || length > 9) {
-    throw new Error('Room ID length must be an integer from 1 to 9')
-  }
-  const min = Math.pow(10, length - 1)
-  const max = Math.pow(10, length)
-  return `${Math.floor(min + Math.random() * (max - min))}`
+export async function generateRoomID(retries: number = 5): Promise<string> {
+  const roomID = `${Math.floor(100000 + Math.random() * 900000)}`
+  const isUsed: boolean = await RoomStore.shared().getRoomInfo(roomID).then(() => true).catch(() => false)
+  if (isUsed && retries > 0) { return await generateRoomID(retries - 1) }
+  return roomID
 }

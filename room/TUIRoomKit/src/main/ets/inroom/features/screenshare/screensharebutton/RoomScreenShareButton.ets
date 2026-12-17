@@ -6,6 +6,8 @@ import {
   RoomState,
   RoomStore,
 } from '@tencentcloud/atomicxcore'
+import { RoomKitInterceptorAction } from '../../../../core/RoomKitManager'
+import { RoomKitManagerImpl } from '../../../../core/impl/RoomKitManagerImpl'
 import { RoomToast } from '../../../../base/toast/RoomToast'
 import { RoomResources } from '../../../../base/util/RoomResources'
 import { RoomScreenShareConfirm, RoomScreenShareConfirmMode } from '../RoomScreenShareConfirm'
@@ -49,11 +51,17 @@ export struct RoomScreenShareButton {
       this.isConfirmPresented = true
       return
     }
+    RoomKitManagerImpl.instance?.isIntercepted(RoomKitInterceptorAction.startScreenShare).then((isIntercepted) => {
+      if (!isIntercepted) { this.startScreenShare() }
+    })
+  }
+
+  private startScreenShare(): void {
     if (this.isRestricted()) {
       RoomToast.show(RoomResources.string('roomkit_screen_share_owner_admin_only'))
       return
     }
-    const sharer = this.participantState.participantWithScreen
+    const sharer = this.participantState?.participantWithScreen
     if (sharer !== undefined && sharer.userID.length > 0) {
       RoomToast.show(RoomResources.string('roomkit_screen_share_failure_remotemsharing'))
       return

@@ -25,6 +25,7 @@ export struct MeetingToolBar {
   @State private isCaptionActionsPresented: boolean = false
   @State private recordingConfirmMode: CloudRecordingConfirmMode = CloudRecordingConfirmMode.START
   onShowTranscriptList?: () => void
+  onShowVideoEffect?: () => void
 
   aboutToAppear(): void {
     this.bindRoom()
@@ -40,80 +41,84 @@ export struct MeetingToolBar {
   }
 
   build() {
-    Row({ space: 12 }) {
-      RoomMicButton({ roomID: this.roomID })
-      RoomCameraButton({ roomID: this.roomID })
-      RoomSpeakerButton()
-      RoomParticipantButton({ roomID: this.roomID })
-      RoomChatButton({ roomID: this.roomID })
-      Column({ space: 3 }) {
-        Image(RoomResources.image('roomkit_icon_more')).width(20).height(20)
+    Row() {
+      Row({ space: 12 }) {
+        RoomMicButton({ roomID: this.roomID })
+        RoomCameraButton({ roomID: this.roomID })
+        RoomSpeakerButton()
+        RoomParticipantButton({ roomID: this.roomID })
+        RoomChatButton({ roomID: this.roomID })
+        Column({ space: 3 }) {
+          Image(RoomResources.image('roomkit_icon_more')).width(20).height(20)
+        }
+        .width(44)
+        .height(44)
+        .justifyContent(FlexAlign.Center)
+        .backgroundColor($r('app.color.roomkit_bg_hover'))
+        .borderRadius(22)
+        .onClick(() => this.isMorePresented = true)
       }
-      .width(44)
-      .height(44)
-      .justifyContent(FlexAlign.Center)
-      .backgroundColor($r('app.color.roomkit_bg_hover'))
-      .borderRadius(22)
-      .onClick(() => this.isMorePresented = true)
       RoomPopup({
         isPresented: this.isMorePresented,
         contentHeight: RoomPopupContentHeight.AUTO,
         onDismiss: () => this.isMorePresented = false,
       }) {
-        Row() {
-          Column() {
-            RoomScreenShareButton({
-              roomID: this.roomID,
-              showsTitle: true,
-              onConfirmDismiss: () => this.isMorePresented = false,
-            })
-          }
-          .layoutWeight(1)
-          .alignItems(HorizontalAlign.Start)
-          .padding({ left: 2, right: 2, top: 10, bottom: 10 })
-          Column() {
-            CaptionButton({
-              roomID: this.roomID,
-              showsTitle: true,
-              onRequestDismiss: () => this.isMorePresented = false,
-              onShowActions: () => this.isCaptionActionsPresented = true,
-            })
-          }
-          .layoutWeight(1)
-          .alignItems(HorizontalAlign.Start)
-          .padding({ left: 2, right: 2, top: 10, bottom: 10 })
-          if (this.hasRecording()) {
+        Column({ space: 4 }) {
+          Row() {
             Column() {
-              RoomRecordingButton({
+              RoomScreenShareButton({
                 roomID: this.roomID,
                 showsTitle: true,
-                onRequestDismiss: () => this.isMorePresented = false,
-                onRequestConfirm: (mode: CloudRecordingConfirmMode) => {
-                  this.recordingConfirmMode = mode
-                  this.isRecordingConfirmPresented = true
-                },
+                onConfirmDismiss: () => this.isMorePresented = false,
               })
             }
             .layoutWeight(1)
-            .alignItems(HorizontalAlign.Start)
+            .alignItems(HorizontalAlign.Center)
             .padding({ left: 2, right: 2, top: 10, bottom: 10 })
+            Column() {
+              CaptionButton({
+                roomID: this.roomID,
+                showsTitle: true,
+                onRequestDismiss: () => this.isMorePresented = false,
+                onShowActions: () => this.isCaptionActionsPresented = true,
+              })
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Center)
+            .padding({ left: 2, right: 2, top: 10, bottom: 10 })
+            if (this.hasRecording()) {
+              Column() {
+                RoomRecordingButton({
+                  roomID: this.roomID,
+                  showsTitle: true,
+                  onRequestDismiss: () => this.isMorePresented = false,
+                  onRequestConfirm: (mode: CloudRecordingConfirmMode) => {
+                    this.recordingConfirmMode = mode
+                    this.isRecordingConfirmPresented = true
+                  },
+                })
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Center)
+              .padding({ left: 2, right: 2, top: 10, bottom: 10 })
+            }
+            Column() {
+              RoomSettingsButton({
+                showsTitle: true,
+                onRequestDismiss: () => this.isMorePresented = false,
+                onShowSettings: () => this.isSettingsVisible = true,
+              })
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Center)
+            .padding({ left: 2, right: 2, top: 10, bottom: 10 })
+            if (!this.hasRecording()) {
+              Blank().layoutWeight(1)
+            }
           }
-          Column() {
-            RoomSettingsButton({
-              showsTitle: true,
-              onRequestDismiss: () => this.isMorePresented = false,
-              onShowSettings: () => this.isSettingsVisible = true,
-            })
-          }
-          .layoutWeight(1)
-          .alignItems(HorizontalAlign.Start)
-          .padding({ left: 2, right: 2, top: 10, bottom: 10 })
-          if (!this.hasRecording()) {
-            Blank().layoutWeight(1)
-          }
+          .width('100%')
+          .alignItems(VerticalAlign.Center)
         }
-        .width('100%')
-        .alignItems(VerticalAlign.Center)
         .padding({ left: 30, right: 30, top: 6, bottom: 14 })
       }
       RoomPopup({

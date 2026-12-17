@@ -1,4 +1,4 @@
-  import { LoginStore, RoomInfo, RoomListener, RoomStatus, RoomStore } from '@tencentcloud/atomicxcore'
+  import { LoginStore, RoomInfo, RoomStatus, RoomStore } from '@tencentcloud/atomicxcore'
 import { RoomLoadingDotsView } from '../../base/theme/RoomLoadingDotsView'
 import { RoomToast } from '../../base/toast/RoomToast'
 import { RoomResources } from '../../base/util/RoomResources'
@@ -13,88 +13,51 @@ class RoomScheduleSection {
 
 class RoomScheduleListController {
   rooms: RoomInfo[] = []
-  isLoading: boolean = false
-  hasLoaded: boolean = false
-  onChanged?: () => void
-  private generation: number = 0
+  isLoading: boolean = true
+  onError?: (message: string) => void
 
   refresh(): void {
-    if (LoginStore.shared().state.loginUserInfo === undefined) { this.onChanged?.(); return }
     this.isLoading = true
-    this.hasLoaded = false
-    this.onChanged?.()
-    const request = ++this.generation
-    const allRooms: RoomInfo[] = []
     const cursors = new Set<string>()
     const loadPage = (cursor: string | undefined): void => {
       RoomStore.shared().getScheduledRoomList(cursor).then((result) => {
-        if (request !== this.generation) { return }
-        allRooms.push(...result.data)
         if (result.cursor.length > 0 && !cursors.has(result.cursor)) {
           cursors.add(result.cursor)
           loadPage(result.cursor)
           return
         }
         this.isLoading = false
-        this.hasLoaded = true
-        this.rooms = allRooms
-        this.onChanged?.()
+        this.rooms = result.data
       }).catch((error: Error) => {
-        if (request !== this.generation) { return }
         this.isLoading = false
-        this.hasLoaded = true
-        this.onChanged?.()
-        RoomToast.show(error.message)
+        this.onError?.(error.message)
       })
     }
     loadPage(undefined)
   }
 
-  clear(): void {
-    this.generation++
-    this.isLoading = false
-    this.hasLoaded = false
-    this.rooms = []
-    this.onChanged?.()
-  }
-
   detach(): void {
-    this.generation++
-    this.onChanged = undefined
+    this.onError = undefined
   }
 }
 
 @Component
-export struct RoomScheduleList {
+export struct RoomScheduleListView {
   @Prop @Watch('onActiveChanged') active: boolean = true
-  @Prop @Watch('onLoginChanged') loggedIn: boolean = true
   onOpenDetail: (roomID: string) => void = () => {}
   onEnterRoom: (roomID: string) => void = () => {}
-  @State private rooms: RoomInfo[] = []
-  @State private isLoading: boolean = false
-  @State private hasLoaded: boolean = false
+  @State private controller: RoomScheduleListController = new RoomScheduleListController()
   @StorageProp('app.active') @Watch('onAppActiveChanged') private appActive: boolean = true
-  private controller: RoomScheduleListController = new RoomScheduleListController()
-  private listener: RoomListener = new RoomListener()
   private unsubscribeRooms?: () => void
 
   aboutToAppear(): void {
-    this.listener.onAddedToScheduledRoom = () => this.refreshFromEvent()
-    this.listener.onScheduledRoomCancelled = () => this.refreshFromEvent()
-    this.listener.onRemovedFromScheduledRoom = () => this.refreshFromEvent()
-    RoomStore.shared().addRoomListener(this.listener)
     this.unsubscribeRooms = RoomDataObserver.observe(RoomStore.shared().state.scheduledRoomList,
       () => this.refreshFromEvent())
-    this.controller.onChanged = () => {
-      this.rooms = this.controller.rooms
-      this.isLoading = this.controller.isLoading
-      this.hasLoaded = this.controller.hasLoaded
-    }
+    this.controller.onError = (message: string) => RoomToast.show(message)
     if (this.active) { this.controller.refresh() }
   }
 
   aboutToDisappear(): void {
-    RoomStore.shared().removeRoomListener(this.listener)
     this.unsubscribeRooms?.()
     this.unsubscribeRooms = undefined
     this.controller.detach()
@@ -106,13 +69,9 @@ export struct RoomScheduleList {
 
   private onActiveChanged(): void { if (this.active) { this.controller.refresh() } }
 
-  private onLoginChanged(): void {
-    if (this.loggedIn) { this.controller.refresh() } else { this.controller.clear() }
-  }
-
   private visibleRooms(): RoomInfo[] {
     const now = Math.floor(Date.now() / 1000)
-    return this.rooms.filter((info: RoomInfo) => info.roomStatus === RoomStatus.running || info.scheduledEndTime > now)
+    return this.controller.rooms.filter((info: RoomInfo) => info.roomStatus === RoomStatus.running || info.scheduledEndTime > now)
       .sort((left: RoomInfo, right: RoomInfo) => left.scheduledStartTime - right.scheduledStartTime)
   }
 
@@ -205,7 +164,7 @@ export struct RoomScheduleList {
     Column({ space: 12 }) {
       Image($r('app.media.roomkit_illustration_agenda_empty'))
         .width('78%').constraintSize({ maxWidth: 232 }).aspectRatio(2).objectFit(ImageFit.Contain)
-      Text(RoomResources.string(this.loggedIn ? 'roomkit_calendar_empty_recent' : 'roomkit_calendar_login_to_view'))
+      Text(RoomResources.string('roomkit_calendar_empty_recent'))
         .fontSize(15).fontWeight(FontWeight.Normal).lineHeight(19.5).fontColor($r('app.color.roomkit_fg_secondary')).textAlign(TextAlign.Center)
     }
     .width('100%').height('100%').justifyContent(FlexAlign.Center).padding({ bottom: 64 })
@@ -213,9 +172,9 @@ export struct RoomScheduleList {
 
   build() {
     Stack() {
-      if (this.loggedIn && (this.isLoading || !this.hasLoaded) && this.rooms.length === 0) {
+      if (this.controller.isLoading && this.controller.rooms.length === 0) {
         Row() { RoomLoadingDotsView() }.width('100%').height('100%').justifyContent(FlexAlign.Center)
-      } else if (!this.loggedIn || this.visibleRooms().length === 0) {
+      } else if (this.visibleRooms().length === 0) {
         this.emptyState()
       } else {
         List() {

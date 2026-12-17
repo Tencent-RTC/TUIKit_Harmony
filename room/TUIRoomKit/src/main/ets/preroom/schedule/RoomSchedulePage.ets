@@ -6,7 +6,9 @@ import {
 import { RoomAvatar } from '../../base/avatar/RoomAvatar'
 import { RoomToast } from '../../base/toast/RoomToast'
 import { RoomNavigationBar } from '../../base/theme/RoomNavigationBar'
+import { getUserRoomUser } from '../../base/util/DisplayName'
 import { RoomResources } from '../../base/util/RoomResources'
+import { generateRoomID } from '../../base/util/RoomIdUtils'
 import { RoomWheelPicker } from '../../base/theme/RoomWheelPicker'
 import { RoomUserPicker } from '../../inroom/features/userpicker/RoomUserPicker'
 import { RoomScheduleUtil } from './RoomScheduleUtil'
@@ -14,6 +16,7 @@ import { RoomScheduleUtil } from './RoomScheduleUtil'
 class RoomScheduleController {
   roomID: string = ''
   isEditMode: boolean = false
+  presetRoomName: string = ''
   roomName: string = ''
   startTime: number = RoomScheduleUtil.defaultStartTime()
   durationMinutes: number = 60
@@ -28,7 +31,6 @@ class RoomScheduleController {
   onError?: (message: string) => void
   private originalAttendeeIDs: Set<string> = new Set<string>()
   private loadingRoomInfo: boolean = false
-  private generation: number = 0
 
   reset(): void {
     this.roomName = this.defaultRoomName()
@@ -40,17 +42,20 @@ class RoomScheduleController {
     this.onChanged?.()
   }
 
-  detach(): void { this.generation++ }
+  detach(): void {
+    this.onChanged = undefined
+    this.onCreated = undefined
+    this.onUpdated = undefined
+    this.onError = undefined
+  }
 
   load(): void {
     if (!this.isEditMode || this.editingRoomInfo !== undefined || this.loadingRoomInfo) { return }
     this.loadingRoomInfo = true
-    const request = ++this.generation
     RoomStore.shared().getRoomInfo(this.roomID).then((info: RoomInfo) => {
-      if (request !== this.generation) { return }
       this.loadingRoomInfo = false
       this.editingRoomInfo = info
-      this.roomName = info.roomName
+      this.roomName = Array.from(info.roomName).slice(0, 15).join('')
       this.startTime = info.scheduledStartTime * 1000
       this.durationMinutes = Math.max(0, info.scheduledEndTime - info.scheduledStartTime) / 60
       this.timeZoneValue = RoomScheduleUtil.currentTimeZoneValue(this.startTime)
@@ -58,20 +63,18 @@ class RoomScheduleController {
       this.originalAttendeeIDs = new Set(info.scheduleAttendees.map((user: RoomUser) => user.userID))
       this.isLoadingAttendees = true
       this.onChanged?.()
-      this.loadAttendees(request)
+      this.loadAttendees()
     }).catch((error: Error) => {
-      if (request !== this.generation) { return }
       this.loadingRoomInfo = false
       this.onError?.(error.message)
     })
   }
 
-  private loadAttendees(request: number): void {
+  private loadAttendees(): void {
     const allAttendees: RoomUser[] = []
     const cursors = new Set<string>()
     const loadPage = (cursor: string | undefined): void => {
       RoomStore.shared().getScheduledAttendees(this.roomID, cursor).then((result) => {
-        if (request !== this.generation) { return }
         allAttendees.push(...result.data)
         if (result.cursor.length > 0 && !cursors.has(result.cursor)) {
           cursors.add(result.cursor)
@@ -83,7 +86,6 @@ class RoomScheduleController {
         this.isLoadingAttendees = false
         this.onChanged?.()
       }).catch((error: Error) => {
-        if (request !== this.generation) { return }
         this.isLoadingAttendees = false
         this.onChanged?.()
         this.onError?.(error.message)
@@ -93,17 +95,16 @@ class RoomScheduleController {
   }
 
   async submit(passwordEnabled: boolean, password: string, microphoneOff: boolean, cameraOff: boolean): Promise<void> {
-    if (this.isSubmitting || this.isLoadingAttendees) { return }
     const original: RoomInfo | undefined = this.isEditMode ? this.editingRoomInfo : undefined
     if (this.isEditMode && (original === undefined || original.roomStatus === RoomStatus.running)) { return }
     const trimmedName = this.roomName.trim()
     this.roomName = trimmedName.length > 0 ? trimmedName : this.defaultRoomName()
-    if (this.roomName.length === 0 || this.roomName.length > 15) {
+    if (this.roomName.length === 0) {
       this.onError?.(RoomResources.string('roomkit_schedule_error_topic').replace('%1$s', '1').replace('%2$s', '15'))
       return
     }
     const normalizedPassword = passwordEnabled ? password.trim() : ''
-    if (!this.isEditMode && passwordEnabled && !/^\d{6}$/.test(normalizedPassword)) {
+    if (passwordEnabled && !/^\d{6}$/.test(normalizedPassword)) {
       this.onError?.(RoomResources.string('roomkit_schedule_password_hint'))
       return
     }
@@ -112,31 +113,28 @@ class RoomScheduleController {
       return
     }
     this.isSubmitting = true
-    const request = this.generation
     this.onChanged?.()
     const options = new ScheduleRoomOptions(this.roomName, normalizedPassword, Math.floor(this.startTime / 1000),
       Math.floor(this.startTime / 1000) + this.durationMinutes * 60, 300,
       this.attendees.map((user: RoomUser) => user.userID), microphoneOff, cameraOff)
     try {
       if (original === undefined) {
-        const createdRoomID = Math.floor(Math.random() * 900000 + 100000).toString()
+        const createdRoomID = await generateRoomID()
         await RoomStore.shared().scheduleRoom(createdRoomID, options)
-        if (request === this.generation) { this.onCreated?.(createdRoomID) }
+        this.onCreated?.(createdRoomID)
       } else {
-        const changed = await this.update(options, original, request)
-        if (request === this.generation) { this.onUpdated?.(changed) }
+        const changed = await this.update(options, original)
+        this.onUpdated?.(changed)
       }
     } catch (error) {
-      if (request === this.generation) { this.onError?.((error as Error).message) }
+      this.onError?.((error as Error).message)
     } finally {
-      if (request === this.generation) {
-        this.isSubmitting = false
-        this.onChanged?.()
-      }
+      this.isSubmitting = false
+      this.onChanged?.()
     }
   }
 
-  private async update(options: ScheduleRoomOptions, original: RoomInfo, request: number): Promise<boolean> {
+  private async update(options: ScheduleRoomOptions, original: RoomInfo): Promise<boolean> {
     const flags: ScheduleRoomOptionsModifyFlag[] = []
     if (options.roomName !== original.roomName) { flags.push(ScheduleRoomOptionsModifyFlag.roomName) }
     if (options.scheduleStartTime !== original.scheduledStartTime) { flags.push(ScheduleRoomOptionsModifyFlag.scheduleStartTime) }
@@ -146,14 +144,15 @@ class RoomScheduleController {
     const toRemove = Array.from(this.originalAttendeeIDs).filter((id: string) => !updatedIDs.has(id) && id !== this.localUserID())
     if (flags.length === 0 && toAdd.length === 0 && toRemove.length === 0) { return false }
     if (flags.length > 0) { await RoomStore.shared().updateScheduledRoom(this.roomID, options, flags) }
-    if (request !== this.generation) { return false }
     if (toAdd.length > 0) { await RoomStore.shared().addScheduledAttendees(this.roomID, toAdd) }
-    if (request !== this.generation) { return false }
     if (toRemove.length > 0) { await RoomStore.shared().removeScheduledAttendees(this.roomID, toRemove) }
-    return request === this.generation
+    return true
   }
 
   defaultRoomName(): string {
+    if (this.presetRoomName.length > 0) {
+      return this.presetRoomName
+    }
     const profile = LoginStore.shared().state.loginUserInfo
     const name = (profile?.nickname ?? '').length > 0 ? profile?.nickname ?? '' : profile?.userID ?? ''
     const roomName = RoomResources.string('roomkit_schedule_default_topic').replace('%1$s', name)
@@ -163,9 +162,7 @@ class RoomScheduleController {
   localUserID(): string { return LoginStore.shared().state.loginUserInfo?.userID ?? '' }
 
   localUser(): RoomUser {
-    const profile = LoginStore.shared().state.loginUserInfo
-    const name = (profile?.nickname ?? '').length > 0 ? profile?.nickname ?? '' : profile?.userID ?? ''
-    return new RoomUser(profile?.userID ?? '', name, profile?.avatarURL ?? '')
+    return getUserRoomUser(LoginStore.shared().state.loginUserInfo)
   }
 
   publish(): void { this.onChanged?.() }
@@ -176,6 +173,7 @@ export struct RoomSchedulePage {
   @Prop @Watch('onActiveChanged') active: boolean = true
   @Prop roomID: string = ''
   @Prop isEditMode: boolean = false
+  @Prop defaultRoomName: string = ''
   @Prop isShowDetailPage: boolean = true
   onBack: () => void = () => {}
   onCreated: (roomID: string) => void = () => {}
@@ -205,6 +203,7 @@ export struct RoomSchedulePage {
   aboutToAppear(): void {
     this.controller.roomID = this.roomID
     this.controller.isEditMode = this.isEditMode
+    this.controller.presetRoomName = this.defaultRoomName
     this.controller.onChanged = () => this.sync()
     this.controller.onCreated = (roomID: string) => {
       this.onCreated(roomID)
@@ -215,12 +214,8 @@ export struct RoomSchedulePage {
       this.onUpdated()
     }
     this.controller.onError = (message: string) => RoomToast.show(message)
-    this.listener.onScheduledRoomCancelled = (info: RoomInfo) => {
-      if (info.roomID === this.roomID) { RoomToast.show(RoomResources.string('roomkit_schedule_meeting_cancelled')); this.onRemoved() }
-    }
-    this.listener.onRemovedFromScheduledRoom = (info: RoomInfo) => {
-      if (info.roomID === this.roomID) { RoomToast.show(RoomResources.string('roomkit_schedule_meeting_cancelled')); this.onRemoved() }
-    }
+    this.listener.onScheduledRoomCancelled = () => this.handleRemoved()
+    this.listener.onRemovedFromScheduledRoom = () => this.handleRemoved()
     RoomStore.shared().addRoomListener(this.listener)
     if (!this.isEditMode) { this.controller.reset() } else if (this.active) { this.controller.load() }
   }
@@ -228,6 +223,11 @@ export struct RoomSchedulePage {
   aboutToDisappear(): void {
     this.controller.detach()
     RoomStore.shared().removeRoomListener(this.listener)
+  }
+
+  private handleRemoved(): void {
+    RoomToast.show(RoomResources.string('roomkit_schedule_meeting_cancelled'))
+    this.onRemoved()
   }
 
   private onActiveChanged(): void { if (this.active) { this.controller.load() } }
@@ -389,7 +389,11 @@ export struct RoomSchedulePage {
                 TextInput({ text: this.roomName, placeholder: RoomResources.string('roomkit_schedule_topic_placeholder') })
                   .layoutWeight(1).height(32).padding(0).backgroundColor(Color.Transparent).textAlign(TextAlign.End)
                   .fontSize(15).fontColor($r('app.color.roomkit_fg_secondary')).placeholderColor($r('app.color.roomkit_fg_tertiary')).maxLength(15)
-                  .onChange((value: string) => { this.roomName = value; this.controller.roomName = value })
+                  .onChange((value: string) => {
+                    const filtered = value.replace(/\s/g, '')
+                    this.roomName = filtered
+                    this.controller.roomName = filtered
+                  })
               }
               .width('100%').height(56)
               this.valueRow(RoomResources.string('roomkit_schedule_start_time'), () => RoomScheduleUtil.formatDateTime(this.startTime, this.timeZoneValue),

@@ -6,6 +6,9 @@ import {
   RoomStore,
 } from '@tencentcloud/atomicxcore'
 import { RoomLeavePopoverView, RoomLeavePopoverAlign } from './RoomLeavePopoverView'
+import { RoomKitExitReason } from '../../../../core/RoomKitManager'
+import { RoomKitManagerImpl } from '../../../../core/impl/RoomKitManagerImpl'
+import { ErrorLocalized } from '../../../../base/error/ErrorLocalized'
 import { RoomResources } from '../../../../base/util/RoomResources'
 import { RoomToast } from '../../../../base/toast/RoomToast'
 
@@ -48,11 +51,15 @@ export struct RoomLeaveRoomButton {
   private leave(kind: RoomLeaveKind): void {
     AITranscriberStore.create(this.roomID).stopTranscription().catch(() => {})
     const request = kind === RoomLeaveKind.ALL ? RoomStore.shared().endRoom() : RoomStore.shared().leaveRoom()
-    const complete = () => {
+    request.then(() => {
       RoomToast.show(RoomResources.string(kind === RoomLeaveKind.ALL ? 'roomkit_main_ended' : 'roomkit_main_left'))
+      RoomKitManagerImpl.instance?.onMeetingExited(this.roomID,
+        kind === RoomLeaveKind.ALL ? RoomKitExitReason.roomDismiss : RoomKitExitReason.roomLeave)
       this.onLeaveOrEnd?.()
-    }
-    request.then(complete).catch(complete)
+    }).catch((error: Error) => {
+      ErrorLocalized.showError(error)
+      this.onLeaveOrEnd?.()
+    })
   }
 
   private handleTap(): void {

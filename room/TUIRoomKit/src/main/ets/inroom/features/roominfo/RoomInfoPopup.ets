@@ -1,5 +1,6 @@
 import { pasteboard } from '@kit.BasicServicesKit'
 import { RoomInfo, RoomState, RoomStore } from '@tencentcloud/atomicxcore'
+import { RoomKitManagerImpl } from '../../../core/impl/RoomKitManagerImpl'
 import { getRoomUserDisplayName } from '../../../base/util/DisplayName'
 import { RoomResources } from '../../../base/util/RoomResources'
 
@@ -42,7 +43,19 @@ export struct RoomInfoPopup {
     if (password.length > 0) {
       lines.push(RoomResources.string('roomkit_room_info_invitation_password', password))
     }
+    const shareLink = RoomKitManagerImpl.instance?.shareLinkFor(room.roomID) ?? ''
+    if (shareLink.length > 0) {
+      lines.push(RoomResources.string('roomkit_room_info_invitation_link', shareLink))
+    }
     return lines.join('\n')
+  }
+
+  private shareLink(): string {
+    const room = this.currentRoom()
+    if (room === undefined) {
+      return ''
+    }
+    return RoomKitManagerImpl.instance?.shareLinkFor(room.roomID) ?? ''
   }
 
   @Builder
@@ -103,6 +116,9 @@ export struct RoomInfoPopup {
         this.infoRow(RoomResources.string('roomkit_room_info_room_id'), this.roomID, 'id')
         if ((this.currentRoom()?.password ?? '').length > 0) {
           this.infoRow(RoomResources.string('roomkit_room_info_password'), this.currentRoom()!.password!, 'password')
+        }
+        if (this.shareLink().length > 0) {
+          this.infoRow(RoomResources.string('roomkit_invitation_link'), this.shareLink(), 'link')
         }
       }
       .width('100%')

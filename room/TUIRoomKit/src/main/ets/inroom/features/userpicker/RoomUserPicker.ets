@@ -1,5 +1,7 @@
 import { ContactInfo, ContactStore, RoomUser } from '@tencentcloud/atomicxcore'
 import { curves, window } from '@kit.ArkUI'
+import { RoomKitContact } from '../../../core/RoomKitManager'
+import { RoomKitManagerImpl } from '../../../core/impl/RoomKitManagerImpl'
 import { RoomAvatar } from '../../../base/avatar/RoomAvatar'
 import { RoomToast } from '../../../base/toast/RoomToast'
 import { RoomResources } from '../../../base/util/RoomResources'
@@ -33,6 +35,15 @@ export struct RoomUserPicker {
     this.selected = [...this.initialAttendees]
     this.query = ''
     this.selectedPage = false
+    const providedContacts = RoomKitManagerImpl.instance?.contactList
+    if (providedContacts !== undefined) {
+      this.contacts = providedContacts.map((contact: RoomKitContact) => this.providedContact(contact))
+    } else {
+      this.observeFriendContacts()
+    }
+  }
+
+  private observeFriendContacts(): void {
     this.contacts = ContactStore.shared.state.friendList.map((info: ContactInfo) => this.contactUser(info))
     ContactStore.shared.loadFriends({
       onSuccess: () => {
@@ -40,6 +51,11 @@ export struct RoomUserPicker {
       },
       onFailure: (code: number, desc: string) => RoomToast.show(desc.length > 0 ? desc : `Contact error ${code}`),
     })
+  }
+
+  private providedContact(contact: RoomKitContact): RoomUser {
+    const userName = contact.userName ?? ''
+    return new RoomUser(contact.userID, userName.length > 0 ? userName : contact.userID, contact.avatarUrl ?? '')
   }
 
   private contactUser(info: ContactInfo): RoomUser {

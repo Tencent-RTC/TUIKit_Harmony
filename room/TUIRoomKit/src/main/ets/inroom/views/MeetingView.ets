@@ -21,6 +21,8 @@ import {
   RoomType,
   RoomUser,
 } from '@tencentcloud/atomicxcore'
+import { RoomKitExitReason } from '../../core/RoomKitManager'
+import { RoomKitManagerImpl } from '../../core/impl/RoomKitManagerImpl'
 import { RoomTheme } from '../../base/theme/RoomTheme'
 import { RoomDialog } from '../../base/dialog/RoomDialog'
 import { RoomPopup, RoomPopupContentHeight } from '../../base/popup/RoomPopup'
@@ -40,6 +42,7 @@ import { MeetingLoadingView } from './MeetingLoadingView'
 import { MeetingPasswordDialog } from './MeetingPasswordDialog'
 import { CaptionOverlay } from '../features/transcription/CaptionOverlay'
 import { TranscriptListView } from '../features/transcription/TranscriptListView'
+import { RoomVideoEffectPage } from '../features/settings/RoomVideoEffectPage'
 
 export class RoomBehavior {
   static readonly join: RoomBehavior = new RoomBehavior()
@@ -58,11 +61,14 @@ export class RoomConnectConfig {
   readonly autoEnableMicrophone: boolean
   readonly autoEnableCamera: boolean
   readonly autoEnableSpeaker: boolean
+  readonly password?: string
 
-  constructor(autoEnableMicrophone: boolean, autoEnableCamera: boolean, autoEnableSpeaker: boolean) {
+  constructor(autoEnableMicrophone: boolean, autoEnableCamera: boolean, autoEnableSpeaker: boolean,
+    password?: string) {
     this.autoEnableMicrophone = autoEnableMicrophone
     this.autoEnableCamera = autoEnableCamera
     this.autoEnableSpeaker = autoEnableSpeaker
+    this.password = password
   }
 }
 
@@ -94,6 +100,7 @@ export struct MeetingView {
   @State private wrongPassword: boolean = false
   @State private isRecordingNotificationPresented: boolean = false
   @State private isTranscriptPresented: boolean = false
+  @State private isVideoEffectPresented: boolean = false
   @State private microphoneInvitation?: DeviceRequestInfo = undefined
   @State private cameraInvitation?: DeviceRequestInfo = undefined
   @State private latestInvitationDevice?: DeviceType = undefined
@@ -103,6 +110,7 @@ export struct MeetingView {
   private lastWindow?: window.Window
 
   aboutToAppear(): void {
+    RoomKitManagerImpl.instance?.attachMeeting(this.roomID, () => this.closeMeeting())
     RoomSafeArea.observe()
     const participantStore = RoomParticipantStore.create(this.roomID)
     this.participantState = participantStore.state
@@ -115,6 +123,7 @@ export struct MeetingView {
   }
 
   aboutToDisappear(): void {
+    RoomKitManagerImpl.instance?.detachMeeting(this.roomID)
     RoomParticipantStore.create(this.roomID).removeRoomParticipantListener(this.participantListener)
     RoomStore.shared().removeRoomListener(this.roomListener)
     RoomSafeArea.stopObserving()
@@ -157,7 +166,7 @@ export struct MeetingView {
     const isCreate = options !== undefined
     const request = options !== undefined ?
       RoomStore.shared().createAndJoinRoom(this.roomID, RoomType.standard, options) :
-      RoomStore.shared().joinRoom(this.roomID, RoomType.standard)
+      RoomStore.shared().joinRoom(this.roomID, RoomType.standard, this.config.password)
     request.then(() => {
       this.isLoading = false
       RoomAVSessionManager.start(getContext(this) as common.UIAbilityContext)
@@ -199,6 +208,20 @@ export struct MeetingView {
 
   private closeMeeting(): void {
     this.onClose?.()
+  }
+
+  private showVideoEffect(): void {
+    this.isVideoEffectPresented = true
+  }
+
+  @Builder
+  videoEffectPage() {
+    RoomVideoEffectPage({
+      roomID: this.roomID,
+      onBack: () => {
+        this.isVideoEffectPresented = false
+      },
+    })
   }
 
   private async applyConnectConfig(): Promise<void> {
@@ -246,6 +269,7 @@ export struct MeetingView {
   private setupListeners(): void {
     this.roomListener.onRoomEnded = () => {
       RoomToast.show(RoomResources.string('roomkit_room_ended_by_host'))
+      RoomKitManagerImpl.instance?.onMeetingExited(this.roomID, RoomKitExitReason.roomDismiss)
       this.closeMeeting()
     }
     this.roomListener.onRecordingStarted = (_roomInfo: RoomInfo, operator: RoomUser) => {
@@ -271,6 +295,7 @@ export struct MeetingView {
     }
     this.participantListener.onKickedFromRoom = (reason: KickedOutOfRoomReason) => {
       RoomToast.show(RoomResources.string(this.kickedMessage(reason)))
+      RoomKitManagerImpl.instance?.onMeetingExited(this.roomID, RoomKitExitReason.kickedOut)
       this.closeMeeting()
     }
     this.participantListener.onParticipantDeviceClosed = (device: DeviceType, operator: RoomUser) => {
@@ -480,7 +505,9 @@ export struct MeetingView {
       Column() {
         MeetingTopBar({ roomID: this.roomID, onLeaveOrEnd: () => this.closeMeeting() })
         Stack({ alignContent: Alignment.Bottom }) {
-          RoomView({ roomID: this.roomID })
+          RoomView({
+            roomID: this.roomID,
+          })
           RoomScreenSharingPlaceholderView({ roomID: this.roomID })
           CaptionOverlay({
             roomID: this.roomID,
@@ -496,6 +523,7 @@ export struct MeetingView {
         MeetingToolBar({
           roomID: this.roomID,
           onShowTranscriptList: () => this.isTranscriptPresented = true,
+          onShowVideoEffect: () => this.showVideoEffect(),
         })
       }
       .width('100%')
@@ -550,6 +578,10 @@ export struct MeetingView {
     .width('100%')
     .height('100%')
       .backgroundColor($r('app.color.roomkit_meeting_bg'))
+    .bindContentCover(this.isVideoEffectPresented, this.videoEffectPage(), {
+      modalTransition: ModalTransition.DEFAULT,
+      onDisappear: () => this.isVideoEffectPresented = false,
+    })
     }
   }
 }

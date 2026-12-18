@@ -1,5 +1,5 @@
 import { LoginState, LoginStore } from '@tencentcloud/atomicxcore'
-import { RoomAvatar, RoomScheduleList } from 'tuiroomkit'
+import { RoomAvatar, RoomScheduleListView } from 'tuiroomkit'
 import { RoomHomeProfilePopup } from './RoomHomeProfilePopup'
 import { RoomPageTheme, roomText } from './RoomPageComponents'
 
@@ -28,7 +28,7 @@ export struct RoomHomePage {
       Stack({ alignContent: Alignment.Center }) {
         if (showsWell) {
           Column() { Image(icon).width(6).height(6) }
-            .width(22).height(22).justifyContent(FlexAlign.Center).backgroundColor(Color.White).borderRadius(6)
+          .width(22).height(22).justifyContent(FlexAlign.Center).backgroundColor(Color.White).borderRadius(6)
         } else {
           Image(icon).width(22).height(22)
         }
@@ -77,7 +77,7 @@ export struct RoomHomePage {
                 .fontSize(15).fontWeight(600).fontColor(RoomPageTheme.primary)
             }
             .width('100%').margin({ top: 14 }).padding({ left: 16, right: 16 })
-            RoomScheduleList({ active: this.active, loggedIn: this.loginState.loginUserInfo !== undefined,
+            RoomScheduleListView({ active: this.active,
               onOpenDetail: (roomID: string) => this.onOpenScheduleDetail?.(roomID),
               onEnterRoom: (roomID: string) => this.onEnterScheduledRoom?.(roomID) })
               .width('100%').layoutWeight(1)

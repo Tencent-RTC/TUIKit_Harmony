@@ -23,6 +23,7 @@
     { "name": "roomkit_bg_popover_solid", "value": "#FC1C1C1C" },
     { "name": "roomkit_meeting_bg", "value": "#FF0A0A0A" },
     { "name": "roomkit_bg_video", "value": "#FF16181A" },
+    { "name": "roomkit_bg_video_preview", "value": "#FF16181A" },
 
     { "name": "roomkit_fg_primary", "value": "#FFF2F2F2" },
     { "name": "roomkit_fg_secondary", "value": "#FF9A9A9A" },

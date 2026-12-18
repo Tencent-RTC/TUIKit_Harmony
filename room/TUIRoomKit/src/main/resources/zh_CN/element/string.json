@@ -701,6 +701,10 @@
       "value": "运行中"
     },
     {
+      "name": "roomkit_invitation_link",
+      "value": "会议链接"
+    },
+    {
       "name": "roomkit_invitation_room_id",
       "value": "会议号"
     },
@@ -2486,7 +2490,7 @@
     },
     {
       "name": "roomkit_settings_video_effect_title",
-      "value": "背景与美颜"
+      "value": "视觉效果"
     },
     {
       "name": "roomkit_settings_video_title",

@@ -1,3 +1,6 @@
+export * from './src/main/ets/core/RoomKitManager'
+export { ROOMKIT_PAGE_ROUTE, RoomKitPageKind, RoomKitPageRoute, RoomKitNavigator, RoomKitPage }
+  from './src/main/ets/core/impl/RoomKitNavigator'
 export { MeetingView, EnterRoomParams, RoomBehavior, RoomConnectConfig } from './src/main/ets/inroom/views/MeetingView'
 export { RoomAvatar } from './src/main/ets/base/avatar/RoomAvatar'
 export { RoomLoadingDotsView } from './src/main/ets/base/theme/RoomLoadingDotsView'
@@ -39,5 +42,5 @@ export { MeetingToolBar } from './src/main/ets/inroom/views/MeetingToolBar'
 export { MeetingTopBar } from './src/main/ets/inroom/views/MeetingTopBar'
 export { RoomNavigationBar } from './src/main/ets/base/theme/RoomNavigationBar'
 export { RoomScheduleDetailPage } from './src/main/ets/preroom/schedule/RoomScheduleDetailPage'
-export { RoomScheduleList } from './src/main/ets/preroom/schedule/RoomScheduleList'
+export { RoomScheduleListView } from './src/main/ets/preroom/schedule/RoomScheduleListView'
 export { RoomSchedulePage } from './src/main/ets/preroom/schedule/RoomSchedulePage'

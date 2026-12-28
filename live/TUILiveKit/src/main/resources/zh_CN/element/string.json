@@ -5,10 +5,6 @@
       "value": "小窗播放"
     },
     {
-      "name": "tuilivekit_player_floating_failed",
-      "value": "暂时无法启动小窗，请在支持画中画的设备上退出连麦后重试"
-    },
-    {
       "name": "live_loading",
       "value": "加载中…"
     },
@@ -245,6 +241,26 @@
       "value": "清晰度"
     },
     {
+      "name": "tuilivekit_player_more_resolution",
+      "value": "分辨率"
+    },
+    {
+      "name": "tuilivekit_player_more_quality_fhd",
+      "value": "超清"
+    },
+    {
+      "name": "tuilivekit_player_more_quality_hd",
+      "value": "高清"
+    },
+    {
+      "name": "tuilivekit_player_more_quality_sd",
+      "value": "标清"
+    },
+    {
+      "name": "tuilivekit_stay_tuned",
+      "value": "敬请期待"
+    },
+    {
       "name": "tuilivekit_player_more_super_resolution",
       "value": "极致画质"
     },
@@ -317,6 +333,10 @@
       "value": "该房间不支持连麦"
     },
     {
+      "name": "tuilivekit_player_coguest_error_host_linking",
+      "value": "主播连线中，不支持观众连麦"
+    },
+    {
       "name": "tuilivekit_player_coguest_error_apply_failed",
       "value": "申请连麦失败"
     },
@@ -347,6 +367,30 @@
     {
       "name": "tuilivekit_player_coguest_settings_subtitle",
       "value": "观众将实时看到效果"
+    },
+    {
+      "name": "tuilivekit_player_coguest_control_mute",
+      "value": "静音"
+    },
+    {
+      "name": "tuilivekit_player_coguest_control_unmute",
+      "value": "取消静音"
+    },
+    {
+      "name": "tuilivekit_player_coguest_control_close_video",
+      "value": "关闭画面"
+    },
+    {
+      "name": "tuilivekit_player_coguest_control_open_video",
+      "value": "开启画面"
+    },
+    {
+      "name": "tuilivekit_player_coguest_control_video_details",
+      "value": "画面调整"
+    },
+    {
+      "name": "tuilivekit_player_coguest_control_end_connection",
+      "value": "结束连麦"
     },
     {
       "name": "tuilivekit_player_live_ended",
@@ -1299,6 +1343,14 @@
     {
       "name": "tuilivekit_pusher_cohost_end",
       "value": "结束连线"
+    },
+    {
+      "name": "tuilivekit_pusher_cohost_end_before_coguest",
+      "value": "请先结束主播连线"
+    },
+    {
+      "name": "tuilivekit_pusher_coguest_end_before_cohost",
+      "value": "请先结束观众连麦"
     },
     {
       "name": "tuilivekit_pusher_cohost_invite_more",

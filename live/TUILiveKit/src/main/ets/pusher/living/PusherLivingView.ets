@@ -4,19 +4,14 @@ import { PusherCoHostActionsView } from './cohost/PusherCoHostActionsView'
 import { PusherCoHostCandidateListView } from './cohost/PusherCoHostCandidateListView'
 import { PusherCoHostIncomingInviteView } from './cohost/PusherCoHostIncomingInviteView'
 import { dismissAllBottomSheets } from '../../common/theme/BottomSheetView'
-import { RectShape } from '@kit.ArkUI'
 import { ApplicationStateChangeCallback } from '@kit.AbilityKit'
 import {
-  CoGuestLayoutTemplate, LikeListener, LikeStore, LiveAudienceState, LiveUserInfo, LoginStore
+  CoGuestLayoutTemplate, LikeState, LikeStore, LiveAudienceState, LoginStore, PusherState
 } from '@tencentcloud/atomicxcore'
-import { AudienceWelcome, AudienceWelcomeView } from '../../common/audience/AudienceWelcomeView'
 import { BarrageInputView } from '../../common/barrage/BarrageInputView'
-import { BarrageUIState, BarrageUIStore, Comment } from '../../common/barrage/BarrageStore'
-import { BarrageStreamView, defaultWidthRatio, LiveInteractionLayout, Message } from '../../common/barrage/BarrageStreamView'
+import { BarrageScene, BarrageStreamController, BarrageStreamView } from '../../common/barrage/BarrageStreamView'
 import { GiftDisplayController, GiftDisplayView } from '../../common/gift/display/GiftDisplayView'
-import { GiftBarrageStore, LiveGiftBarrage } from '../../common/gift/GiftBarrageStore'
 import { LikeAnimationController, LikeAnimationView } from '../../common/like/LikeAnimationView'
-import { LikeSender } from '../../common/like/LiveUIStore'
 import { LiveKitResources, LiveKitSafeArea } from '../../common/LiveKitResources'
 import { LiveToast } from '../../common/theme/LiveToastView'
 import { black } from '../../common/theme/LiveTheme'
@@ -56,20 +51,26 @@ export class PusherLivingViewController {
   updateCoHost(state: CoHostState): void {
     this.coHostState = state
     this.updateCoHostElapsed()
-    if (state.applicant && this.isCoHostActive) this.showCoHostPanel('incoming')
-    else if (this.coHostPanel === 'incoming' || this.queuedCoHostPanel === 'incoming') this.showCoHostPanel('')
+    if (state.applicant && this.isCoHostActive && this.coGuestState.connected.length === 0) {
+      this.showCoHostPanel('incoming')
+    } else if (this.coHostPanel === 'incoming' || this.queuedCoHostPanel === 'incoming') this.showCoHostPanel('')
     else if (!state.isConnected && (this.coHostPanel === 'actions' || this.coHostPanel === 'adding')) {
       this.showCoHostPanel('')
     }
-    this.updateCommentWidth()
+    this.updateInteractionLayout()
   }
   updateCoHostElapsed(): void {
     const start = this.coHostState.connectionStartedAt
     this.coHostElapsed = start > 0 ? Math.max(0, Math.floor((Date.now() - start) / 1000)) : 0
   }
   showCoHost(): void {
-    if (this.coHostState.applicant) this.showCoHostPanel('incoming')
-    else this.showCoHostPanel(this.coHostState.isConnected ? 'actions' : 'candidates')
+    if (this.coGuestState.connected.length > 0 && !this.coHostState.isConnected) {
+      LiveToast.show(LiveKitResources.localizedString('tuilivekit.pusher.coguest.end_before_cohost'))
+      return
+    }
+    if (this.coHostState.applicant) {
+      if (this.coGuestState.connected.length === 0) this.showCoHostPanel('incoming')
+    } else this.showCoHostPanel(this.coHostState.isConnected ? 'actions' : 'candidates')
   }
   showCoHostPanel(panel: string): void {
     if ((!this.isSwitchingCoHostPanel && this.coHostPanel === panel) ||
@@ -124,16 +125,7 @@ export class PusherLivingViewController {
   @Track onCoGuestStageTap?: (x: number, y: number) => boolean
   @Track coGuestSmallWindowRegions?: () => Area[]
   @Track coGuestGridRegions?: () => Area[]
-  @Track interactionLayout: LiveInteractionLayout = new LiveInteractionLayout(undefined, 0, 0, false, 0, 0)
-  @Track interactionTop: number = -1
-  @Track composerCommentHeight: number = 184
-  // Welcome @Watch callbacks can calculate layout during UI dependency collection.
-  @Track private composerNormalContentHeight: number = 0
-  @Track private isWelcomeVisible: boolean = false
-  @Track private viewHeight: number = 0
   @Track private viewOriginY: number = 0
-  @Track private safeBottom: number = 0
-  private hasAnnouncement: boolean = false
 
   @Track readonly liveID: string
   @Track readonly giftDisplay: GiftDisplayController
@@ -145,7 +137,7 @@ export class PusherLivingViewController {
   @Track elapsedSeconds: number = 0
   @Track isPaused: boolean = false
   @Track pausedSeconds: number = 0
-  @Track likeCount: number = 0
+  @Track likeState: LikeState = new LikeState()
   @Track audienceUsers: User[] = []
   @Track audienceCount: number = 0
   @Track networkQuality: number = 0
@@ -153,11 +145,6 @@ export class PusherLivingViewController {
   @Track audienceState: AudienceState = new AudienceState()
   @Track coGuestState: CoGuestState = new CoGuestState()
   @Track isCoGuestStageActive: boolean = false
-  @Track messages: Message[] = []
-  @Track messageContentHeight: number = 0
-  @Track messageListWidth: number = 0
-  @Track welcome?: AudienceWelcome
-  @Track welcomeResetToken: number = 0
   @Track commentResetToken: number = 0
   @Track isMusicActive: boolean = false
   @Track isMusicSuspended: boolean = false
@@ -173,47 +160,34 @@ export class PusherLivingViewController {
   @Track isCoGuestSettingsPresented: boolean = false
   @Track isLiveStatusPresented: boolean = false
   @Track isCoGuestAudienceManagePresented: boolean = false
-  @Track likeAnimationOrigin: Position = { x: 0, y: 0 }
-  @Track viewWidth: number = 0
+
   private readonly audienceStore?: PusherAudienceStore
-  private readonly likeStore?: LikeStore
-  private readonly likeSender: LikeSender = new LikeSender()
-  private readonly commentStore: BarrageUIStore = new BarrageUIStore()
-  private readonly giftBarrageStore: GiftBarrageStore = new GiftBarrageStore()
+  @Track readonly stream: BarrageStreamController = new BarrageStreamController(BarrageScene.pusher)
   private commentToast?: LiveToast
-  private likeListener?: LikeListener
-  private likeSessionID: number = 0
   private isLikeActive: boolean = false
   private isCommentActive: boolean = false
   private isMusicInBackground: boolean = false
   private musicLifecycleCallback?: ApplicationStateChangeCallback
   private lastStageTapTime: number = 0
   private actionSeed: number = 0
-  private commentTop: number = 0
-  private commentBottom: number = 0
 
   constructor(liveID: string) {
     this.liveID = liveID
-    this.giftDisplay = new GiftDisplayController(liveID)
+    this.giftDisplay = new GiftDisplayController()
     if (liveID.length > 0) {
       this.audienceStore = new PusherAudienceStore(liveID)
-      this.likeStore = LikeStore.create(liveID)
     }
-    this.giftDisplay.setActive(false)
   }
 
   bindPresentationCallbacks(): void {
     // Called through @ObjectLink after construction so callbacks retain the observed proxy.
-    this.giftDisplay.onNoticeContentHeightChanged = () => this.updateInteractionLayout()
     this.bindAudienceStore()
     this.updateInteractionLayout()
   }
 
   unbindPresentationCallbacks(): void {
-    this.giftDisplay.onNoticeContentHeightChanged = undefined
     if (this.audienceStore !== undefined) {
       this.audienceStore.onStateChanged = undefined
-      this.audienceStore.onAudienceEntered = undefined
       this.audienceStore.onActionCompleted = undefined
     }
   }
@@ -260,7 +234,8 @@ export class PusherLivingViewController {
   updatePause(isPaused: boolean, seconds: number): void {
     this.isPaused = isPaused
     this.pausedSeconds = seconds
-    this.giftDisplay.setPresentationEnabled(!isPaused)
+    this.stream.setSuspended(isPaused)
+    this.giftDisplay.setSuspended(isPaused)
     this.updateMusicSuspension()
   }
 
@@ -274,96 +249,58 @@ export class PusherLivingViewController {
 
   deactivateAudience(resetState: boolean): void {
     this.audienceStore?.deactivate(resetState)
-    this.resetAudienceWelcomes()
+  }
+
+  activateLikeCount(liveID: string): void {
+    if (liveID.length === 0) {
+      this.deactivateLikeCount()
+      return
+    }
+    this.likeState = LikeStore.create(liveID).likeState
+  }
+
+  deactivateLikeCount(): void {
+    this.likeState = new LikeState()
   }
 
   activateLikes(): void {
-    const likeStore = this.likeStore
-    if (likeStore === undefined || this.isLikeActive) {
+    if (this.isLikeActive) {
       return
     }
     this.isLikeActive = true
-    const sessionID = ++this.likeSessionID
-    this.likeSender.activate((count: number) => {
-      likeStore.sendLike(count).catch(() => {
-      })
-    })
-    this.updateLikeCount(likeStore.likeState.totalLikeCount)
-    const listener = new LikeListener()
-    listener.onReceiveLikesMessage = (liveID: string, totalLikesReceived: number, sender: LiveUserInfo) => {
-      if (this.isLikeActive && this.likeSessionID === sessionID && liveID === this.liveID) {
-        this.updateLikeCount(totalLikesReceived)
-      }
-    }
-    this.likeListener = listener
-    likeStore.addLikeListener(listener)
-    this.likeAnimation.activate(this.liveID, () => this.likeAnimationOrigin)
+    this.activateLikeCount(this.liveID)
+    this.likeAnimation.bind(this.liveID)
   }
 
-  deactivateLikes(resetState: boolean, discardPending: boolean = false): void {
-    this.likeSessionID++
+  deactivateLikes(resetState: boolean): void {
     this.isLikeActive = false
-    this.likeSender.deactivate(discardPending)
-    if (this.likeListener !== undefined) {
-      this.likeStore?.removeLikeListener(this.likeListener)
-      this.likeListener = undefined
-    }
-    this.likeAnimation.deactivate()
+    this.likeAnimation.unbind()
     if (resetState) {
-      this.likeCount = 0
+      this.deactivateLikeCount()
     }
   }
 
-  activateComments(): void {
-    if (this.isCommentActive) {
-      return
-    }
+  activateComments(applicationActive: boolean): void {
+    if (this.isCommentActive || this.liveID.length === 0) return
     this.isCommentActive = true
-    this.giftDisplay.setActive(true)
-    this.commentStore.onStateChanged = (state: BarrageUIState) => {
-      if (this.isCommentActive) {
-        this.renderComments(state.comments)
-      }
+    this.stream.onSendError = (message: string) => {
+      if (this.isCommentActive) this.commentToast = LiveToast.show(message)
     }
-    this.commentStore.onSendError = (message: string) => {
-      if (this.isCommentActive) {
-        this.commentToast = LiveToast.show(message)
-      }
-    }
-    this.commentStore.activate(this.liveID, LoginStore.shared().state.loginUserInfo?.userID ?? '')
-    this.giftBarrageStore.onGiftBarrageSettled = (gift: LiveGiftBarrage) => {
-      if (this.isCommentActive) {
-        this.commentStore.appendGiftBarrage(gift)
-      }
-    }
-    this.giftBarrageStore.activate(this.liveID)
-  }
-
-  pauseComments(): void {
-    if (this.isCommentActive) {
-      this.giftBarrageStore.setCollectionEnabled(false)
-    }
-  }
-
-  resumeComments(): void {
-    if (this.isCommentActive) {
-      this.giftBarrageStore.setCollectionEnabled(true)
-    }
+    this.stream.attach()
+    this.stream.bind(this.liveID, LoginStore.shared().state.loginUserInfo?.userID ?? '', applicationActive, true,
+      this.isPaused, () => !this.isPaused)
+    this.giftDisplay.bind(this.liveID, this.isPaused, applicationActive)
   }
 
   deactivateComments(resetState: boolean): void {
     this.isCommentActive = false
-    if (resetState) this.hasAnnouncement = false
-    this.giftDisplay.setActive(false)
+    this.giftDisplay.unbind()
+    this.stream.onSendError = undefined
+    this.stream.unbind(!resetState)
+    this.isCommentComposerPresented = false
     this.commentResetToken++
-    this.commentStore.deactivate()
     this.commentToast?.dismiss()
     this.commentToast = undefined
-    this.giftBarrageStore.onGiftBarrageSettled = undefined
-    this.giftBarrageStore.deactivate()
-    if (resetState) {
-      this.renderComments([])
-    }
   }
 
   activateMusic(): void {
@@ -391,10 +328,9 @@ export class PusherLivingViewController {
   }
 
   resetAfterStartFailure(): void {
-    this.dismissCommentComposer()
     this.lastStageTapTime = 0
     this.deactivateAudience(true)
-    this.deactivateLikes(true, true)
+    this.deactivateLikes(true)
     this.deactivateComments(true)
     this.deactivateMusic()
     this.updatePause(false, 0)
@@ -409,11 +345,6 @@ export class PusherLivingViewController {
     this.isCoGuestAudienceManagePresented = false
   }
 
-  resetAudienceWelcomes(): void {
-    this.welcome = undefined
-    this.welcomeResetToken++
-  }
-
   updateCoGuest(state: CoGuestState): void {
     const needsLayoutUpdate =
       this.coGuestState.layout.templateId !== state.layout.templateId ||
@@ -423,7 +354,7 @@ export class PusherLivingViewController {
       this.coGuestState = state.copy()
     }
     if (needsLayoutUpdate) {
-      this.updateCommentWidth()
+      this.updateInteractionLayout()
     }
     if (state.hasUnreadApplicant && this.isCoGuestSettingsPresented) {
       this.coGuestActionHandler?.markApplicantsSeen()
@@ -443,47 +374,28 @@ export class PusherLivingViewController {
   }
 
   showCoGuestSettings(): void {
+    if (this.coHostState.isConnected) {
+      LiveToast.show(LiveKitResources.localizedString('tuilivekit.pusher.cohost.end_before_coguest'))
+      return
+    }
     this.isCoGuestSettingsPresented = true
     this.coGuestActionHandler?.markApplicantsSeen()
   }
 
-  sendComment(text: string): void {
-    if (this.isCommentActive) {
-      this.commentStore.sendComment(text)
-    }
+  updateInteractionLayout(): void {
+    // The provider also exposes the host frame in an empty dynamic layout.
+    const template = this.coGuestState.layout.templateId
+    const grid = this.coHostState.isConnected || template === CoGuestLayoutTemplate.gridLayout.templateId ||
+      (template === CoGuestLayoutTemplate.dynamicLayout.templateId && this.coGuestState.connected.length > 0)
+    const regions = grid ? (this.coGuestGridRegions?.() ?? []) : []
+    this.coHostStatusTop = this.coHostState.isConnected && regions.length > 0 ?
+      Math.min(...regions.map((area: Area) => Number(area.globalPosition.y))) - this.viewOriginY - 22 : -1
+    this.stream.updateSeatRegions(regions, this.coGuestSmallWindowRegions?.() ?? [])
   }
 
-  updateMessageContentHeight(height: number): void {
-    this.messageContentHeight = height
+  updateInteractionBounds(area: Area): void {
+    this.viewOriginY = Number(area.globalPosition.y)
     this.updateInteractionLayout()
-  }
-
-  updateCommentWidth(commentTop?: number, commentBottom?: number): void {
-    this.updateInteractionLayout()
-    if (commentTop !== undefined && commentBottom !== undefined && commentBottom > commentTop) {
-      this.commentTop = commentTop
-      this.commentBottom = commentBottom
-    }
-    if (this.viewWidth <= 0) {
-      return
-    }
-    const defaultWidth = Math.min(this.viewWidth * defaultWidthRatio, this.viewWidth - 24)
-    let width = defaultWidth
-    if (!this.coHostState.isConnected &&
-      (this.coGuestState.layout.templateId === CoGuestLayoutTemplate.floatLayout.templateId ||
-      this.coGuestState.layout.templateId === CoGuestLayoutTemplate.columnLayout.templateId)) {
-      const edges = (this.coGuestSmallWindowRegions?.() ?? []).filter((area: Area) => {
-        const top = area.globalPosition.y as number
-        return top + (area.height as number) > this.commentTop && top < this.commentBottom
-      }).map((area: Area) => (area.globalPosition.x as number) - 8)
-      if (edges.length > 0) {
-        width = Math.min(defaultWidth, Math.min(...edges) - 12)
-      }
-    }
-    const resolvedWidth = Math.max(17, width)
-    if (Math.abs(resolvedWidth - this.messageListWidth) > 0.5) {
-      this.messageListWidth = resolvedWidth
-    }
   }
 
   handleStageTap(globalX: number, globalY: number, localX: number, localY: number): void {
@@ -501,112 +413,13 @@ export class PusherLivingViewController {
     if (!isContinuousTap) {
       return
     }
-    this.likeAnimation.showStageLike({ x: localX, y: localY }, this.likeAnimationOrigin)
-    if (this.isLikeActive && !this.isPaused) {
-      this.likeSender.sendLike()
-    }
+    this.likeAnimation.showStageLike({ x: localX, y: localY })
   }
 
   private get canHandleStageLike(): boolean {
     return !this.isPaused && !this.isSettingsPresented && !this.isCommentComposerPresented && !this.isMusicPresented &&
       !this.isAudienceListPresented && !this.isAudienceManagePresented && !this.isEndConfirmationPresented &&
       !this.isCoGuestSettingsPresented && !this.isLiveStatusPresented && !this.isCoGuestAudienceManagePresented
-  }
-
-  private updateLikeCount(count: number): void {
-    this.likeCount = Math.max(0, count)
-  }
-
-  showSystemAnnouncement(): void {
-    if (this.hasAnnouncement) return
-    this.hasAnnouncement = true
-    this.messages = [new Message(`pusher-system-${this.liveID}`, '',
-      LiveKitResources.localizedString('tuilivekit.pusher.system_announcement'), 0, false, undefined, true)]
-      .concat(this.messages)
-  }
-
-  updateSafeBottom(value: number): void { this.safeBottom = value; this.updateInteractionLayout() }
-  updateInteractionBounds(area: Area, safeBottom: number): void {
-    this.viewHeight = area.height as number
-    this.viewOriginY = area.globalPosition.y as number
-    this.safeBottom = safeBottom
-    this.updateInteractionLayout()
-  }
-  setWelcomeVisible(visible: boolean): void {
-    this.isWelcomeVisible = visible
-    this.updateInteractionLayout()
-  }
-  dismissCommentComposer(): void {
-    this.isCommentComposerPresented = false
-    this.updateInteractionLayout()
-  }
-
-  presentCommentComposer(): void {
-    if (this.isCommentComposerPresented) return
-    const layout = this.interactionLayout
-    this.composerCommentHeight = Math.min(layout.commentHeight,
-      layout.visibleCommentHeight < 0 ? layout.commentHeight : layout.visibleCommentHeight)
-    this.composerNormalContentHeight = this.messageContentHeight
-    this.isCommentComposerPresented = true
-  }
-  private updateInteractionLayout(): void {
-    const statusRegions = this.coGuestGridRegions?.() ?? []
-    this.coHostStatusTop = this.coHostState.isConnected && statusRegions.length > 0 ?
-      Math.min(...statusRegions.map((area: Area) => Number(area.globalPosition.y))) - this.viewOriginY - 22 : -1
-
-    const template = this.coGuestState.layout.templateId
-    const grid = this.coHostState.isConnected || template === CoGuestLayoutTemplate.gridLayout.templateId ||
-      (template === CoGuestLayoutTemplate.dynamicLayout.templateId && this.coGuestState.connected.length > 0)
-    let top: number | undefined = undefined
-    if (grid) {
-      const bottoms = (this.coGuestGridRegions?.() ?? []).filter((area: Area) =>
-        (area.height as number) > 0 && (area.globalPosition.y as number) < this.viewOriginY + this.viewHeight &&
-        (area.globalPosition.y as number) + (area.height as number) > this.viewOriginY)
-        .map((area: Area) => (area.globalPosition.y as number) + (area.height as number) - this.viewOriginY)
-      top = bottoms.length === 0 ? this.viewHeight : Math.min(this.viewHeight, Math.max(...bottoms) + 8)
-    }
-    this.interactionTop = top ?? -1
-    const layout = new LiveInteractionLayout(top, this.viewHeight - this.safeBottom - 68 - 14,
-      this.isCommentComposerPresented ? this.composerNormalContentHeight : this.messageContentHeight,
-      this.isWelcomeVisible, this.giftDisplay.noticeContentHeight, this.viewHeight - this.safeBottom)
-    const previous = this.interactionLayout
-    if (layout.commentHeight !== previous.commentHeight || layout.visibleCommentHeight !== previous.visibleCommentHeight ||
-      layout.welcomeTop !== previous.welcomeTop || layout.giftNoticeBottom !== previous.giftNoticeBottom) this.interactionLayout = layout
-  }
-
-  private renderComments(comments: Comment[]): void {
-    const previous = new Map<string, Message>()
-    this.messages.forEach((message: Message) => previous.set(message.id, message))
-    const messages = comments.map((comment: Comment) => {
-      const message = previous.get(comment.id)
-      if (message !== undefined && message.userName === comment.senderName && message.content === comment.text &&
-        message.level === comment.level && message.isHost === comment.isHost &&
-        this.sameGift(message.gift, comment.gift)) {
-        return message
-      }
-      const gift = comment.gift
-      const snapshot = gift === undefined ? undefined : new LiveGiftBarrage(gift.giftID, gift.giftName,
-        gift.giftIconURL, gift.count, gift.senderID, gift.senderName, gift.senderLevel, gift.id)
-      return new Message(comment.id, comment.senderName, comment.text, comment.level, comment.isHost, snapshot)
-    })
-    if (this.hasAnnouncement) {
-      messages.unshift(previous.get(`pusher-system-${this.liveID}`) ??
-        new Message(`pusher-system-${this.liveID}`, '',
-          LiveKitResources.localizedString('tuilivekit.pusher.system_announcement'), 0, false, undefined, true))
-    }
-    if (messages.length !== this.messages.length ||
-      messages.some((message: Message, index: number) => message !== this.messages[index])) {
-      this.messages = messages
-    }
-  }
-
-  private sameGift(left: LiveGiftBarrage | undefined, right: LiveGiftBarrage | undefined): boolean {
-    if (left === undefined || right === undefined) {
-      return left === right
-    }
-    return left.id === right.id && left.giftID === right.giftID && left.giftName === right.giftName &&
-      left.giftIconURL === right.giftIconURL && left.count === right.count && left.senderID === right.senderID &&
-      left.senderName === right.senderName && left.senderLevel === right.senderLevel
   }
 
   private removeMusicLifecycle(): void {
@@ -636,11 +449,6 @@ export class PusherLivingViewController {
         this.audienceState = state.copy()
       }
     }
-    audienceStore.onAudienceEntered = (welcome: AudienceWelcome) => {
-      if (!this.isPaused) {
-        this.welcome = welcome
-      }
-    }
     audienceStore.onActionCompleted = (userID: string, action: Action, succeeded: boolean) => {
       this.completedAudienceAction = `${userID}|${action}|${succeeded ? 1 : 0}|${++this.actionSeed}`
       if (!succeeded || action === Action.follow || action === Action.unfollow) {
@@ -659,17 +467,10 @@ export class PusherLivingViewController {
 @Component
 export struct PusherLivingView {
   @ObjectLink controller: PusherLivingViewController
+  @ObjectLink pusherState: PusherState
   @StorageProp(LiveKitSafeArea.topKey) safeTop: number = 0
-  @StorageProp(LiveKitSafeArea.bottomKey) @Watch('onSafeBottomChanged') safeBottom: number = 0
+  @StorageProp(LiveKitSafeArea.bottomKey) safeBottom: number = 0
   @State @Watch('onAudienceCountChanged') private audienceSDKState: LiveAudienceState = new LiveAudienceState()
-  private commentTop: number = 0
-  private commentBottom: number = 0
-  @State private hostHeight: number = 0
-  private welcomeClipTop(): number {
-    return this.controller.interactionTop < 0 ? 0 :
-      Math.max(0, this.controller.interactionTop - this.controller.interactionLayout.welcomeTop)
-  }
-
   aboutToAppear(): void {
     this.controller.bindPresentationCallbacks()
     const store = this.controller.audienceSDKStore
@@ -688,15 +489,6 @@ export struct PusherLivingView {
 
   private toolbarHeight(): number {
     return this.safeBottom + 68
-  }
-
-  @State private composerHeight: number = 36
-  @State private composerBottomOffset: number = 0
-
-  private onSafeBottomChanged(): void { this.controller.updateSafeBottom(this.safeBottom) }
-  private messageListBottom(): number {
-    return this.controller.isCommentComposerPresented ?
-      this.composerBottomOffset + this.composerHeight + 6 : this.toolbarHeight() + 14
   }
 
   build() {
@@ -720,7 +512,7 @@ export struct PusherLivingView {
         avatarURL: this.controller.hostAvatarURL,
         audience: this.controller.audienceUsers,
         audienceCount: this.controller.audienceCount,
-        likeCount: this.controller.likeCount,
+        likeState: this.controller.likeState,
         elapsedSeconds: this.controller.elapsedSeconds,
         networkQuality: this.controller.networkQuality,
         onClose: () => this.controller.isEndConfirmationPresented = true,
@@ -730,29 +522,10 @@ export struct PusherLivingView {
         .width('calc(100% - 24vp)')
         .position({ x: 12, y: this.safeTop - 1 })
       BarrageStreamView({
-        messages: this.controller.messages,
-        maximumVisibleHeight: this.controller.isCommentComposerPresented ? -1 : this.controller.interactionLayout.visibleCommentHeight,
-        onContentHeightChanged: (height: number) => this.controller.updateMessageContentHeight(height),
+        controller: this.controller.stream,
+        pusherState: this.pusherState,
+        toolbarHeight: 68,
       })
-        .width(this.controller.messageListWidth > 0 ? this.controller.messageListWidth : `${defaultWidthRatio * 100}%`)
-        .height(this.controller.isCommentComposerPresented ? this.controller.composerCommentHeight :
-          this.controller.interactionLayout.commentHeight)
-        .position({ left: 12, bottom: this.messageListBottom() })
-        .onAreaChange((_: Area, area: Area) => {
-          this.commentTop = area.globalPosition.y as number
-          this.commentBottom = this.commentTop + (area.height as number)
-          this.controller.updateCommentWidth(this.commentTop, this.commentBottom)
-        })
-      AudienceWelcomeView({
-        welcome: this.controller.welcome,
-        resetToken: this.controller.welcomeResetToken,
-        onVisibilityChanged: (isVisible: boolean) => this.controller.setWelcomeVisible(isVisible),
-      })
-        .width('100%')
-        .height(28)
-        .clipShape(new RectShape({ width: this.controller.viewWidth, height: Math.max(0, 28 - this.welcomeClipTop()) })
-          .offset({ x: 0, y: this.welcomeClipTop() }))
-        .position({ left: 0, top: this.controller.interactionLayout.welcomeTop })
       LiveBottomToolbarView({
         isCoGuestStageActive: this.controller.isCoGuestStageActive,
         hasCoGuestUnread: this.controller.hasCoGuestUnread,
@@ -761,16 +534,13 @@ export struct PusherLivingView {
         onShowBackgroundMusic: () => this.controller.isMusicPresented = true,
         onCoGuest: () => this.controller.showCoGuestSettings(),
         onMore: () => this.controller.isSettingsPresented = true,
-        onLikeAnimationOrigin: (origin: Position) => this.controller.likeAnimationOrigin = origin,
       })
         .width('100%')
         .height(this.toolbarHeight())
         .position({ left: 0, bottom: 0 })
       LikeAnimationView({ controller: this.controller.likeAnimation })
         .hitTestBehavior(HitTestMode.None)
-      GiftDisplayView({ controller: this.controller.giftDisplay, safeAreaBottom: this.safeBottom,
-        noticeBottom: this.hostHeight - this.controller.interactionLayout.giftNoticeBottom,
-        noticeTopBoundary: this.controller.interactionTop })
+      GiftDisplayView({ controller: this.controller.giftDisplay })
         .hitTestBehavior(HitTestMode.None)
       PusherLivingSettingsView({
         isPresented: this.controller.isSettingsPresented,
@@ -780,17 +550,13 @@ export struct PusherLivingView {
         onToggleMute: () => this.controller.onToggleMute?.(),
         onPause: () => this.controller.onPause?.(),
         onShowBeauty: () => this.controller.onShowBeauty?.(),
-        onShowComment: () => this.controller.presentCommentComposer(),
+        onShowComment: () => this.controller.isCommentComposerPresented = true,
       })
       BarrageInputView({
         isPresented: this.controller.isCommentComposerPresented,
         resetToken: this.controller.commentResetToken,
-        onSend: (text: string) => this.controller.sendComment(text),
-        onHeightChanged: (height: number, bottomOffset: number) => {
-          this.composerHeight = height
-          this.composerBottomOffset = bottomOffset
-        },
-        onDismiss: () => this.controller.dismissCommentComposer(),
+        stream: this.controller.stream,
+        onDismiss: () => this.controller.isCommentComposerPresented = false,
       })
       PusherMusicView({
         isPresented: this.controller.isMusicPresented,
@@ -866,7 +632,7 @@ export struct PusherLivingView {
         liveID: this.controller.liveID,
         elapsedSeconds: this.controller.elapsedSeconds,
         onlineCount: this.controller.audienceCount,
-        likeCount: this.controller.likeCount,
+        likeState: this.controller.likeState,
         devicePresentation: this.controller.devicePresentation,
         onDismiss: () => this.controller.isLiveStatusPresented = false,
         onSetCaptureVolume: (volume: number) => this.controller.settingsActionHandler?.setCaptureVolume(volume),
@@ -882,10 +648,7 @@ export struct PusherLivingView {
       .width('100%')
       .height('100%')
       .onAreaChange((_: Area, area: Area) => {
-        this.hostHeight = area.height as number
-        this.controller.updateInteractionBounds(area, this.safeBottom)
-        this.controller.viewWidth = area.width as number
-        this.controller.updateCommentWidth(this.commentTop, this.commentBottom)
+        this.controller.updateInteractionBounds(area)
       })
       .gesture(TapGesture().onAction((event: GestureEvent) => {
         const finger = event.fingerList[0]

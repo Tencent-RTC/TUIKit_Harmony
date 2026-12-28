@@ -1,4 +1,4 @@
-import { V2TIMFollowTypeCheckResult, LiveInfo, LoginStore, V2TIMFriendshipListener, V2TIMManager, V2TIMUserFullInfo } from '@tencentcloud/atomicxcore'
+import { LikeState, V2TIMFollowTypeCheckResult, LiveInfo, LoginStore, V2TIMFriendshipListener, V2TIMManager, V2TIMUserFullInfo } from '@tencentcloud/atomicxcore'
 import { LiveKitResources } from '../../../common/LiveKitResources'
 import { rgba, white } from '../../../common/theme/LiveTheme'
 
@@ -9,7 +9,7 @@ export function isFollowed(followType: number): boolean {
 @Component
 export struct HostInfoView {
   @Prop @Watch('bind') liveInfo: LiveInfo
-  @Prop likeCount: number = 0
+  @ObjectLink likeState: LikeState
   onError?: (message: string) => void
   @State private hostUserID: string = ''
   @State private followingHostUserIDs: string[] = []
@@ -136,7 +136,7 @@ export struct HostInfoView {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .constraintSize({ maxWidth: 80 })
           .layoutWeight(1)
-        Text(LiveKitResources.localizedFormat('tuilivekit.player.like_count', this.likeCount))
+        Text(LiveKitResources.localizedFormat('tuilivekit.player.like_count', this.likeState.totalLikeCount))
           .fontSize(10)
           .fontColor(white(0.6))
           .maxLines(1)

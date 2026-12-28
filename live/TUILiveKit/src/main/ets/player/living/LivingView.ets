@@ -1,20 +1,16 @@
 import { LivingScrimView, LivingScrimDirection } from '../../common/theme/LiveSeat'
-import { RectShape } from '@kit.ArkUI'
-import { LiveInfo, LoginStore, UserProfile } from '@tencentcloud/atomicxcore'
-import { AudienceWelcome, AudienceWelcomeView } from '../../common/audience/AudienceWelcomeView'
-import { BarrageInputView } from '../../common/barrage/BarrageInputView'
-import { BarrageUIState, BarrageUIStore, Comment } from '../../common/barrage/BarrageStore'
-import { BarrageStreamView, defaultWidthRatio, LiveInteractionLayout, Message } from '../../common/barrage/BarrageStreamView'
-import { GiftDisplayController, GiftDisplayItem, GiftDisplayView } from '../../common/gift/display/GiftDisplayView'
-import { GiftBarrageStore, LiveGiftBarrage } from '../../common/gift/GiftBarrageStore'
-import { GiftSendPanelView } from '../../common/gift/send/GiftSendPanelView'
+import { AtomicPlayer, AtomicPusher, LikeState, LikeStore, LiveInfo, PusherState } from '@tencentcloud/atomicxcore'
+import { BarrageInputView, canOpenComposer } from '../../common/barrage/BarrageInputView'
+import { BarrageScene, BarrageStreamController, BarrageStreamView } from '../../common/barrage/BarrageStreamView'
+import { GiftDisplayController, GiftDisplayView } from '../../common/gift/display/GiftDisplayView'
+import { GiftSendPanelController, GiftSendPanelView } from '../../common/gift/send/GiftSendPanelView'
 import { LikeAnimationController, LikeAnimationView } from '../../common/like/LikeAnimationView'
-import { LiveUIState, LiveUIStore } from '../../common/like/LiveUIStore'
+import { PlayerOrientation } from '../../common/LandscapeManager'
 import { LiveKitResources, LiveKitSafeArea } from '../../common/LiveKitResources'
-import { LiveToast } from '../../common/theme/LiveToastView'
-import { dismissAllBottomSheets } from '../../common/theme/BottomSheetView'
 import { MorePanel } from './more/MorePanel'
+import { QualityController } from './more/QualityPanel'
 import { rgba, white } from '../../common/theme/LiveTheme'
+import { CleanScreenAnimationState, SwipeCleanScreenView } from '../../common/SwipeCleanScreenView'
 import { AudienceListPanel } from './audience/AudienceListPanel'
 import { AudienceView } from './audience/AudienceView'
 import { CoGuestIcon, CoGuestIconController, CoGuestStatus } from './coguest/CoGuestIcon'
@@ -26,72 +22,58 @@ import { HostInfoView } from './hostinfo/HostInfoView'
 const bottomBarBottomInset: number = 3
 const bottomBarHeight: number = 39
 const toolbarHorizontalInset: number = 12
-const messageBottomSpacing: number = 14
 
 @Observed
 export class LivingViewController {
+  readonly cleanScreen: CleanScreenAnimationState = new CleanScreenAnimationState()
+
   onToast?: (message: string) => void
-  onFloatingWindowRequested?: (uiContext: UIContext) => void
-  isFloatingPanelPresented: boolean = false
+  player?: AtomicPlayer
+  isMorePanelPresented: boolean = false
+  readonly quality: QualityController = new QualityController()
   readonly coGuest: CoGuestIconController = new CoGuestIconController()
   readonly likeAnimation: LikeAnimationController = new LikeAnimationController()
-  giftDisplay?: GiftDisplayController
   liveInfo?: LiveInfo
   isJoinedChannel: boolean = false
-  isCleanScreen: boolean = false
-  cleanScreenProgress: number = 0
-  messages: Message[] = []
+  isLandscapeMode: boolean = false
+  isLandscapeAvailable: boolean = false
+  onSwitchLandscape?: () => void
+  onSwitchPortrait?: () => void
+  onOrientationStyleApplied?: (landscape: boolean) => void
   isCoHostConnected: boolean = false
   connectionStatusTop: number = -1
   videoSeatRegions?: () => Area[]
-  interactionLayout: LiveInteractionLayout = new LiveInteractionLayout(undefined, 0, 0, false, 0, 0)
-  interactionTop: number = -1
-  normalMessageBottom: number = 56
-  composerCommentHeight: number = 184
-  private composerNormalContentHeight: number = 0
-  private giftPanelHeight?: number
-  private isWelcomeVisible: boolean = false
-  private hostHeight: number = 0
   private hostOriginY: number = 0
-  private safeBottom: number = 0
-
-  messageContentHeight: number = 0
   isCommentComposerPresented: boolean = false
   commentResetToken: number = 0
   commentStartsWithEmoji: boolean = false
   commentModeRequestToken: number = 0
   isGiftPanelPresented: boolean = false
   isAudienceListPresented: boolean = false
-  isGiftPanelAbove: boolean = false
-  likeCount: number = 0
-  welcome?: AudienceWelcome
-  welcomeResetToken: number = 0
+  isAuxiliaryPanelPresented: boolean = false
+  likeState: LikeState = new LikeState()
   audienceListLiveID: string = ''
   likeButtonCenter: Position = { x: 0, y: 0 }
   viewWidth: number = 1
   private activatedRoomLiveID?: string
-  private cleanScreenStateAtGestureStart: boolean = false
-  private lastStageLikeTapTime: number = 0
-  private readonly commentStore: BarrageUIStore = new BarrageUIStore()
-  private readonly giftBarrageStore: GiftBarrageStore = new GiftBarrageStore()
-  private readonly likeStore: LiveUIStore = new LiveUIStore()
+  private applicationActive: boolean = true
+  readonly stream: BarrageStreamController = new BarrageStreamController(BarrageScene.playerPortrait)
+  readonly giftDisplay: GiftDisplayController = new GiftDisplayController()
+  readonly giftSendPanel: GiftSendPanelController = new GiftSendPanelController()
 
   constructor() {
-    this.commentStore.onSendError = (message: string) => {
+    this.stream.onSendError = (message: string) => {
       if (this.isJoinedChannel && this.activatedRoomLiveID === this.liveInfo?.liveID) {
         this.onToast?.(message)
       }
     }
-    this.commentStore.onStateChanged = (state: BarrageUIState) => {
-      if (this.liveInfo?.liveID === state.liveID) {
-        this.messages = [new Message(`player-system-${state.liveID}`, '',
-          LiveKitResources.localizedString('tuilivekit.player.system_announcement'), 0, false, undefined, true)]
-          .concat(state.comments.map((comment: Comment) => new Message(comment.id, comment.senderName,
-          comment.text, comment.level, comment.isHost, comment.gift)))
-      }
+    this.likeAnimation.enableTouchInteraction()
+    this.cleanScreen.onSwipeRight = (): void => {
+      this.onSwipeRight()
     }
-    this.giftBarrageStore.onGiftBarrageSettled = (gift: LiveGiftBarrage) => this.commentStore.appendGiftBarrage(gift)
-    this.likeStore.onStateChanged = (state: LiveUIState) => this.likeCount = state.likeCount
+    this.cleanScreen.onSwipeLeft = (): void => {
+      this.onSwipeLeft()
+    }
   }
 
   set onCoGuestUiStateChanged(callback: ((state: CoGuestStatus) => void) | undefined) {
@@ -102,14 +84,25 @@ export class LivingViewController {
     return this.coGuest.onUiStateChanged
   }
 
+  get hasPresentedPanel(): boolean {
+    return this.isCommentComposerPresented || this.isGiftPanelPresented || this.isMorePanelPresented ||
+      this.isAudienceListPresented || this.isAuxiliaryPanelPresented
+  }
+
+  setAuxiliaryPanelPresented(isPresented: boolean): void {
+    this.isAuxiliaryPanelPresented = isPresented
+  }
+
   bind(liveInfo: LiveInfo): void {
     this.updateLiveInfo(liveInfo)
-    this.messages = []
   }
 
   updateLiveInfo(liveInfo: LiveInfo): void {
     this.liveInfo = liveInfo
     this.coGuest.activate(liveInfo)
+    if (this.activatedRoomLiveID === liveInfo.liveID && this.stream.isBound) {
+      this.activateRoomFeatures(liveInfo.liveID, liveInfo.liveOwner.userID, this.applicationActive)
+    }
   }
 
   setJoinedChannel(joined: boolean): void {
@@ -120,8 +113,8 @@ export class LivingViewController {
     this.updateInteractionLayout()
     if (!joined) {
       this.dismissInteractionOverlays(true)
-      if (this.isCleanScreen) {
-        this.setCleanScreen(false, false)
+      if (this.cleanScreen.isCleanMode) {
+        this.setCleanMode(false, false)
       }
     }
   }
@@ -138,63 +131,106 @@ export class LivingViewController {
     this.coGuest.invalidateMicrophoneRequests()
   }
 
-  activateRoomFeatures(liveID: string, hostUserID: string): void {
-    if (this.activatedRoomLiveID === liveID) {
+  activateRoomFeatures(liveID: string, hostUserID: string, applicationActive: boolean): void {
+    this.applicationActive = applicationActive
+    const suspended = this.cleanScreen.isCleanMode && !this.isLandscapeMode
+    if (this.activatedRoomLiveID === liveID && this.stream.isBound) {
+      this.stream.bind(liveID, hostUserID, applicationActive, undefined, suspended, () =>
+        this.isJoinedChannel && !this.cleanScreen.isCleanMode && !this.isLandscapeMode)
       return
     }
     this.deactivateRoomFeatures()
-    this.commentStore.activate(liveID, hostUserID)
-    this.giftDisplay = new GiftDisplayController(liveID)
-    this.giftDisplay.onNoticeContentHeightChanged = () => this.updateInteractionLayout()
-    this.giftBarrageStore.activate(liveID)
+    this.stream.attach()
+    this.stream.bind(liveID, hostUserID, applicationActive, true, suspended, () =>
+      this.isJoinedChannel && !this.cleanScreen.isCleanMode && !this.isLandscapeMode)
+    this.giftDisplay.setLandscapeMode(this.isLandscapeMode)
+    this.giftDisplay.bind(liveID, this.cleanScreen.isCleanMode, applicationActive)
     this.audienceListLiveID = liveID
-    this.likeStore.activate(liveID)
-    this.likeAnimation.activate(liveID, () => this.likeButtonCenter)
+    this.activateLikeCount(liveID)
+    this.likeAnimation.bind(liveID)
     this.activatedRoomLiveID = liveID
-    this.updateGiftPresentationState()
+    this.updateInteractionLayout()
   }
 
   deactivateRoomFeatures(): void {
     if (this.activatedRoomLiveID === undefined) {
       return
     }
-    this.commentStore.deactivate()
-    this.giftBarrageStore.deactivate()
-    if (this.giftDisplay !== undefined) this.giftDisplay.onNoticeContentHeightChanged = undefined
-    this.giftDisplay = undefined
+    this.dismissInteractionOverlays(true)
+    this.giftDisplay.unbind()
+    this.stream.unbind()
     this.audienceListLiveID = ''
     this.isAudienceListPresented = false
-    this.likeStore.deactivate()
-    this.likeAnimation.deactivate()
-    this.welcomeResetToken++
+    this.deactivateLikeCount()
+    this.likeAnimation.unbind()
     this.activatedRoomLiveID = undefined
   }
 
+  activateLikeCount(liveID: string): void {
+    this.likeState = LikeStore.create(liveID).likeState
+  }
+
+  deactivateLikeCount(): void {
+    this.likeState = new LikeState()
+  }
+
   prepareForReuse(): void {
-    this.messages = []
-    this.messageContentHeight = 0
-    this.composerNormalContentHeight = 0
-    this.giftPanelHeight = undefined
-    this.isWelcomeVisible = false
-    this.dismissCommentComposer()
-    this.setCleanScreen(false, false)
+    this.setCleanMode(false, false)
     this.dismissInteractionOverlays(true)
     this.likeAnimation.removeAllAnimations()
-    this.lastStageLikeTapTime = 0
+    this.likeAnimation.resetStageTap()
     this.liveInfo = undefined
     this.isJoinedChannel = false
     this.coGuest.deactivate()
   }
 
-  setCleanScreen(cleanScreen: boolean, animated: boolean, uiContext?: UIContext): void {
-    this.isCleanScreen = cleanScreen
-    this.updateGiftPresentationState()
-    const target = cleanScreen ? 1 : 0
-    if (animated && uiContext !== undefined) {
-      uiContext.animateTo({ duration: 300, curve: Curve.EaseOut }, () => this.cleanScreenProgress = target)
-    } else {
-      this.cleanScreenProgress = target
+  setCleanMode(clean: boolean, animated: boolean, uiContext?: UIContext): void {
+    this.cleanScreen.setCleanMode(clean, animated, uiContext)
+  }
+
+  onSwipeRight(): void {
+    this.applyCleanModeBusiness()
+  }
+
+  onSwipeLeft(): void {
+    this.applyCleanModeBusiness()
+  }
+
+  private applyCleanModeBusiness(): void {
+    this.dismissInteractionOverlays()
+    this.likeAnimation.resetStageTap()
+    this.stream.setSuspended(this.cleanScreen.isCleanMode)
+    this.giftDisplay.setSuspended(this.cleanScreen.isCleanMode)
+  }
+
+  setLandscapeAvailable(available: boolean): void {
+    this.isLandscapeAvailable = available
+  }
+
+  applyOrientationStyle(orientation: PlayerOrientation): void {
+    this.onOrientationStyleApplied?.(orientation === PlayerOrientation.landscape)
+  }
+
+  setLandscapeMode(landscape: boolean): void {
+    if (this.isLandscapeMode === landscape) return
+    this.closePanel()
+    this.isLandscapeMode = landscape
+    this.cleanScreen.setCleanAppearanceSuspended(landscape)
+    this.stream.setLandscapeMode(landscape)
+    this.stream.setScene(landscape ? BarrageScene.playerLandscape : BarrageScene.playerPortrait)
+    this.giftDisplay.setLandscapeMode(landscape)
+    this.likeAnimation.enableTouchInteraction(!landscape)
+    if (this.activatedRoomLiveID !== undefined && this.liveInfo !== undefined) {
+      this.activateRoomFeatures(this.activatedRoomLiveID, this.liveInfo.liveOwner.userID, this.applicationActive)
+      if (landscape) this.stream.bindGiftBarrage()
     }
+    if (landscape) this.stream.resetPresentation()
+    this.applyOrientationStyle(landscape ? PlayerOrientation.landscape : PlayerOrientation.portrait)
+  }
+
+  closePanel(): void {
+    this.isGiftPanelPresented = false
+    this.dismissInteractionOverlays()
   }
 
   dismissInteractionOverlays(resetCommentDraft: boolean = false): void {
@@ -202,192 +238,118 @@ export class LivingViewController {
       this.commentResetToken++
     }
     this.dismissCommentComposer()
-    this.isGiftPanelPresented = false
+    this.giftSendPanel.dismiss()
     this.isAudienceListPresented = false
-    this.isFloatingPanelPresented = false
+    this.isMorePanelPresented = false
+    this.isAuxiliaryPanelPresented = false
   }
 
   dismissCommentComposer(): void {
     this.isCommentComposerPresented = false
-    this.updateInteractionLayout()
   }
 
   presentCommentComposer(showEmojiPanel: boolean = false): void {
-    if (this.commentStore.isSelfMessageBanned()) {
-      LiveToast.show(BarrageUIStore.sendErrorMessage(10017))
-      return
-    }
+    if (!canOpenComposer(this.stream)) return
     this.isAudienceListPresented = false
-    this.isGiftPanelPresented = false
+    this.giftSendPanel.dismiss()
     this.commentStartsWithEmoji = showEmojiPanel
     this.commentModeRequestToken++
-    if (this.isCommentComposerPresented) return
-    const layout = this.interactionLayout
-    this.composerCommentHeight = Math.min(layout.commentHeight,
-      layout.visibleCommentHeight < 0 ? layout.commentHeight : layout.visibleCommentHeight)
-    this.composerNormalContentHeight = this.messageContentHeight
     this.isCommentComposerPresented = true
-  }
-
-  sendComment(text: string): void {
-    this.commentStore.sendComment(text)
   }
 
   presentGiftSendPanel(): void {
     this.isAudienceListPresented = false
     this.dismissCommentComposer()
-    this.isGiftPanelPresented = true
+    this.giftSendPanel.show(this.activatedRoomLiveID ?? '')
   }
 
   presentAudienceList(): void {
     this.dismissCommentComposer()
-    this.isGiftPanelPresented = false
+    this.giftSendPanel.dismiss()
     this.isAudienceListPresented = true
   }
 
-  updateGiftPanelPresentation(isPresented: boolean, heightAboveSafeArea: number): void {
-    this.giftPanelHeight = isPresented ? heightAboveSafeArea : undefined
-    this.updateInteractionLayout()
-    this.isGiftPanelAbove = isPresented
+  toggleBarrage(): void {
+    this.stream.isBarrageEnabled = !this.stream.isBarrageEnabled
   }
 
-  updateMessageContentHeight(height: number): void {
-    this.messageContentHeight = height
+  updateInteractionBounds(area: Area): void {
+    this.hostOriginY = Number(area.globalPosition.y)
     this.updateInteractionLayout()
   }
 
-  updateSafeBottom(value: number): void { this.safeBottom = value; this.updateInteractionLayout() }
-  updateInteractionBounds(area: Area, safeBottom: number): void {
-    this.hostHeight = area.height as number
-    this.hostOriginY = area.globalPosition.y as number
-    this.safeBottom = safeBottom
-    this.updateInteractionLayout()
-  }
-  setWelcomeVisible(visible: boolean): void { this.isWelcomeVisible = visible; this.updateInteractionLayout() }
   updateInteractionLayout(): void {
-    const regions = this.videoSeatRegions?.() ?? []
+    const regions = this.isJoinedChannel ? (this.videoSeatRegions?.() ?? []) : []
     this.connectionStatusTop = this.isCoHostConnected && regions.length > 0 ?
       Math.min(...regions.map((area: Area) => Number(area.globalPosition.y))) - this.hostOriginY - 22 : -1
-
-    const normalBottom = this.hostHeight - this.safeBottom - bottomBarBottomInset - bottomBarHeight - messageBottomSpacing
-    const bottoms = (this.isJoinedChannel ? (this.videoSeatRegions?.() ?? []) : []).filter((area: Area) =>
-      (area.height as number) > 0 && (area.globalPosition.y as number) < this.hostOriginY + this.hostHeight &&
-      (area.globalPosition.y as number) + (area.height as number) > this.hostOriginY)
-      .map((area: Area) => (area.globalPosition.y as number) + (area.height as number) - this.hostOriginY)
-    const candidate = bottoms.length === 0 ? undefined : Math.min(this.hostHeight, Math.max(...bottoms) + 8)
-    const top = candidate !== undefined && normalBottom - candidate >= 184 ? candidate : undefined
-    this.interactionTop = top ?? -1
-    const bottom = this.giftPanelHeight === undefined ? normalBottom :
-      Math.min(normalBottom, this.hostHeight - this.safeBottom - this.giftPanelHeight - 4)
-    this.normalMessageBottom = this.hostHeight - bottom
-    const layout = new LiveInteractionLayout(top, bottom,
-      this.isCommentComposerPresented ? this.composerNormalContentHeight : this.messageContentHeight,
-      this.isWelcomeVisible, this.giftDisplay?.noticeContentHeight ?? 0, this.hostHeight - this.safeBottom)
-    const previous = this.interactionLayout
-    if (layout.commentHeight !== previous.commentHeight || layout.visibleCommentHeight !== previous.visibleCommentHeight ||
-      layout.welcomeTop !== previous.welcomeTop || layout.giftNoticeBottom !== previous.giftNoticeBottom) this.interactionLayout = layout
-  }
-
-  enqueueWelcome(welcome: AudienceWelcome): void {
-    if (this.isJoinedChannel && !this.isCleanScreen) {
-      this.welcome = welcome
-    }
+    this.stream.updateSeatRegions(regions)
   }
 
   sendLikeFromButton(origin?: Position): void {
     if (origin !== undefined) {
       this.likeAnimation.showButtonLike(origin)
     }
-    this.likeStore.sendLike()
   }
 
   handleStageTap(x: number, y: number, height: number): void {
-    if (!this.isJoinedChannel || this.isCleanScreen || this.liveInfo === undefined) {
-      return
-    }
-    const now = Date.now() / 1000
-    const isContinuousTap = now - this.lastStageLikeTapTime <= 0.42
-    this.lastStageLikeTapTime = now
-    if (!isContinuousTap) {
+    if (!this.isJoinedChannel || this.cleanScreen.isCleanMode || this.isLandscapeMode || this.liveInfo === undefined) {
       return
     }
     const point: Position = {
       x: Math.min(Math.max(x, 28), Math.max(this.viewWidth - 28, 28)),
       y: Math.min(Math.max(y - 8, 62), Math.max(height - 24, 62)),
     }
-    this.likeAnimation.showStageLike(point, this.likeButtonCenter)
-    this.likeStore.sendLike()
+    this.likeAnimation.handleStageTap(point)
   }
 
   resetStageTap(): void {
-    this.lastStageLikeTapTime = 0
-  }
-
-  beginCleanScreenTransition(): void {
-    this.dismissInteractionOverlays()
-    this.lastStageLikeTapTime = 0
-    this.cleanScreenStateAtGestureStart = this.isCleanScreen
-  }
-
-  updateCleanScreenTransition(translationX: number): void {
-    const distance = Math.max(this.viewWidth, 1)
-    const progress = this.cleanScreenStateAtGestureStart ? Math.min(Math.max(-translationX / distance, 0), 1) :
-      Math.min(Math.max(translationX / distance, 0), 1)
-    this.cleanScreenProgress = this.cleanScreenStateAtGestureStart ? 1 - progress : progress
-  }
-
-  endCleanScreenTransition(translationX: number, velocityX: number, uiContext: UIContext): void {
-    const progress = Math.min(Math.abs(translationX) / Math.max(this.viewWidth, 1), 1)
-    const shouldChange = this.cleanScreenStateAtGestureStart ? translationX < 0 && (progress >= 0.22 || velocityX <= -450) :
-      translationX > 0 && (progress >= 0.22 || velocityX >= 450)
-    this.setCleanScreen(shouldChange ? !this.cleanScreenStateAtGestureStart : this.cleanScreenStateAtGestureStart, true,
-      uiContext)
-  }
-
-  private updateGiftPresentationState(): void {
-    const isEnabled = this.activatedRoomLiveID !== undefined && !this.isCleanScreen
-    this.giftBarrageStore.setCollectionEnabled(isEnabled)
-    this.giftDisplay?.setPresentationEnabled(isEnabled)
+    this.likeAnimation.resetStageTap()
   }
 }
 
 @Component
 export struct LivingView {
   @ObjectLink controller: LivingViewController
+  @State private pusherState: PusherState = AtomicPusher.shared().getState()
+  @ObjectLink cleanScreen: CleanScreenAnimationState
   @ObjectLink coGuest: CoGuestIconController
   @StorageProp(LiveKitSafeArea.topKey) safeTop: number = 0
   @StorageProp(LiveKitSafeArea.bottomKey) @Watch('updateLikeButtonCenter') safeBottom: number = 0
   @State private viewHeight: number = 0
-  @State private composerHeight: number = 36
-  @State private composerBottomOffset: number = 0
   @State private commentScale: number = 1
   @State private giftScale: number = 1
   @State private likeScale: number = 1
   @State private moreScale: number = 1
+  @State private controlsVisible: boolean = true
   private isMounted: boolean = false
-  private floatingRequest: number = 0
   private likeLayerWidth: number = 0
   private likeLayerHeight: number = 0
+  private idleTimer: number = 0
+  private idleGeneration: number = 0
 
   aboutToAppear(): void {
     this.isMounted = true
+    this.controller.onOrientationStyleApplied = (landscape: boolean): void => {
+      if (landscape) {
+        this.showControls()
+      } else {
+        clearTimeout(this.idleTimer)
+        this.idleGeneration++
+        this.controlsVisible = true
+      }
+    }
+    if (this.controller.isLandscapeMode) this.showControls()
   }
 
   aboutToDisappear(): void {
     this.isMounted = false
-    this.floatingRequest++
+    clearTimeout(this.idleTimer)
+    this.idleGeneration++
+    this.controller.onOrientationStyleApplied = undefined
   }
 
-  private startFloating(): void {
-    if (!this.isMounted || !this.controller.isFloatingPanelPresented || !this.showBusiness()) return
-    const liveID = this.controller.liveInfo?.liveID
-    const request = ++this.floatingRequest
-    this.controller.isFloatingPanelPresented = false
-    dismissAllBottomSheets(() => {
-      if (!this.isMounted || request !== this.floatingRequest || liveID !== this.controller.liveInfo?.liveID ||
-        !this.showBusiness()) return
-      this.controller.onFloatingWindowRequested?.(this.getUIContext())
-    })
+  private cleanProgress(): number {
+    return this.cleanScreen.effectiveProgress
   }
 
   private updateLikeButtonCenter(): void {
@@ -404,6 +366,9 @@ export struct LivingView {
     if (this.likeLayerWidth <= 0 || this.likeLayerHeight <= 0) {
       return undefined
     }
+    if (this.controller.isLandscapeMode) {
+      return { x: this.controller.viewWidth - 47, y: this.viewHeight - 55 }
+    }
     this.updateLikeButtonCenter()
     return {
       x: this.controller.likeButtonCenter.x as number,
@@ -412,26 +377,60 @@ export struct LivingView {
   }
 
   private showBusiness(): boolean {
-    return this.controller.isJoinedChannel && !this.controller.isCleanScreen
+    return this.controller.isJoinedChannel && !this.cleanScreen.isCleanMode && !this.controller.isLandscapeMode
   }
 
   private movableVisible(): boolean {
-    return this.controller.isJoinedChannel && (!this.controller.isCleanScreen || this.controller.cleanScreenProgress < 1)
+    return this.controller.isJoinedChannel && !this.controller.isLandscapeMode &&
+      (!this.cleanScreen.isCleanMode || this.cleanProgress() < 1)
   }
 
   private bottomBarBottom(): number {
     return this.safeBottom + bottomBarBottomInset
   }
 
-  private welcomeClipTop(): number {
-    return this.controller.interactionTop < 0 ? 0 :
-      Math.max(0, this.controller.interactionTop - this.controller.interactionLayout.welcomeTop)
+  private controlsShown(): boolean {
+    return this.controlsVisible && !this.controller.isGiftPanelPresented && this.controller.isLandscapeMode
   }
 
-  private onSafeBottomChanged(): void { this.controller.updateSafeBottom(this.safeBottom) }
-  private messageListBottom(): number {
-    return this.controller.isCommentComposerPresented ? this.composerBottomOffset + this.composerHeight + 6 :
-      this.controller.normalMessageBottom
+  private showControls(): void {
+    if (!this.controller.isLandscapeMode) return
+    this.controlsVisible = true
+    this.scheduleControlsHide()
+  }
+
+  private hideControls(): void {
+    clearTimeout(this.idleTimer)
+    this.idleGeneration++
+    this.controlsVisible = false
+  }
+
+  private toggleControls(): void {
+    if (!this.controller.isLandscapeMode) return
+    if (this.controller.isCommentComposerPresented || this.controller.isGiftPanelPresented) {
+      this.controller.closePanel()
+      this.showControls()
+      return
+    }
+    if (this.controlsVisible) this.hideControls()
+    else this.showControls()
+  }
+
+  private scheduleControlsHide(): void {
+    clearTimeout(this.idleTimer)
+    this.idleGeneration++
+    const generation: number = this.idleGeneration
+    if (!this.controller.isLandscapeMode || this.controller.isGiftPanelPresented) return
+    this.idleTimer = setTimeout(() => {
+      if (generation !== this.idleGeneration || !this.controller.isLandscapeMode ||
+        this.controller.isGiftPanelPresented) return
+      this.controlsVisible = false
+    }, 4000)
+  }
+
+  private onGiftVisibilityChanged(shown: boolean): void {
+    this.controller.isGiftPanelPresented = shown
+    if (!shown) this.showControls()
   }
 
   @Builder
@@ -490,7 +489,8 @@ export struct LivingView {
       this.barButton('livekit_player_floating', 'tuilivekit.player.floating_play', this.moreScale,
         (scale: number) => this.moreScale = scale, () => {
           this.controller.dismissInteractionOverlays()
-          this.controller.isFloatingPanelPresented = true
+          this.controller.quality.configure(this.controller.player, this.controller.liveInfo?.liveID ?? '')
+          this.controller.isMorePanelPresented = true
         })
       this.barButton('livekit_player_like', 'tuilivekit.player.like', this.likeScale,
         (scale: number) => this.likeScale = scale, () => this.controller.sendLikeFromButton(this.buttonLikeOrigin()))
@@ -500,205 +500,335 @@ export struct LivingView {
     .alignItems(VerticalAlign.Center)
   }
 
+  @Builder
+  landscapeTopBar() {
+    Row() {
+      Image($r('app.media.livekit_return_arrow_icon'))
+        .width(28)
+        .height(36)
+        .objectFit(ImageFit.Contain)
+        .onClick(() => this.controller.onSwitchPortrait?.())
+      HostInfoView({
+        liveInfo: this.controller.liveInfo ?? new LiveInfo(),
+        likeState: this.controller.likeState,
+      })
+        .margin({ left: 12 })
+      Blank()
+    }
+    .width('calc(100% - 60vp)')
+    .height(36)
+    .opacity(this.controlsShown() ? 1 : 0)
+    .enabled(this.controlsShown())
+    .position({ x: 30, y: 28 })
+  }
+
+  @Builder
+  landscapeBottomBar() {
+    Row() {
+      if (this.controller.stream.isBarrageEnabled) {
+        Stack({ alignContent: Alignment.End }) {
+          Text(LiveKitResources.localizedString('tuilivekit.player.comment_placeholder'))
+            .fontSize(12)
+            .fontColor('#80FFFFFF')
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .width('100%')
+            .height(40)
+            .padding({ left: 14, right: 48 })
+            .border({ width: 1, color: '#0FFFFFFF' })
+            .borderRadius(18)
+            .backgroundColor('#2E0A0A0F')
+            .onClick(() => {
+              this.controller.presentCommentComposer(false)
+              this.showControls()
+            })
+          Image(LiveKitResources.image('livekit_comment_emoji'))
+            .width(28)
+            .height(28)
+            .objectFit(ImageFit.Contain)
+            .margin({ right: 10 })
+            .onClick(() => {
+              this.controller.presentCommentComposer(true)
+              this.showControls()
+            })
+        }
+        .width(120)
+        .height(40)
+      }
+      Image(this.controller.stream.isBarrageEnabled ? $r('app.media.livekit_barrage_toggle_on') :
+        $r('app.media.livekit_barrage_toggle_off'))
+        .width(34)
+        .height(34)
+        .objectFit(ImageFit.Contain)
+        .margin({ left: 14 })
+        .onClick(() => this.controller.toggleBarrage())
+      Blank()
+      Image($r('app.media.livekit_player_gift'))
+        .width(34)
+        .height(34)
+        .objectFit(ImageFit.Contain)
+        .onClick(() => this.controller.presentGiftSendPanel())
+      Image($r('app.media.livekit_player_like'))
+        .width(34)
+        .height(34)
+        .objectFit(ImageFit.Contain)
+        .margin({ left: 14 })
+        .onClick(() => this.controller.sendLikeFromButton(this.buttonLikeOrigin()))
+    }
+    .width('calc(100% - 60vp)')
+    .height(40)
+    .opacity(this.controlsShown() ? 1 : 0)
+    .enabled(this.controlsShown())
+    .position({ x: 30, y: this.viewHeight - 58 })
+  }
+
   build() {
-    Stack({ alignContent: Alignment.TopStart }) {
-      if (this.movableVisible()) {
-        Stack({ alignContent: Alignment.TopStart }) {
-          if (this.controller.isCoHostConnected && this.controller.connectionStatusTop >= 0) {
-            LivingScrimView({ scrimDirection: LivingScrimDirection.horizontalCenter })
-              .width('100%').height(22).position({ x: 0, y: this.controller.connectionStatusTop })
-            Text(LiveKitResources.localizedString('tuilivekit.player.cohost.connected'))
-              .fontSize(12).fontWeight(FontWeight.Medium).fontColor('#F6FAFF')
-              .width('100%').height(22).textAlign(TextAlign.Center)
-              .position({ x: 0, y: this.controller.connectionStatusTop }).hitTestBehavior(HitTestMode.None)
+    SwipeCleanScreenView({
+      cleanScreen: this.cleanScreen,
+      swipeEnabled: this.controller.isJoinedChannel && !this.controller.isLandscapeMode,
+      swipeTravelDistance: this.controller.viewWidth,
+    }) {
+      Stack({ alignContent: Alignment.TopStart }) {
+        if (this.controller.isLandscapeMode) {
+          Row()
+            .width('100%')
+            .height(105)
+            .linearGradient({
+              direction: GradientDirection.Bottom,
+              colors: [['#A3000000', 0], ['#38000000', 0.52], ['#00000000', 1]],
+            })
+            .opacity(this.controlsShown() ? 1 : 0)
+            .hitTestBehavior(HitTestMode.None)
+            .position({ x: 0, y: 0 })
+          Row()
+            .width('100%')
+            .height(96)
+            .linearGradient({
+              direction: GradientDirection.Top,
+              colors: [['#C7000000', 0], ['#6B000000', 0.55], ['#00000000', 1]],
+            })
+            .opacity(this.controlsShown() ? 1 : 0)
+            .hitTestBehavior(HitTestMode.None)
+            .position({ x: 0, y: this.viewHeight - 96 })
+        }
+        if (this.movableVisible()) {
+          Stack({ alignContent: Alignment.TopStart }) {
+            if (this.controller.isCoHostConnected && this.controller.connectionStatusTop >= 0) {
+              LivingScrimView({ scrimDirection: LivingScrimDirection.horizontalCenter })
+                .width('100%').height(22).position({ x: 0, y: this.controller.connectionStatusTop })
+              Text(LiveKitResources.localizedString('tuilivekit.player.cohost.connected'))
+                .fontSize(12).fontWeight(FontWeight.Medium).fontColor('#F6FAFF')
+                .width('100%').height(22).textAlign(TextAlign.Center)
+                .position({ x: 0, y: this.controller.connectionStatusTop }).hitTestBehavior(HitTestMode.None)
+            }
+            HostInfoView({
+              liveInfo: this.controller.liveInfo ?? new LiveInfo(),
+              likeState: this.controller.likeState,
+              onError: (message: string) => {
+                if (this.controller.isJoinedChannel) {
+                  this.controller.onToast?.(message)
+                }
+              },
+            })
+              .position({ x: 20, y: this.safeTop + 10 })
+            Row() {
+              this.bottomBar()
+            }
+            .position({ left: toolbarHorizontalInset, bottom: this.bottomBarBottom() })
+            .width(this.controller.viewWidth - toolbarHorizontalInset * 2)
           }
-          HostInfoView({
-            liveInfo: this.controller.liveInfo ?? new LiveInfo(),
-            likeCount: this.controller.likeCount,
-            onError: (message: string) => {
+          .width('100%')
+          .height('100%')
+          .hitTestBehavior(HitTestMode.Transparent)
+          .enabled(this.showBusiness() && this.cleanProgress() === 0)
+          .opacity(1 - this.cleanProgress())
+          .translate({ x: this.controller.viewWidth * this.cleanProgress() })
+        }
+        LikeAnimationView({ controller: this.controller.likeAnimation })
+          .hitTestBehavior(HitTestMode.None)
+          .onAreaChange((_: Area, area: Area) => {
+            this.likeLayerWidth = area.width as number
+            this.likeLayerHeight = area.height as number
+            this.updateLikeButtonCenter()
+          })
+        BarrageStreamView({
+          controller: this.controller.stream,
+          pusherState: this.pusherState,
+          toolbarHeight: bottomBarBottomInset + bottomBarHeight,
+          controlsVisible: this.movableVisible(),
+          cleanScreenProgress: this.cleanProgress(),
+        })
+          .width(this.controller.isLandscapeMode ? 200 : '100%')
+          .height(this.controller.isLandscapeMode ? 150 : '100%')
+          .position(this.controller.isLandscapeMode ? { x: 30, y: this.viewHeight - 218 } : { x: 0, y: 0 })
+        if (this.controller.isLandscapeMode) {
+          this.landscapeTopBar()
+          this.landscapeBottomBar()
+        }
+        if (this.controller.isJoinedChannel && !this.controller.isLandscapeMode) {
+          AudienceView({
+            liveID: this.controller.liveInfo?.liveID ?? '',
+            cleanScreenProgress: this.cleanProgress(),
+            travelDistance: this.controller.viewWidth,
+            onToast: (message: string) => {
               if (this.controller.isJoinedChannel) {
                 this.controller.onToast?.(message)
               }
             },
+            onAudience: () => this.controller.presentAudienceList(),
           })
-            .position({ x: 20, y: this.safeTop + 10 })
-          BarrageStreamView({
-            messages: this.controller.messages,
-            maximumVisibleHeight: this.controller.isCommentComposerPresented ? -1 : this.controller.interactionLayout.visibleCommentHeight,
-            onContentHeightChanged: (height: number) => this.controller.updateMessageContentHeight(height),
-          })
-            .width(`${defaultWidthRatio * 100}%`)
-            .height(this.controller.isCommentComposerPresented ? this.controller.composerCommentHeight :
-          this.controller.interactionLayout.commentHeight)
-            .position({ left: 12, bottom: this.messageListBottom() })
-          AudienceWelcomeView({
-            welcome: this.controller.welcome,
-            resetToken: this.controller.welcomeResetToken,
-            onVisibilityChanged: (isVisible: boolean) => this.controller.setWelcomeVisible(isVisible),
-          })
-            .width('100%')
-            .height(28)
-            .clipShape(new RectShape({ width: this.controller.viewWidth, height: Math.max(0, 28 - this.welcomeClipTop()) })
-          .offset({ x: 0, y: this.welcomeClipTop() }))
-            .position({ left: 0, top: this.controller.interactionLayout.welcomeTop })
-          Row() {
-            this.bottomBar()
-          }
-          .position({ left: toolbarHorizontalInset, bottom: this.bottomBarBottom() })
-          .width(this.controller.viewWidth - toolbarHorizontalInset * 2)
-          LikeAnimationView({ controller: this.controller.likeAnimation })
-            .hitTestBehavior(HitTestMode.BLOCK_DESCENDANTS)
-            .onAreaChange((_: Area, area: Area) => {
-              this.likeLayerWidth = area.width as number
-              this.likeLayerHeight = area.height as number
-              this.updateLikeButtonCenter()
-            })
+            .position({ right: 42, top: this.safeTop + 15 })
         }
-        .width('100%')
-        .height('100%')
-        .hitTestBehavior(HitTestMode.Transparent)
-        .enabled(this.showBusiness() && this.controller.cleanScreenProgress === 0)
-        .opacity(1 - this.controller.cleanScreenProgress)
-        .translate({ x: this.controller.viewWidth * this.controller.cleanScreenProgress })
+        if (this.controller.isJoinedChannel && !this.controller.isLandscapeMode &&
+          (this.cleanScreen.isCleanMode || this.cleanProgress() > 0)) {
+          Image(LiveKitResources.image('livekit_ic_controls_restore'))
+            .width(56)
+            .height(56)
+            .objectFit(ImageFit.Contain)
+            .opacity(this.cleanProgress())
+            .position({ right: 18, bottom: this.safeBottom + 10 })
+            .accessibilityText(LiveKitResources.localizedString('tuilivekit.player.restore_controls_accessibility'))
+            .onClick(() => this.controller.setCleanMode(false, true, this.getUIContext()))
+        }
+        if (!this.controller.isLandscapeMode) {
+          MorePanel({
+            isPresented: this.controller.isMorePanelPresented,
+            controller: this.controller.quality,
+            onDismiss: () => this.controller.isMorePanelPresented = false,
+            onPresentationChanged: (isPresented: boolean) => this.controller.setAuxiliaryPanelPresented(isPresented),
+          })
+            .zIndex(3)
+            .hitTestBehavior(HitTestMode.None)
+        }
+        if (this.controller.isJoinedChannel) {
+          GiftDisplayView({ controller: this.controller.giftDisplay })
+            .zIndex(this.controller.isGiftPanelPresented ? 2 : 0)
+            .hitTestBehavior(HitTestMode.None)
+        }
+        if (this.controller.isLandscapeMode) {
+          BarrageInputView({
+            isPresented: this.controller.isCommentComposerPresented,
+            resetToken: this.controller.commentResetToken,
+            initialEmojiMode: this.controller.commentStartsWithEmoji,
+            modeRequestToken: this.controller.commentModeRequestToken,
+            stream: this.controller.stream,
+            focusKey: 'live-landscape-barrage-input',
+            onDismiss: () => {
+              this.controller.dismissCommentComposer()
+              this.showControls()
+            },
+          })
+            .width(360)
+            .height('100%')
+            .position({ x: this.controller.viewWidth - 360, y: 0 })
+            .zIndex(1)
+            .hitTestBehavior(HitTestMode.None)
+          GiftSendPanelView({
+            controller: this.controller.giftSendPanel,
+            landscape: true,
+            onVisibilityChanged: (shown: boolean) => this.onGiftVisibilityChanged(shown),
+          })
+            .width(360)
+            .height('100%')
+            .position({ x: this.controller.viewWidth - 360, y: 0 })
+            .zIndex(1)
+            .hitTestBehavior(HitTestMode.None)
+        } else {
+          BarrageInputView({
+            isPresented: this.controller.isCommentComposerPresented,
+            resetToken: this.controller.commentResetToken,
+            initialEmojiMode: this.controller.commentStartsWithEmoji,
+            modeRequestToken: this.controller.commentModeRequestToken,
+            stream: this.controller.stream,
+            onDismiss: () => this.controller.dismissCommentComposer(),
+          })
+            .zIndex(1)
+            .hitTestBehavior(HitTestMode.None)
+          GiftSendPanelView({
+            controller: this.controller.giftSendPanel,
+            stream: this.controller.stream,
+            onVisibilityChanged: (shown: boolean) => this.onGiftVisibilityChanged(shown),
+          })
+            .zIndex(1)
+            .hitTestBehavior(HitTestMode.None)
+          AudienceListPanel({
+            isPresented: this.controller.isAudienceListPresented,
+            liveID: this.controller.audienceListLiveID,
+            onDismiss: () => this.controller.isAudienceListPresented = false,
+          })
+            .zIndex(1)
+            .hitTestBehavior(HitTestMode.None)
+          RequestingPanel({
+            controller: this.coGuest,
+            liveInfo: this.controller.liveInfo ?? new LiveInfo(),
+            onDismiss: () => this.coGuest.isApplyPanelPresented = false,
+            onRequestSettings: () => this.coGuest.presentSettingsPanel(Mode.preview),
+          })
+            .zIndex(1)
+            .hitTestBehavior(HitTestMode.None)
+          CoGuestingPanel({
+            isPresented: this.coGuest.isConnectedPanelPresented,
+            liveID: this.controller.liveInfo?.liveID ?? '',
+            openCameraAfterAccept: this.coGuest.openCameraAfterAccept,
+            controller: this.coGuest.connectedPanel,
+            onDismiss: () => this.coGuest.isConnectedPanelPresented = false,
+            onShowSettings: () => {
+              this.coGuest.isConnectedPanelPresented = false
+              this.coGuest.presentSettingsPanel(Mode.connected)
+            },
+          })
+            .zIndex(1)
+            .hitTestBehavior(HitTestMode.None)
+          SettingsPanel({
+            isPresented: this.coGuest.isSettingsPanelPresented,
+            mode: this.coGuest.settingsMode,
+            onDismiss: () => this.coGuest.isSettingsPanelPresented = false,
+            onDidDismiss: () => {
+              if (this.coGuest.uiState === CoGuestStatus.coGuesting) {
+                this.coGuest.isConnectedPanelPresented = true
+              }
+            },
+            onApply: () => {
+              applyForSeat(this.coGuest, true)
+              this.coGuest.isSettingsPanelPresented = false
+            },
+          })
+            .zIndex(1)
+            .hitTestBehavior(HitTestMode.None)
+        }
+        if (!this.controller.isLandscapeMode && this.controller.isLandscapeAvailable &&
+          !this.controller.hasPresentedPanel && !this.coGuest.hasPresentedPanel) {
+          Image($r('app.media.livekit_landscape_switch'))
+            .width(28)
+            .height(28)
+            .objectFit(ImageFit.Contain)
+            .accessibilityText('切换横屏')
+            .onClick(() => this.controller.onSwitchLandscape?.())
+            .position({ x: '100%', y: '50%' })
+            .markAnchor({ x: 28, y: 14 })
+            .translate({ x: -20, y: -80 })
+            .zIndex(4)
+        }
       }
-      if (this.controller.isJoinedChannel) {
-        AudienceView({
-          liveID: this.controller.liveInfo?.liveID ?? '',
-          cleanScreenProgress: this.controller.cleanScreenProgress,
-          travelDistance: this.controller.viewWidth,
-          onToast: (message: string) => {
-            if (this.controller.isJoinedChannel) {
-              this.controller.onToast?.(message)
-            }
-          },
-          onAudience: () => this.controller.presentAudienceList(),
-          onAudienceEntered: (welcome: AudienceWelcome) => this.controller.enqueueWelcome(welcome),
-        })
-          .position({ right: 42, top: this.safeTop + 15 })
-      }
-      if (this.controller.isJoinedChannel && (this.controller.isCleanScreen || this.controller.cleanScreenProgress > 0)) {
-        Image(LiveKitResources.image('livekit_ic_controls_restore'))
-          .width(56)
-          .height(56)
-          .objectFit(ImageFit.Contain)
-          .opacity(this.controller.cleanScreenProgress)
-          .position({ right: 18, bottom: this.safeBottom + 10 })
-          .accessibilityText(LiveKitResources.localizedString('tuilivekit.player.restore_controls_accessibility'))
-          .onClick(() => this.controller.setCleanScreen(false, true, this.getUIContext()))
-      }
-      MorePanel({
-        isPresented: this.controller.isFloatingPanelPresented,
-        onDismiss: () => this.controller.isFloatingPanelPresented = false,
-        onStart: () => this.startFloating(),
+      .width('100%')
+      .height('100%')
+      .clip(this.controller.isLandscapeMode)
+      .onAreaChange((_: Area, area: Area) => {
+        this.controller.viewWidth = Math.max(area.width as number, 1)
+        this.viewHeight = area.height as number
+        this.controller.updateInteractionBounds(area)
       })
-        .zIndex(3)
-      if (this.controller.giftDisplay !== undefined && !this.controller.isCleanScreen) {
-        GiftDisplayView({ controller: this.controller.giftDisplay, safeAreaBottom: this.safeBottom,
-          noticeBottom: this.viewHeight - this.controller.interactionLayout.giftNoticeBottom,
-          noticeTopBoundary: this.controller.interactionTop })
-          .zIndex(this.controller.isGiftPanelAbove ? 2 : 0)
-          .hitTestBehavior(HitTestMode.None)
-      }
-      BarrageInputView({
-        isPresented: this.controller.isCommentComposerPresented,
-        resetToken: this.controller.commentResetToken,
-        initialEmojiMode: this.controller.commentStartsWithEmoji,
-        modeRequestToken: this.controller.commentModeRequestToken,
-        onSend: (text: string) => this.controller.sendComment(text),
-        onHeightChanged: (height: number, bottomOffset: number) => {
-          this.composerHeight = height
-          this.composerBottomOffset = bottomOffset
-        },
-        onDismiss: () => this.controller.dismissCommentComposer(),
-      })
-        .zIndex(1)
-        .hitTestBehavior(HitTestMode.None)
-      GiftSendPanelView({
-        liveID: this.controller.liveInfo?.liveID ?? '',
-        isPresented: this.controller.isGiftPanelPresented,
-        onDismiss: () => this.controller.isGiftPanelPresented = false,
-        onPresentationChanged: (isPresented: boolean, height: number) =>
-        this.controller.updateGiftPanelPresentation(isPresented, height),
-      })
-        .zIndex(1)
-        .hitTestBehavior(HitTestMode.None)
-      AudienceListPanel({
-        isPresented: this.controller.isAudienceListPresented,
-        liveID: this.controller.audienceListLiveID,
-        onDismiss: () => this.controller.isAudienceListPresented = false,
-      })
-        .zIndex(1)
-        .hitTestBehavior(HitTestMode.None)
-      RequestingPanel({
-        controller: this.coGuest,
-        liveInfo: this.controller.liveInfo ?? new LiveInfo(),
-        onDismiss: () => this.coGuest.isApplyPanelPresented = false,
-        onRequestSettings: () => this.coGuest.presentSettingsPanel(Mode.preview),
-      })
-        .zIndex(1)
-        .hitTestBehavior(HitTestMode.None)
-      CoGuestingPanel({
-        isPresented: this.coGuest.isConnectedPanelPresented,
-        liveID: this.controller.liveInfo?.liveID ?? '',
-        openCameraAfterAccept: this.coGuest.openCameraAfterAccept,
-        controller: this.coGuest.connectedPanel,
-        onDismiss: () => this.coGuest.isConnectedPanelPresented = false,
-        onShowSettings: () => {
-          this.coGuest.isConnectedPanelPresented = false
-          this.coGuest.presentSettingsPanel(Mode.connected)
-        },
-      })
-        .zIndex(1)
-        .hitTestBehavior(HitTestMode.None)
-      SettingsPanel({
-        isPresented: this.coGuest.isSettingsPanelPresented,
-        mode: this.coGuest.settingsMode,
-        onDismiss: () => this.coGuest.isSettingsPanelPresented = false,
-        onDidDismiss: () => {
-          if (this.coGuest.uiState === CoGuestStatus.coGuesting) {
-            this.coGuest.isConnectedPanelPresented = true
-          }
-        },
-        onApply: () => {
-          applyForSeat(this.coGuest, true)
-          this.coGuest.isSettingsPanelPresented = false
-        },
-      })
-        .zIndex(1)
-        .hitTestBehavior(HitTestMode.None)
-    }
-    .width('100%')
-    .height('100%')
-    .onAreaChange((_: Area, area: Area) => {
-      this.controller.viewWidth = Math.max(area.width as number, 1)
-      this.viewHeight = area.height as number
-      this.controller.updateInteractionBounds(area, this.safeBottom)
-    })
-    .gesture(GestureGroup(GestureMode.Parallel,
-      TapGesture().onAction((event: GestureEvent) => {
+      .gesture(TapGesture().onAction((event: GestureEvent) => {
+        if (this.controller.isLandscapeMode) {
+          this.toggleControls()
+          return
+        }
         const finger = event.fingerList[0]
         this.controller.handleStageTap(finger.localX, finger.localY, this.viewHeight)
-      }),
-      PanGesture({ direction: PanDirection.Horizontal })
-        .onActionStart(() => {
-          if (this.controller.isJoinedChannel) {
-            this.controller.beginCleanScreenTransition()
-          }
-        })
-        .onActionUpdate((event: GestureEvent) => {
-          if (this.controller.isJoinedChannel) {
-            this.controller.updateCleanScreenTransition(event.offsetX)
-          }
-        })
-        .onActionEnd((event: GestureEvent) => {
-          if (this.controller.isJoinedChannel) {
-            this.controller.endCleanScreenTransition(event.offsetX, event.velocityX, this.getUIContext())
-          }
-        })
-        .onActionCancel(() => {
-          if (this.controller.isJoinedChannel) {
-            this.controller.setCleanScreen(this.controller.isCleanScreen, true, this.getUIContext())
-          }
-        })))
+      }))
+      .onTouch((event: TouchEvent) => {
+        if (this.controller.isLandscapeMode && event.type === TouchType.Down) this.scheduleControlsHide()
+      })
+    }
   }
 }

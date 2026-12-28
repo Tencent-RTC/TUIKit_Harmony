@@ -3,6 +3,7 @@ import {
   CoGuestStore,
   DeviceControlPolicy,
   DeviceStatus,
+  HostListener,
   LiveSeatStore,
   LiveUserInfo,
   LoginStore,
@@ -168,12 +169,14 @@ function unique(users: User[]): User[] {
 
 export class PusherCoGuestStore implements PusherCoGuestActionHandling {
   onToast?: (message: string) => void
+  onApplicationReceived?: (userID: string) => void
   private stateChanged?: (state: State) => void
   state: State = new State()
   private readonly liveID: string
   private readonly sdkStore: CoGuestStore
   private readonly seatStore: LiveSeatStore
   private unobservers: (() => void)[] = []
+  private hostListener?: HostListener
   private sessionID: number = 0
   private isActive: boolean = false
   private isConnected: boolean = false
@@ -219,6 +222,14 @@ export class PusherCoGuestStore implements PusherCoGuestActionHandling {
         this.applySeatState()
       }
     }))
+    const listener = new HostListener()
+    listener.onGuestApplicationReceived = (guestUser: LiveUserInfo) => {
+      if (this.isActive && this.sessionID === sessionID) {
+        this.onApplicationReceived?.(guestUser.userID)
+      }
+    }
+    this.hostListener = listener
+    this.sdkStore.addHostListener(listener)
     this.applySeatState()
     this.applyCoGuestState()
   }
@@ -231,6 +242,10 @@ export class PusherCoGuestStore implements PusherCoGuestActionHandling {
     this.pendingDesiredLayout = undefined
     this.unobservers.forEach((unobserve: () => void) => unobserve())
     this.unobservers = []
+    if (this.hostListener) {
+      this.sdkStore.removeHostListener(this.hostListener)
+      this.hostListener = undefined
+    }
     const layout = this.state.layout
     this.state = new State()
     this.state.layout = layout
@@ -251,10 +266,6 @@ export class PusherCoGuestStore implements PusherCoGuestActionHandling {
   selectLayout(layout: CoGuestLayoutTemplate): void {
     if (!this.isActive || !allLayouts.some((item: CoGuestLayoutTemplate) => item.templateId === layout.templateId) ||
       layout.templateId === this.state.layout.templateId || this.state.isUpdatingLayout) {
-      return
-    }
-    if (this.state.connected.length > LayoutInfo.guestCapacity(layout)) {
-      this.onToast?.(LiveKitResources.localizedString('tuilivekit.pusher.coguest.error.capacity'))
       return
     }
     const previousLayout = this.state.layout
@@ -330,6 +341,12 @@ export class PusherCoGuestStore implements PusherCoGuestActionHandling {
       key = 'layout_permission_denied'
     }
     return LiveKitResources.localizedString(`tuilivekit.pusher.coguest.error.${key}`)
+  }
+
+  rejectApplications(userIDs: string[]): void {
+    userIDs.forEach((userID: string) => {
+      this.perform(userID, () => this.sdkStore.rejectApplication(userID))
+    })
   }
 
   acceptApplication(userID: string): void {

@@ -12,15 +12,18 @@ import {
   LiveSeatStore,
   LoginStore,
   PlayerListener,
+  PlayerState,
   SeatUserInfo,
 } from '@tencentcloud/atomicxcore'
 import { BeautyPreferences } from '../common/beauty/BeautyPanel'
 import { KeyMetrics } from '../common/KeyMetrics'
 import { LiveKitResources, LiveKitSafeArea, LiveScreenAwake } from '../common/LiveKitResources'
+import { LiveKitLog } from '../common/log/LiveKitLog'
 import { dismissAllBottomSheets } from '../common/theme/BottomSheetView'
 import { LiveTheme, white } from '../common/theme/LiveTheme'
 import { LiveToast } from '../common/theme/LiveToastView'
-import { CoGuestStatus } from './living/coguest/CoGuestIcon'
+import { LandscapeManager, PlayerOrientation } from '../common/LandscapeManager'
+import { CoGuestIconController, CoGuestStatus } from './living/coguest/CoGuestIcon'
 import { LivingView, LivingViewController } from './living/LivingView'
 import { PlayerStatus } from './PlayerView'
 import { PreviewView } from './preview/PreviewView'
@@ -51,20 +54,22 @@ class PendingJoin {
 export class PlayerViewImplController {
   onCloseClicked?: () => void
   onJoinLiveClicked?: () => void
-  onFloatingWindowRequested?: (uiContext: UIContext) => void
   readonly videoView: PlayerVideoViewController = new PlayerVideoViewController()
-  readonly overlayView: LivingViewController = new LivingViewController()
+  readonly livingView: LivingViewController = new LivingViewController()
   status: PlayerStatus = PlayerStatus.idle
   liveInfo?: LiveInfo
   summaryReason: string = ''
   isPreviewEnabled: boolean = true
   private entranceEnabled: boolean = true
   private readonly player: AtomicPlayer = new AtomicPlayer()
+  readonly playerState: PlayerState = this.player.getState()
+  isLandscapeAvailable: boolean = false
+  orientation: PlayerOrientation = PlayerOrientation.portrait
   private readonly playerListener: PlayerListener = new PlayerListener()
   private readonly statusListeners: Set<(status: PlayerStatus) => void> = new Set()
+  private readonly orientationListeners: Set<(isLandscape: boolean) => void> = new Set()
   private activeToast?: LiveToast
   private isJoinedChannel: boolean = false
-  private isEntranceInitiatedJoin: boolean = false
   private joiningLiveID?: string
   private isClosing: boolean = false
   private activatedRoomLiveID?: string
@@ -78,44 +83,65 @@ export class PlayerViewImplController {
   private pendingJoinCompletions: PendingJoin[] = []
   private readonly screenAwakeOwner: string = util.generateRandomUUID(true)
   private isAttached: boolean = false
-  private isAppActive: boolean = true
+  isAppActive: boolean = true
   private isPageActive: boolean = true
-  private isFloating: boolean = false
   private uiOwner: number = 0
   private applicationStateCallback?: ApplicationStateChangeCallback
 
-  get canEnterFloating(): boolean {
-    return this.isAttached && this.isAppActive && this.isPageActive && !this.isFloating && !this.isClosing &&
-      this.joiningLiveID === undefined && this.isJoinedChannel && this.playingLiveID === this.liveID &&
-      this.status === PlayerStatus.inRoom && this.overlayView.coGuest.uiState === CoGuestStatus.idle &&
-      !this.overlayView.isCleanScreen
+  constructor() {
+    this.livingView.onSwitchLandscape = () => this.switchLandscape()
+    this.livingView.onSwitchPortrait = () => this.switchPortrait()
   }
 
-  setVideoView(view: AtomicLiveView = this.videoView.coreView): void {
-    this.player.setView(view)
+  switchLandscape(): void {
+    this.setLandscapeStreamOffsetY(0)
+    if (!this.isLandscapeAvailable) return
+    if (this.orientation === PlayerOrientation.landscape) return
+    this.orientation = PlayerOrientation.landscape
+    this.orientationListeners.forEach((listener: (isLandscape: boolean) => void) => listener(true))
+    LandscapeManager.apply(PlayerOrientation.landscape)
+    this.livingView.setLandscapeMode(true)
   }
 
-  beginFloating(): void {
-    this.isFloating = true
-    this.deactivateRoomFeatures()
-    this.overlayView.deactivateCoGuest()
-    this.overlayView.dismissInteractionOverlays(true)
+  switchPortrait(): void {
+    this.setLandscapeStreamOffsetY(this.isLandscapeAvailable ? -150 : 0)
+    if (this.orientation === PlayerOrientation.portrait) return
+    this.orientation = PlayerOrientation.portrait
+    this.orientationListeners.forEach((listener: (isLandscape: boolean) => void) => listener(false))
+    LandscapeManager.apply(PlayerOrientation.portrait)
+    this.livingView.setLandscapeMode(false)
   }
 
-  resumeFloating(): void {
-    this.isFloating = false
-    this.entranceEnabled = false
+  setLandscapeStreamOffsetY(offsetY: number): void {
+    this.player.enableAdvancedFeature('setLandscapeStreamOffsetY', offsetY)
   }
 
-  releaseFloating(): void {
-    this.isFloating = false
-    this.uiOwner++
-    this.detach()
-    this.stopPlay()
-    this.leaveChannelSilently()
-    this.onCloseClicked = undefined
-    this.onJoinLiveClicked = undefined
-    this.onFloatingWindowRequested = undefined
+  reset(): void {
+    this.isLandscapeAvailable = false
+    this.livingView.setLandscapeAvailable(false)
+  }
+
+  resetOrientation(): void {
+    this.reset()
+    this.switchPortrait()
+  }
+
+  handleStatistics(videoWidth: number, videoHeight: number): void {
+    const available = videoWidth > 0 && videoHeight > 0 && videoWidth > videoHeight
+    LiveKitLog.info(
+      `StatisticsChanged: liveID=${this.liveID ?? ''}, available=${available}, width=${videoWidth}, height=${videoHeight}`
+    )
+    if (!this.isAttached || this.playingLiveID === undefined || this.playingLiveID !== this.liveID) return
+    if (available === this.isLandscapeAvailable) return
+    this.isLandscapeAvailable = available
+    this.livingView.setLandscapeAvailable(available)
+    if (!available && this.orientation === PlayerOrientation.landscape) {
+      this.switchPortrait()
+    } else {
+      this.setLandscapeStreamOffsetY(
+        this.isLandscapeAvailable && this.orientation === PlayerOrientation.portrait ? -150 : 0
+      )
+    }
   }
 
   get joinLiveEntranceEnabled(): boolean {
@@ -136,33 +162,39 @@ export class PlayerViewImplController {
     return () => this.statusListeners.delete(listener)
   }
 
+  addOrientationListener(listener: (isLandscape: boolean) => void): () => void {
+    this.orientationListeners.add(listener)
+    listener(this.orientation === PlayerOrientation.landscape)
+    return () => this.orientationListeners.delete(listener)
+  }
+
   attach(): number {
     const owner = ++this.uiOwner
     if (this.playingLiveID !== undefined) this.player.setView(this.videoView.coreView)
     if (this.isJoinedChannel && this.liveInfo !== undefined) {
-      this.overlayView.updateLiveInfo(this.liveInfo)
-      this.overlayView.setJoinedChannel(true)
+      this.livingView.updateLiveInfo(this.liveInfo)
+      this.livingView.setJoinedChannel(true)
       this.activateRoomFeatures(this.liveInfo.liveID)
     }
-    this.overlayView.onFloatingWindowRequested = (uiContext: UIContext) => this.onFloatingWindowRequested?.(uiContext)
-    this.overlayView.videoSeatRegions = () => this.videoView.unitAdapter.seatRegions()
+    this.livingView.player = this.player
+    this.livingView.videoSeatRegions = () => this.videoView.unitAdapter.seatRegions()
     this.videoView.unitAdapter.onGeometryChanged = () => {
       const connected = this.videoView.unitAdapter.isCoHostConnected
       this.videoView.isCoHostConnected = connected
-      this.overlayView.isCoHostConnected = connected
-      this.overlayView.updateInteractionLayout()
+      this.livingView.isCoHostConnected = connected
+      this.livingView.updateInteractionLayout()
     }
     if (this.isAttached) {
       return owner
     }
     this.isAttached = true
     this.updateScreenAwake()
-    this.overlayView.onToast = (message: string) => {
+    this.livingView.onToast = (message: string) => {
       if (this.isJoinedChannel) {
         this.showToast(message)
       }
     }
-    this.overlayView.onCoGuestUiStateChanged = (state: CoGuestStatus) => this.handleCoGuestUiState(state)
+    this.livingView.onCoGuestUiStateChanged = (state: CoGuestStatus) => this.handleCoGuestUiState(state)
     this.playerListener.liveEnded = (reason: EndedReason) => this.handleLiveEnded()
     this.playerListener.kickedOut = (reason: KickedOutReason, message: string) => this.handleKickedOut(reason)
     this.player.removeListener(this.playerListener)
@@ -189,21 +221,18 @@ export class PlayerViewImplController {
 
   detach(owner?: number): void {
     if (owner !== undefined && owner !== this.uiOwner) return
-    this.overlayView.onFloatingWindowRequested = undefined
-    this.overlayView.videoSeatRegions = undefined
+    this.livingView.videoSeatRegions = undefined
     this.videoView.unitAdapter.onGeometryChanged = undefined
     this.videoView.unitAdapter.clearGeometry()
     this.videoView.isCoHostConnected = false
-    this.overlayView.isCoHostConnected = false
+    this.livingView.isCoHostConnected = false
     this.isAttached = false
     this.updateScreenAwake()
-    if (!this.isFloating) {
-      this.player.removeListener(this.playerListener)
-      this.playerListener.liveEnded = undefined
-      this.playerListener.kickedOut = undefined
-    }
-    this.overlayView.onToast = undefined
-    this.overlayView.onCoGuestUiStateChanged = undefined
+    this.player.removeListener(this.playerListener)
+    this.playerListener.liveEnded = undefined
+    this.playerListener.kickedOut = undefined
+    this.livingView.onToast = undefined
+    this.livingView.onCoGuestUiStateChanged = undefined
     if (this.applicationStateCallback !== undefined) {
       getContext().getApplicationContext().off('applicationStateChange', this.applicationStateCallback)
       this.applicationStateCallback = undefined
@@ -212,30 +241,31 @@ export class PlayerViewImplController {
     this.backgroundCamera = undefined
     this.cameraRestoreID++
     this.clearBackgroundMicrophone()
-    this.overlayView.invalidateCoGuestCameraRequests(false)
-    this.overlayView.invalidateCoGuestMicrophoneRequests()
+    this.livingView.invalidateCoGuestCameraRequests(false)
+    this.livingView.invalidateCoGuestMicrophoneRequests()
   }
 
   setLiveInfo(liveInfo: LiveInfo): void {
     if (this.liveInfo?.liveID === liveInfo.liveID) {
       this.liveInfo = liveInfo
       this.videoView.setLiveInfo(liveInfo)
-      this.overlayView.updateLiveInfo(liveInfo)
+      this.livingView.updateLiveInfo(liveInfo)
       return
     }
     this.activeToast?.dismiss()
     this.backgroundCamera = undefined
     this.cameraRestoreID++
     this.clearBackgroundMicrophone()
+    this.resetOrientation()
     this.stopPlay()
     this.leaveChannelSilently()
     this.isJoinedChannel = false
-    this.overlayView.prepareForReuse()
-    this.overlayView.dismissInteractionOverlays(true)
+    this.livingView.prepareForReuse()
+    this.livingView.dismissInteractionOverlays(true)
     this.liveInfo = liveInfo
     this.videoView.setLiveInfo(liveInfo)
-    this.overlayView.bind(liveInfo)
-    this.overlayView.setJoinedChannel(this.isJoinedChannel)
+    this.livingView.bind(liveInfo)
+    this.livingView.setJoinedChannel(this.isJoinedChannel)
     this.updateStatus(PlayerStatus.idle)
   }
 
@@ -263,6 +293,7 @@ export class PlayerViewImplController {
       return
     }
     this.player.stopPlay()
+    this.resetOrientation()
     this.playingLiveID = undefined
     if (this.status === PlayerStatus.playing) {
       this.updateStatus(PlayerStatus.idle)
@@ -298,7 +329,6 @@ export class PlayerViewImplController {
     }).catch((error: Error) => {
       if (this.joiningLiveID === liveInfo.liveID && this.liveInfo?.liveID === liveInfo.liveID) {
         this.joiningLiveID = undefined
-        this.isEntranceInitiatedJoin = false
         this.showSummaryView()
         this.drainPendingJoinCompletions(undefined, error)
       }
@@ -314,13 +344,14 @@ export class PlayerViewImplController {
     return Promise.resolve()
   }
 
-  handleJoinLiveEntranceTap(): void {
+  handleClickJoinChannelButton(): void {
     if (this.isJoinedChannel) {
       return
     }
     this.isPreviewEnabled = false
-    this.isEntranceInitiatedJoin = true
-    this.joinChannel().catch(() => {
+    this.joinChannel().then(() => {
+      this.onJoinLiveClicked?.()
+    }).catch(() => {
     })
   }
 
@@ -348,9 +379,9 @@ export class PlayerViewImplController {
     this.backgroundCamera = undefined
     this.cameraRestoreID++
     this.clearBackgroundMicrophone()
-    this.overlayView.deactivateCoGuest()
+    this.livingView.deactivateCoGuest()
     this.deactivateRoomFeatures()
-    this.overlayView.setJoinedChannel(false)
+    this.livingView.setJoinedChannel(false)
     this.isJoinedChannel = false
     this.player.leaveChannel()
     if (this.status !== PlayerStatus.end) {
@@ -362,15 +393,10 @@ export class PlayerViewImplController {
     CoGuestStore.create(liveInfo.liveID).disconnect().catch(() => {
     })
     this.isJoinedChannel = true
-    const entranceInitiated = this.isEntranceInitiatedJoin
-    this.isEntranceInitiatedJoin = false
     this.activateRoomFeatures(liveInfo.liveID)
-    this.overlayView.setJoinedChannel(true)
-    this.overlayView.bind(liveInfo)
+    this.livingView.setJoinedChannel(true)
+    this.livingView.bind(liveInfo)
     this.updateStatus(PlayerStatus.inRoom)
-    if (entranceInitiated) {
-      this.onJoinLiveClicked?.()
-    }
     this.drainPendingJoinCompletions(liveInfo)
   }
 
@@ -405,7 +431,6 @@ export class PlayerViewImplController {
     const message = LiveKitResources.localizedString(`tuilivekit.player.interruption.${keys[reason] ?? 'removed'}`)
     this.finishRoom()
     this.showSummaryView(message)
-    this.showToast(message)
   }
 
   private selfSeat(liveID: string): SeatUserInfo | undefined {
@@ -426,7 +451,7 @@ export class PlayerViewImplController {
     }
     this.cameraRestoreID++
     this.isCameraRestoring = false
-    const wasOpening = this.overlayView.invalidateCoGuestCameraRequests(this.backgroundCamera !== undefined)
+    const wasOpening = this.livingView.invalidateCoGuestCameraRequests(this.backgroundCamera !== undefined)
     if ((seat !== undefined && this.backgroundCamera !== undefined) || wasOpening) {
       DeviceStore.shared().closeLocalCamera()
     }
@@ -549,6 +574,7 @@ export class PlayerViewImplController {
       return
     }
     this.status = newValue
+    if (newValue === PlayerStatus.end) this.resetOrientation()
     this.updateScreenAwake()
     this.videoView.setPlayerStatus(newValue)
     this.statusListeners.forEach((listener: (status: PlayerStatus) => void) => listener(newValue))
@@ -568,11 +594,10 @@ export class PlayerViewImplController {
     this.cameraRestoreID++
     this.clearBackgroundMicrophone()
     this.isJoinedChannel = false
-    this.isEntranceInitiatedJoin = false
     this.stopPlay()
-    this.overlayView.deactivateCoGuest()
+    this.livingView.deactivateCoGuest()
     this.deactivateRoomFeatures()
-    this.overlayView.setJoinedChannel(false)
+    this.livingView.setJoinedChannel(false)
     dismissAllBottomSheets()
     this.drainPendingJoinCompletions(undefined, new Error('roomEnded'))
   }
@@ -588,7 +613,7 @@ export class PlayerViewImplController {
     if (this.activatedRoomLiveID === liveID) {
       return
     }
-    this.overlayView.activateRoomFeatures(liveID, this.liveInfo?.liveOwner.userID ?? '')
+    this.livingView.activateRoomFeatures(liveID, this.liveInfo?.liveOwner.userID ?? '', this.isAppActive)
     this.activatedRoomLiveID = liveID
   }
 
@@ -596,7 +621,7 @@ export class PlayerViewImplController {
     if (this.activatedRoomLiveID === undefined) {
       return
     }
-    this.overlayView.deactivateRoomFeatures()
+    this.livingView.deactivateRoomFeatures()
     this.activatedRoomLiveID = undefined
   }
 }
@@ -604,6 +629,9 @@ export class PlayerViewImplController {
 @Component
 export struct PlayerViewImpl {
   @ObjectLink controller: PlayerViewImplController
+  @ObjectLink livingView: LivingViewController
+  @ObjectLink coGuest: CoGuestIconController
+  @ObjectLink @Watch('onPlayerStatisticsChanged') playerState: PlayerState
   @Prop @Watch('onPageActiveChanged') isPageActive: boolean = true
   @StorageProp(LiveKitSafeArea.topKey) safeTop: number = 0
   private uiOwner: number = 0
@@ -612,10 +640,18 @@ export struct PlayerViewImpl {
     this.controller.setPageActive(this.isPageActive)
   }
 
+  private onPlayerStatisticsChanged(): void {
+    const statistics = this.playerState.statistics
+    this.getUIContext().runScopedTask(() => {
+      this.controller.handleStatistics(statistics.videoWidth, statistics.videoHeight)
+    })
+  }
+
   aboutToAppear(): void {
     LiveKitSafeArea.observe()
     this.onPageActiveChanged()
     this.uiOwner = this.controller.attach()
+    this.onPlayerStatisticsChanged()
   }
 
   aboutToDisappear(): void {
@@ -636,20 +672,21 @@ export struct PlayerViewImpl {
       if (this.controller.status !== PlayerStatus.end) {
         PlayerVideoView({ controller: this.controller.videoView })
       }
-      LivingView({ controller: this.controller.overlayView, coGuest: this.controller.overlayView.coGuest })
+      LivingView({ controller: this.controller.livingView, cleanScreen: this.controller.livingView.cleanScreen,
+        coGuest: this.controller.livingView.coGuest })
         .visibility(this.showsOverlay() ? Visibility.Visible : Visibility.Hidden)
       if (this.showsEntrance() && this.controller.liveInfo !== undefined) {
         PreviewView({
           liveInfo: this.controller.liveInfo,
           isEnabled: this.controller.isPreviewEnabled,
           isShowing: this.showsEntrance(),
-          onTapEnter: () => this.controller.handleJoinLiveEntranceTap(),
+          onClickJoinChanged: () => this.controller.handleClickJoinChannelButton(),
         })
       }
       if (this.controller.status === PlayerStatus.end && this.controller.liveInfo !== undefined) {
         SummaryView({ liveInfo: this.controller.liveInfo, reason: this.controller.summaryReason })
       }
-      if (this.showsOverlay()) {
+      if (this.showsOverlay() && this.controller.orientation === PlayerOrientation.portrait) {
         Image(LiveKitResources.image('livekit_living_close'))
           .width(26)
           .height(26)

@@ -1,3 +1,4 @@
+import { LikeState } from '@tencentcloud/atomicxcore'
 import { LiveKitResources } from '../../common/LiveKitResources'
 import { LiveText } from '../../common/theme/LiveText'
 import { LiveHeaderStyle, LiveTheme, LiveVideoOverlayStyle, rgba, white } from '../../common/theme/LiveTheme'
@@ -49,7 +50,7 @@ export struct LiveHeaderView {
   @Prop avatarURL: string = ''
   @Prop audience: User[] = []
   @Prop audienceCount: number = -1
-  @Prop likeCount: number = 0
+  @ObjectLink likeState: LikeState
   @Prop elapsedSeconds: number = 0
   @Prop networkQuality: number = 0
   onClose?: () => void
@@ -79,7 +80,7 @@ export struct LiveHeaderView {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .width('100%')
             .height(15)
-          Text(LiveKitResources.localizedFormat('tuilivekit.pusher.living.like_count', this.likeCount))
+          Text(LiveKitResources.localizedFormat('tuilivekit.pusher.living.like_count', this.likeState.totalLikeCount))
             .fontSize(8)
             .fontColor(white(0.68))
             .maxLines(1)

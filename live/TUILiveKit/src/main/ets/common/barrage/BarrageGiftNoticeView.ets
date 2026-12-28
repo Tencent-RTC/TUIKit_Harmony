@@ -1,7 +1,9 @@
+import { ApplicationStateChangeCallback } from '@kit.AbilityKit'
 import { curves } from '@kit.ArkUI'
-import { LiveKitResources } from '../../LiveKitResources'
-import { LiveTheme, rgba, white } from '../../theme/LiveTheme'
-import { GiftDisplayItem } from './GiftDisplayView'
+import { Gift, GiftListener, GiftStore, LiveUserInfo } from '@tencentcloud/atomicxcore'
+import { LiveKitResources } from '../LiveKitResources'
+import { LiveTheme, rgba, white } from '../theme/LiveTheme'
+import { GiftDisplayItem } from '../gift/display/GiftDisplayView'
 
 const maximumChannelCount: number = 2
 const displayDuration: number = 2000
@@ -45,13 +47,140 @@ class PendingEntry {
 @Observed
 export class GiftNoticeController {
   activeEntries: Entry[] = []
-  onContentHeightChanged?: () => void
+  onLayoutChanged?: () => void
+  get reservedHeight(): number {
+    return this.activeEntries.length === 0 ? 0 : this.activeEntries.length * 48 - 4
+  }
   uiContext?: UIContext
   width: number = 0
   private queue: PendingEntry[] = []
   private generation: number = 0
+  private liveID: string = ''
+  private hostUserID: string = ''
+  private usesGiftReceiverEvents: boolean = false
+  private giftStore?: GiftStore
+  private giftListener?: GiftListener
+  private applicationStateCallback?: ApplicationStateChangeCallback
+  private activationID: number = 0
+  private collectionID: number = 0
+  private isApplicationActive: boolean = false
+  private isSuspended: boolean = false
+  private isViewAttached: boolean = true
 
-  enqueue(gift: GiftDisplayItem): void {
+  bind(liveID: string, hostUserID: string, usesGiftReceiverEvents: boolean, applicationActive: boolean,
+    suspended: boolean): void {
+    if (liveID.length === 0) {
+      this.unbind()
+      return
+    }
+    if (this.liveID === liveID && this.usesGiftReceiverEvents === usesGiftReceiverEvents) {
+      this.hostUserID = hostUserID
+      this.setSuspended(suspended)
+      return
+    }
+    this.unbind()
+    this.liveID = liveID
+    this.hostUserID = hostUserID
+    this.usesGiftReceiverEvents = usesGiftReceiverEvents
+    this.isApplicationActive = applicationActive
+    this.isSuspended = suspended
+    this.giftStore = GiftStore.create(liveID)
+    this.giftStore.setLanguage(LiveKitResources.giftLanguageCode)
+    const activationID = ++this.activationID
+    const callback: ApplicationStateChangeCallback = {
+      onApplicationForeground: () => this.setApplicationActive(true, activationID),
+      onApplicationBackground: () => this.setApplicationActive(false, activationID),
+    }
+    this.applicationStateCallback = callback
+    getContext().getApplicationContext().on('applicationStateChange', callback)
+    this.updateCollection()
+  }
+
+  unbind(): void {
+    this.activationID++
+    if (this.applicationStateCallback !== undefined) {
+      getContext().getApplicationContext().off('applicationStateChange', this.applicationStateCallback)
+      this.applicationStateCallback = undefined
+    }
+    this.isApplicationActive = false
+    this.isSuspended = false
+    this.updateCollection()
+    this.giftStore = undefined
+    this.liveID = ''
+    this.hostUserID = ''
+    this.usesGiftReceiverEvents = false
+  }
+
+  attach(): void {
+    if (this.isViewAttached) return
+    this.isViewAttached = true
+    this.updateCollection()
+  }
+
+  detach(): void {
+    if (!this.isViewAttached) return
+    this.isViewAttached = false
+    this.updateCollection()
+  }
+
+  setSuspended(suspended: boolean): void {
+    if (this.liveID.length === 0 || this.isSuspended === suspended) return
+    this.isSuspended = suspended
+    this.updateCollection()
+  }
+
+  private setApplicationActive(active: boolean, activationID?: number): void {
+    if ((activationID !== undefined && this.activationID !== activationID) || this.isApplicationActive === active) return
+    this.isApplicationActive = active
+    this.updateCollection()
+  }
+
+  private updateCollection(): void {
+    this.collectionID++
+    if (this.giftListener !== undefined) {
+      this.giftStore?.removeGiftListener(this.giftListener)
+      this.giftListener = undefined
+    }
+    this.reset()
+    if (this.liveID.length === 0 || this.isSuspended || !this.isApplicationActive || !this.isViewAttached ||
+      this.giftStore === undefined) {
+      return
+    }
+    const collectionID = this.collectionID
+    const listener = new GiftListener()
+    listener.onReceiveGift = (liveID: string, gift: Gift, count: number, sender: LiveUserInfo) => {
+      if (!this.usesGiftReceiverEvents && collectionID === this.collectionID) {
+        this.receive(liveID, gift, count, sender, undefined)
+      }
+    }
+    listener.onReceiveGiftWithReceiver = (liveID: string, gift: Gift, count: number, sender: LiveUserInfo,
+      receiver: LiveUserInfo) => {
+      if (this.usesGiftReceiverEvents && collectionID === this.collectionID) {
+        this.receive(liveID, gift, count, sender, this.receiverIfNotHost(receiver))
+      }
+    }
+    this.giftListener = listener
+    this.giftStore.addGiftListener(listener)
+  }
+
+  private receiverIfNotHost(receiver: LiveUserInfo): LiveUserInfo | undefined {
+    if (this.hostUserID.length === 0 || receiver.userID.length === 0 || receiver.userID === this.hostUserID) {
+      return undefined
+    }
+    return receiver
+  }
+
+  private receive(eventLiveID: string, gift: Gift, count: number, sender: LiveUserInfo,
+    receiver?: LiveUserInfo): void {
+    if (eventLiveID !== this.liveID || count <= 0) return
+    const receiverID = receiver?.userID ?? ''
+    const receiverName = receiver === undefined ? '' :
+      (receiver.userName.length === 0 ? receiver.userID : receiver.userName)
+    this.enqueue(new GiftDisplayItem(gift.giftID, gift.name, gift.iconURL, gift.resourceURL, gift.coins, count,
+      sender.userID, sender.userName, sender.avatarURL, receiverID, receiverName))
+  }
+
+  private enqueue(gift: GiftDisplayItem): void {
     if (gift.count <= 0) {
       return
     }
@@ -89,8 +218,8 @@ export class GiftNoticeController {
       clearTimeout(entry.finishTask)
     })
     this.activeEntries = []
-    this.onContentHeightChanged?.()
     this.queue = []
+    this.onLayoutChanged?.()
   }
 
   private animate(duration: number, curve: Curve | ICurve, event: () => void, onFinish?: () => void): void {
@@ -108,7 +237,7 @@ export class GiftNoticeController {
     this.activeEntries = this.activeEntries.concat([entry])
     // Channel lifetime belongs to the queue, independent of layout and animation callbacks.
     this.scheduleExpiration(entry)
-    this.onContentHeightChanged?.()
+    this.onLayoutChanged?.()
   }
 
   start(entry: Entry): void {
@@ -170,10 +299,11 @@ export class GiftNoticeController {
     clearTimeout(entry.startTask)
     clearTimeout(entry.finishTask)
     this.activeEntries = this.activeEntries.filter((item: Entry) => item !== entry)
-    this.onContentHeightChanged?.()
     const next = this.queue.shift()
     if (next !== undefined) {
       this.activate(next)
+    } else {
+      this.onLayoutChanged?.()
     }
   }
 }
@@ -272,15 +402,16 @@ struct GiftNoticeItemView {
 }
 
 @Component
-export struct GiftNoticeView {
+export struct BarrageGiftNoticeView {
   @ObjectLink controller: GiftNoticeController
 
   aboutToAppear(): void {
     this.controller.uiContext = this.getUIContext()
+    this.controller.attach()
   }
 
   aboutToDisappear(): void {
-    this.controller.reset()
+    this.controller.detach()
     this.controller.uiContext = undefined
   }
 

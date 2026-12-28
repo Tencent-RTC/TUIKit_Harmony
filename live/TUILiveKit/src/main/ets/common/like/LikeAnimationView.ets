@@ -1,20 +1,20 @@
 import { AnimatorResult, curves } from '@kit.ArkUI'
 import { LikeListener, LikeStore, LiveUserInfo } from '@tencentcloud/atomicxcore'
 import { LiveKitResources } from '../LiveKitResources'
+import { LiveKitLog } from '../log/LiveKitLog'
 
-const mainSize: number = 52
-const mainDuration: number = 660
-const auxiliarySize: number = 24
-const maximumAuxiliaryCount: number = 14
-const buttonSize: number = 36
-const maximumButtonCount: number = 14
-const reactionAssetNames: string[] = ['livekit_like_thumb', 'livekit_like_thumb', 'livekit_like_heart',
+const screenClickIconSize: number = 40
+const screenClickDuration: number = 660
+const receiveLikeIconSize: number = 24
+const buttonClickIconSize: number = 36
+const maximumIconCount: number = 14
+const likeDrawables: string[] = ['livekit_like_thumb', 'livekit_like_thumb', 'livekit_like_heart',
   'livekit_like_heart', 'livekit_like_double_heart', 'livekit_like_fire', 'livekit_like_sparkle']
 
-enum Kind {
-  main,
-  auxiliary,
-  button,
+enum LikeIconKind {
+  screenClick,
+  receiveLike,
+  buttonClick,
 }
 
 class Frame {
@@ -47,7 +47,7 @@ function random(lower: number, upper: number): number {
 @Observed
 class Reaction {
   id: number = ++reactionSeed
-  kind: Kind
+  kind: LikeIconKind
   assetName: string
   left: number
   top: number
@@ -59,7 +59,8 @@ class Reaction {
   opacity: number = 1
   frames: Frame[]
 
-  constructor(kind: Kind, assetName: string, left: number, top: number, size: number, initial: Frame, frames: Frame[]) {
+  constructor(kind: LikeIconKind, assetName: string, left: number, top: number, size: number, initial: Frame,
+    frames: Frame[]) {
     this.kind = kind
     this.assetName = assetName
     this.left = left
@@ -83,14 +84,35 @@ class Reaction {
 }
 
 @Observed
+class PlayingLikeIcon {
+  reaction: Reaction
+
+  constructor(reaction: Reaction) {
+    this.reaction = reaction
+  }
+}
+
+@Observed
 export class LikeAnimationController {
   reactions: Reaction[] = []
+  screenClickIconList: PlayingLikeIcon[] = []
+  receiveLikeIconList: PlayingLikeIcon[] = []
+  buttonClickIconList: PlayingLikeIcon[] = []
+  pendingLikePopList: number[] = []
   private likeStore?: LikeStore
   private likeListener?: LikeListener
-  private auxiliaryOriginProvider?: () => Position
-  private isAttached: boolean = false
-  private burstTasks: number[] = []
+  private currentLiveID?: string
+  private sendAction?: (count: number) => void
+  private pendingLikeCount: number = 0
+  private lastLikeSendTime?: number
+  private flushTask: number = -1
   private generation: number = 0
+  private popGeneration: number = 0
+  private stageTapEnabled: boolean = false
+  private lastTapAt: number = 0
+  private isAttached: boolean = false
+  private viewWidth: number = 0
+  private viewHeight: number = 0
 
   attach(): void {
     this.isAttached = true
@@ -98,114 +120,249 @@ export class LikeAnimationController {
 
   detach(): void {
     this.isAttached = false
-    this.removeAllAnimations()
+    this.unbind()
   }
 
-  activate(liveID: string, auxiliaryOriginProvider: () => Position): void {
-    this.deactivate()
-    this.auxiliaryOriginProvider = auxiliaryOriginProvider
+  setViewSize(width: number, height: number): void {
+    this.viewWidth = width
+    this.viewHeight = height
+  }
+
+  bind(liveID: string): void {
+    if (liveID.length === 0) {
+      this.unbind()
+      return
+    }
+    if (liveID === this.currentLiveID) {
+      return
+    }
+    this.resetSender()
+    if (this.likeListener !== undefined) {
+      this.likeStore?.removeLikeListener(this.likeListener)
+      this.likeListener = undefined
+    }
+    this.currentLiveID = liveID
     const store = LikeStore.create(liveID)
     this.likeStore = store
     const listener = new LikeListener()
     listener.onReceiveLikesMessage = (eventLiveID: string, totalLikesReceived: number, sender: LiveUserInfo) => {
-      if (this.likeListener === listener && eventLiveID === liveID) {
-        const origin = this.auxiliaryOriginProvider?.() ?? { x: 0, y: 0 } as Position
-        this.showReceivedLikes(Math.min(totalLikesReceived, 6), origin)
+      if (this.likeListener === listener && eventLiveID === this.currentLiveID) {
+        this.handleReceiveLikesMessage(Math.min(Math.max(totalLikesReceived, 1), 6))
       }
     }
     this.likeListener = listener
     store.addLikeListener(listener)
+    this.sendAction = (count: number) => {
+      store.sendLike(count).catch(() => {
+        LiveKitLog.error(`sendLike failed, liveID:${liveID}, count:${count}`)
+      })
+    }
   }
 
-  deactivate(): void {
-    this.removeAllAnimations()
+  unbind(): void {
+    this.resetSender()
     if (this.likeListener !== undefined) {
       this.likeStore?.removeLikeListener(this.likeListener)
       this.likeListener = undefined
     }
     this.likeStore = undefined
-    this.auxiliaryOriginProvider = undefined
-  }
-
-  showStageLike(point: Position, auxiliaryOrigin: Position): void {
-    const assetName = this.randomAssetName()
-    this.showMainReaction(point, assetName)
-    this.showAuxiliaryReaction(auxiliaryOrigin, assetName)
-  }
-
-  showReceivedLikes(count: number, auxiliaryOrigin: Position): void {
-    const generation = this.generation
-    const animationCount = Math.min(6, Math.max(1, count))
-    for (let index = 0; index < animationCount; index++) {
-      const task = setTimeout(() => {
-        this.burstTasks = this.burstTasks.filter((pending: number) => pending !== task)
-        if (this.isAttached && this.generation === generation) {
-          this.showAuxiliaryReaction(auxiliaryOrigin, this.randomAssetName())
-        }
-      }, index * 120)
-      this.burstTasks.push(task)
-    }
+    this.currentLiveID = undefined
+    this.lastTapAt = 0
+    this.removeAllAnimations()
   }
 
   showButtonLike(origin: Position): void {
-    this.showButtonReaction(origin, this.randomAssetName())
+    this.showButtonClickAnimator(origin, this.randomDrawable())
+    this.sendLike()
+  }
+
+  enableTouchInteraction(enabled: boolean = true): void {
+    this.stageTapEnabled = enabled
+    this.lastTapAt = 0
+  }
+
+  resetStageTap(): void {
+    this.lastTapAt = 0
+  }
+
+  handleStageTap(point: Position): void {
+    if (!this.stageTapEnabled) {
+      return
+    }
+    const now = Date.now()
+    const isContinuous = now - this.lastTapAt <= 420
+    this.lastTapAt = now
+    if (!isContinuous) {
+      return
+    }
+    this.showStageLike(point)
+  }
+
+  showStageLike(point: Position): void {
+    const assetName = this.randomDrawable()
+    this.sendLike()
+    this.showScreenClickAnimator(point, assetName, screenClickIconSize)
+    this.showReceiveLikeAnimator(this.defaultAuxiliaryOrigin(), assetName)
+  }
+
+  handleReceiveLikesMessage(count: number): void {
+    const generation = this.popGeneration
+    const animationCount = Math.min(6, Math.max(1, count))
+    const origin = this.defaultAuxiliaryOrigin()
+    for (let index = 0; index < animationCount; index++) {
+      let task: number = -1
+      task = setTimeout(() => {
+        this.pendingLikePopList = this.pendingLikePopList.filter((pending: number) => pending !== task)
+        if (this.isAttached && this.popGeneration === generation) {
+          this.showReceiveLikeAnimator(origin, this.randomDrawable())
+        }
+      }, index * 120)
+      this.pendingLikePopList.push(task)
+    }
   }
 
   removeAllAnimations(): void {
-    this.generation += 1
-    this.burstTasks.forEach((task: number) => clearTimeout(task))
-    this.burstTasks = []
+    this.popGeneration += 1
+    this.pendingLikePopList.forEach((task: number) => clearTimeout(task))
+    this.pendingLikePopList = []
+    this.screenClickIconList = []
+    this.receiveLikeIconList = []
+    this.buttonClickIconList = []
     this.reactions = []
   }
 
   remove(reaction: Reaction): void {
-    this.reactions = this.reactions.filter((item: Reaction) => item !== reaction)
+    this.screenClickIconList = this.screenClickIconList.filter((icon: PlayingLikeIcon) => icon.reaction !== reaction)
+    this.receiveLikeIconList = this.receiveLikeIconList.filter((icon: PlayingLikeIcon) => icon.reaction !== reaction)
+    this.buttonClickIconList = this.buttonClickIconList.filter((icon: PlayingLikeIcon) => icon.reaction !== reaction)
+    this.refreshReactions()
   }
 
-  private add(reaction: Reaction, limit: number): void {
-    const sameKind = this.reactions.filter((item: Reaction) => item.kind === reaction.kind)
-    const overflow = sameKind.length >= limit ? sameKind[0] : undefined
-    this.reactions = this.reactions.filter((item: Reaction) => item !== overflow).concat([reaction])
+  private sendLike(): void {
+    if (this.sendAction === undefined) {
+      return
+    }
+    this.pendingLikeCount += 1
+    const elapsed = this.lastLikeSendTime === undefined ? 6000 : this.now() - this.lastLikeSendTime
+    if (elapsed >= 6000) {
+      this.flushLikes()
+    } else if (this.flushTask < 0) {
+      const currentGeneration = this.generation
+      this.flushTask = setTimeout(() => {
+        if (this.generation === currentGeneration) {
+          this.flushLikes()
+        }
+      }, 6000 - elapsed)
+    }
   }
 
-  private showMainReaction(point: Position, assetName: string): void {
-    const total = mainDuration
-    this.add(new Reaction(Kind.main, assetName, (point.x as number) - mainSize * 0.5, (point.y as number) - mainSize,
-      mainSize, new Frame(0, 0, 0, 0.04, -28, 1), [
+  private flushLikes(): void {
+    this.generation += 1
+    clearTimeout(this.flushTask)
+    this.flushTask = -1
+    if (this.pendingLikeCount === 0) {
+      return
+    }
+    const count = this.pendingLikeCount
+    this.pendingLikeCount = 0
+    this.lastLikeSendTime = this.now()
+    this.sendAction?.(count)
+  }
+
+  private resetSender(): void {
+    this.generation += 1
+    clearTimeout(this.flushTask)
+    this.flushTask = -1
+    this.sendAction = undefined
+    this.pendingLikeCount = 0
+    this.lastLikeSendTime = undefined
+  }
+
+  private now(): number {
+    return Date.now()
+  }
+
+  private defaultAuxiliaryOrigin(): Position {
+    const halfIcon = receiveLikeIconSize * 0.5
+    return { x: this.viewWidth - 28 - halfIcon, y: this.viewHeight - 96 - halfIcon } as Position
+  }
+
+  private iconList(kind: LikeIconKind): PlayingLikeIcon[] {
+    if (kind === LikeIconKind.screenClick) {
+      return this.screenClickIconList
+    }
+    if (kind === LikeIconKind.receiveLike) {
+      return this.receiveLikeIconList
+    }
+    return this.buttonClickIconList
+  }
+
+  private updateIconList(kind: LikeIconKind, icons: PlayingLikeIcon[]): void {
+    if (kind === LikeIconKind.screenClick) {
+      this.screenClickIconList = icons
+    } else if (kind === LikeIconKind.receiveLike) {
+      this.receiveLikeIconList = icons
+    } else {
+      this.buttonClickIconList = icons
+    }
+  }
+
+  private refreshReactions(): void {
+    this.reactions = this.screenClickIconList.concat(this.receiveLikeIconList, this.buttonClickIconList)
+      .map((icon: PlayingLikeIcon) => icon.reaction)
+  }
+
+  private startAnimator(reaction: Reaction): void {
+    let icons = this.iconList(reaction.kind)
+    if (icons.length >= maximumIconCount) {
+      icons.shift()
+    }
+    icons = icons.concat([new PlayingLikeIcon(reaction)])
+    this.updateIconList(reaction.kind, icons)
+    this.refreshReactions()
+  }
+
+  private showScreenClickAnimator(point: Position, assetName: string, iconSize: number): void {
+    const total = screenClickDuration
+    this.startAnimator(new Reaction(LikeIconKind.screenClick, assetName,
+      (point.x as number) - iconSize * 0.5, (point.y as number) - iconSize,
+      iconSize, new Frame(0, 0, 0, 0.04, -28, 1), [
         new Frame(total * 0.30303, 0, 0, 1, -28, 1, curves.cubicBezierCurve(0.2, 0.82, 0.32, 1)),
         new Frame(total * (0.51515 - 0.30303), 0, 0, 1, 8, 1, curves.cubicBezierCurve(0.18, 0.72, 0.24, 1)),
         new Frame(total * (0.65152 - 0.51515), 0, 0, 1, -4, 1, curves.cubicBezierCurve(0.24, 0.76, 0.3, 1)),
         new Frame(total * (1 - 0.65152), 0, -6, 1.18, -4, 0, Curve.EaseOut),
-      ]), Number.MAX_SAFE_INTEGER)
+      ]))
   }
 
-  private showAuxiliaryReaction(origin: Position, assetName: string): void {
+  private showReceiveLikeAnimator(origin: Position, assetName: string): void {
     const rise = random(120, 140)
     const duration = random(1800, 2050)
-    this.add(new Reaction(Kind.auxiliary, assetName, (origin.x as number) + random(-8, 8) - auxiliarySize * 0.5,
-      (origin.y as number) - auxiliarySize * 0.5, auxiliarySize, new Frame(0, 0, 0, 1, 0, 0.38), [
+    this.startAnimator(new Reaction(LikeIconKind.receiveLike, assetName,
+      (origin.x as number) + random(-8, 8) - receiveLikeIconSize * 0.5,
+      (origin.y as number) - receiveLikeIconSize * 0.5, receiveLikeIconSize, new Frame(0, 0, 0, 1, 0, 0.38), [
         new Frame(duration * 0.34, -random(4, 6), -rise * 0.34, 1, 0, 0.38),
         new Frame(duration * 0.32, -random(1, 3), -rise * 0.66, 1, 0, 0.38),
         new Frame(duration * 0.12, -random(5, 7), -rise * 0.78, 1, 0, 0.38),
         new Frame(duration * 0.22, -random(3, 5), -rise, 1, 0, 0),
-      ]), maximumAuxiliaryCount)
+      ]))
   }
 
-  private showButtonReaction(origin: Position, assetName: string): void {
+  private showButtonClickAnimator(origin: Position, assetName: string): void {
     const rise = random(120, 150)
     const duration = random(1500, 1700)
-    this.add(new Reaction(Kind.button, assetName, (origin.x as number) + random(-5, 5) - buttonSize * 0.5,
-      (origin.y as number) - buttonSize * 0.5, buttonSize, new Frame(0, 0, 0, 0.2, 0, 1), [
+    this.startAnimator(new Reaction(LikeIconKind.buttonClick, assetName,
+      (origin.x as number) + random(-5, 5) - buttonClickIconSize * 0.5,
+      (origin.y as number) - buttonClickIconSize * 0.5, buttonClickIconSize, new Frame(0, 0, 0, 0.2, 0, 1), [
         new Frame(duration * 0.125, 0, -70, 1, 0, 1, curves.cubicBezierCurve(0.16, 0.78, 0.24, 1)),
         new Frame(duration * 0.2975, -random(4, 6), -(70 + rise * 0.34), 1, 0, 0.66),
         new Frame(duration * 0.28, -random(1, 3), -(70 + rise * 0.66), 1, 0, 0.34),
         new Frame(duration * 0.105, -random(5, 7), -(70 + rise * 0.78), 1, 0, 0.22),
         new Frame(duration * 0.1925, -random(3, 5), -(70 + rise), 1, 0, 0),
-      ]), maximumButtonCount)
+      ]))
   }
 
-  private randomAssetName(): string {
-    return reactionAssetNames[Math.floor(Math.random() * reactionAssetNames.length)]
+  private randomDrawable(): string {
+    return likeDrawables[Math.floor(Math.random() * likeDrawables.length)]
   }
 }
 
@@ -241,7 +398,7 @@ struct ReactionView {
       if (this.isDisposed) {
         return
       }
-      if (this.reaction.kind === Kind.button) {
+      if (this.reaction.kind === LikeIconKind.buttonClick) {
         this.startButtonAnimation()
         return
       }
@@ -318,15 +475,15 @@ struct ReactionView {
         .width(this.reaction.size)
         .height(this.reaction.size)
         .objectFit(ImageFit.Contain)
-        .rotate({ angle: this.reaction.kind === Kind.button ? this.buttonFrame.rotation : this.reaction.rotation,
-          centerX: '50%', centerY: this.reaction.kind === Kind.main ? '62%' : '50%' })
+        .rotate({ angle: this.reaction.kind === LikeIconKind.buttonClick ? this.buttonFrame.rotation : this.reaction.rotation,
+          centerX: '50%', centerY: this.reaction.kind === LikeIconKind.screenClick ? '62%' : '50%' })
         .scale({
-          x: this.reaction.kind === Kind.button ? this.buttonFrame.scale : this.reaction.scale,
-          y: this.reaction.kind === Kind.button ? this.buttonFrame.scale : this.reaction.scale,
+          x: this.reaction.kind === LikeIconKind.buttonClick ? this.buttonFrame.scale : this.reaction.scale,
+          y: this.reaction.kind === LikeIconKind.buttonClick ? this.buttonFrame.scale : this.reaction.scale,
           centerX: '50%',
-          centerY: this.reaction.kind === Kind.main ? '62%' : '50%'
+          centerY: this.reaction.kind === LikeIconKind.screenClick ? '62%' : '50%'
         })
-        .opacity(this.isImageReady ? (this.reaction.kind === Kind.button ? this.buttonFrame.opacity : this.reaction.opacity) : 0)
+        .opacity(this.isImageReady ? (this.reaction.kind === LikeIconKind.buttonClick ? this.buttonFrame.opacity : this.reaction.opacity) : 0)
         .onComplete((event) => {
           if (!this.isDisposed && event?.loadingStatus === 1) {
             this.isImageReady = true
@@ -342,8 +499,8 @@ struct ReactionView {
     .width(this.reaction.size)
     .height(this.reaction.size)
     .translate({
-      x: this.reaction.kind === Kind.button ? this.buttonFrame.x : this.reaction.x,
-      y: this.reaction.kind === Kind.button ? this.buttonFrame.y : this.reaction.y,
+      x: this.reaction.kind === LikeIconKind.buttonClick ? this.buttonFrame.x : this.reaction.x,
+      y: this.reaction.kind === LikeIconKind.buttonClick ? this.buttonFrame.y : this.reaction.y,
     })
     .onAppear(() => {
       this.hasAppeared = true
@@ -377,5 +534,6 @@ export struct LikeAnimationView {
     .height('100%')
     .clip(true)
     .hitTestBehavior(HitTestMode.BLOCK_DESCENDANTS)
+    .onAreaChange((_: Area, area: Area) => this.controller.setViewSize(area.width as number, area.height as number))
   }
 }

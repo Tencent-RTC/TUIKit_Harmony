@@ -12,7 +12,6 @@ export struct LiveBottomToolbarView {
   onFlipCamera?: () => void
   onShowBackgroundMusic?: () => void
   onMore?: () => void
-  onLikeAnimationOrigin?: (origin: Position) => void
   @State private containerWidth: number = 0
   private titles: string[] = []
   private preferredWidths: number[] = []
@@ -77,10 +76,6 @@ export struct LiveBottomToolbarView {
       }
       .width(this.actionWidth(4))
       .height(46)
-      .onAreaChange((_: Area, area: Area) => this.onLikeAnimationOrigin?.({
-        x: (area.globalPosition.x as number) + (area.width as number) / 2,
-        y: (area.globalPosition.y as number) - 10,
-      }))
     }
     .width('100%')
     .height('100%')

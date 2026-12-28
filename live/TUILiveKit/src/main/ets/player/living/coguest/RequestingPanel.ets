@@ -22,6 +22,7 @@ function requestMediaPermissions(): Promise<boolean> {
 const applyErrorMessageKeys: Map<number, string> = new Map([
   [100004, 'tuilivekit.player.coguest.error.room_not_exist'],
   [100005, 'tuilivekit.player.coguest.error.not_room_member'],
+  [100006, 'tuilivekit.player.coguest.error.host_linking'],
   [100200, 'tuilivekit.player.coguest.error.seat_locked'],
   [100202, 'tuilivekit.player.coguest.error.already_requesting'],
   [100203, 'tuilivekit.player.coguest.error.already_on_seat'],
@@ -115,8 +116,8 @@ export struct RequestingPanel {
           .width(58)
           .height(58)
           .borderRadius(29)
-          .borderWidth(1)
-          .borderColor(rgba(0.29, 0.62, 1, 0.82))
+          .borderWidth(2)
+          .borderColor(rgba(0.29, 0.62, 1, 1))
           .objectFit(ImageFit.Cover)
           .margin({ top: 32 })
         Text(this.ownerName())

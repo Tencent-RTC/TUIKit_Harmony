@@ -38,6 +38,7 @@ export class CoHostState {
 
 export class PusherCoHostStore {
   onStateChanged?: (state: CoHostState) => void
+  onApplicantReceived?: () => void
   onToast?: (message: string) => void
   state: CoHostState = new CoHostState()
   private readonly liveID: string
@@ -79,6 +80,7 @@ export class PusherCoHostStore {
       this.expiredApplicant = ''
       this.updateApplicant(new CoHostUser(info))
       this.apply()
+      this.onApplicantReceived?.()
     }
     listener.onCoHostRequestCancelled = (info: SeatUserInfo) => {
       if (!this.valid(generation)) return

@@ -1,20 +1,24 @@
 import { RectShape } from '@kit.ArkUI'
 import { BusinessError } from '@kit.BasicServicesKit'
 import { image } from '@kit.ImageKit'
+import { AtomicPusher, PusherConnectState, PusherState } from '@tencentcloud/atomicxcore'
 import { LevelBadgeView } from '../theme/LevelBadgeView'
-import { LiveGiftBarrage } from '../gift/GiftBarrageStore'
-import { LiveKitResources } from '../LiveKitResources'
+import { GiftDisplayConfig } from '../gift/display/GiftDisplayView'
+import { AudienceWelcomeController, AudienceWelcomeView } from './AudienceWelcomeView'
+import { BarrageUIState, BarrageUIStore, Comment, LiveGiftBarrage } from './BarrageStore'
+import { GiftNoticeController, BarrageGiftNoticeView } from './BarrageGiftNoticeView'
+import { LiveKitResources, LiveKitSafeArea } from '../LiveKitResources'
 import { LevelBadgeTier } from '../theme/LevelBadgeView'
 import { LiveTheme, rgba, white } from '../theme/LiveTheme'
 import { BarrageEmojiConverter, BarrageEmojiSegment } from './emoji/BarrageEmojiConverter'
 
-export const defaultWidthRatio: number = 0.8
+const defaultWidthRatio: number = 0.8
 
 const maximumMessageCount: number = 100
 const bottomThreshold: number = 8
 const topFadeHeight: number = 22
 
-export class LiveInteractionLayout {
+class LiveInteractionLayout {
   commentHeight: number
   visibleCommentHeight: number
   welcomeTop: number
@@ -31,8 +35,9 @@ export class LiveInteractionLayout {
   }
 }
 
-export class Message {
+class Message {
   id: string
+  revision: number = 0
   userName: string
   content: string
   level: number
@@ -316,10 +321,437 @@ struct CommentContentView {
   }
 }
 
+export enum BarrageScene {
+  pusher,
+  playerPortrait,
+  playerLandscape,
+}
+
+@Observed
+export class BarrageStreamController {
+  @Track scene: BarrageScene
+  private readonly store: BarrageUIStore = new BarrageUIStore()
+  @Track readonly welcomes: AudienceWelcomeController = new AudienceWelcomeController()
+  @Track readonly giftNotices: GiftNoticeController = new GiftNoticeController()
+  @Track messages: Message[] = []
+  @Track isBarrageEnabled: boolean = true
+  onSendError?: (message: string) => void
+  private readonly showsSystemAnnouncementOnConnect: boolean
+  private hasConnectedForSystemAnnouncement: boolean = false
+  private isPresentationSuspended: boolean = false
+  private isLandscapeMode: boolean = false
+  private isViewAttached: boolean = true
+  private unsubscribeGiftDisplayConfig?: () => void
+  @Track private showsAnnouncement: boolean = false
+  @Track private seatRegions: Area[] = []
+  @Track private smallWindows: Area[] = []
+  @Track private originX: number = 0
+  @Track private originY: number = 0
+  @Track private safeBottom: number = 0
+  @Track private toolbarHeight: number = 0
+  @Track private contentHeight: number = 0
+  @Track private contentBeforeEditing?: number
+  @Track private heightBeforeEditing: number = 0
+  @Track private composerBottom: number = 0
+  @Track private welcomeVisible: boolean = false
+  @Track private giftPanelHeight: number = 0
+  @Track width: number = 0
+  @Track height: number = 0
+  @Track listWidth: number = 0
+  @Track listBottom: number = 0
+  @Track listHeight: number = 184
+  @Track visibleHeight: number = -1
+  @Track welcomeTop: number = 0
+  @Track giftTop: number = 0
+  @Track topBoundary: number = 0
+
+  constructor(scene: BarrageScene, showsSystemAnnouncementOnConnect: boolean = true) {
+    this.scene = scene
+    this.showsSystemAnnouncementOnConnect = showsSystemAnnouncementOnConnect
+  }
+
+  get isBound(): boolean {
+    return this.store.state.liveID.length > 0
+  }
+
+  setScene(scene: BarrageScene): void {
+    this.scene = scene
+  }
+
+  resetPresentation(): void {
+    this.contentBeforeEditing = undefined
+    this.heightBeforeEditing = 0
+    this.composerBottom = 0
+    this.giftPanelHeight = 0
+    this.visibleHeight = -1
+    this.layoutStream()
+  }
+
+  get selfMessageBanError(): string | undefined {
+    return this.store.isSelfMessageBanned() ? BarrageUIStore.sendErrorMessage(10017) : undefined
+  }
+
+  bind(liveID: string, hostUserID: string, applicationActive: boolean = true,
+    bindsGiftBarrage: boolean | undefined = true, presentationSuspended: boolean = false,
+    canPresentWelcome?: () => boolean, usesGiftReceiverEvents: boolean = false): void {
+    if (liveID.length === 0) {
+      this.unbind()
+      return
+    }
+    const liveChanged = this.store.state.liveID !== liveID
+    if (liveChanged) {
+      this.showsAnnouncement = this.scene !== BarrageScene.pusher
+      this.hasConnectedForSystemAnnouncement = false
+    }
+    this.isPresentationSuspended = presentationSuspended
+    this.store.onStateChanged = (state: BarrageUIState) => {
+      if (state.liveID.length > 0) this.renderComments(state.comments)
+    }
+    this.store.onSendError = (message: string) => {
+      if (this.store.state.liveID === liveID) this.onSendError?.(message)
+    }
+    this.giftNotices.onLayoutChanged = () => this.layoutStream()
+    this.store.bind(liveID, hostUserID, applicationActive, usesGiftReceiverEvents)
+    this.store.setGiftBarrageSuspended(presentationSuspended)
+    if (bindsGiftBarrage !== undefined) {
+      if (bindsGiftBarrage) this.store.bindGiftBarrage()
+      else this.store.unbindGiftBarrage()
+    }
+    if (this.scene === BarrageScene.playerLandscape) {
+      this.giftNotices.unbind()
+      this.welcomes.unbind()
+      this.layoutStream()
+      return
+    }
+    if (this.unsubscribeGiftDisplayConfig === undefined) {
+      this.unsubscribeGiftDisplayConfig = GiftDisplayConfig.addListener(() => this.updateGiftNoticeSuspension())
+    }
+    this.giftNotices.bind(liveID, hostUserID, usesGiftReceiverEvents, applicationActive,
+      this.isGiftNoticeSuspended)
+    this.welcomes.bind(liveID, () => {
+      if (!this.isViewAttached) return false
+      return canPresentWelcome?.() ?? true
+    }, applicationActive, this.isWelcomeSuspended)
+    if (this.scene === BarrageScene.pusher) {
+      this.updatePusherState(AtomicPusher.shared().getState())
+    }
+    this.layoutStream()
+  }
+
+  unbind(keepingMessages: boolean = false): void {
+    this.unsubscribeGiftDisplayConfig?.()
+    this.unsubscribeGiftDisplayConfig = undefined
+    this.giftNotices.unbind()
+    this.welcomes.unbind()
+    this.store.onStateChanged = undefined
+    this.store.onSendError = undefined
+    this.store.unbind()
+    this.isPresentationSuspended = false
+    this.reset(keepingMessages)
+  }
+
+  attach(): void {
+    if (this.isViewAttached) return
+    this.isViewAttached = true
+    this.store.setViewAttached(true)
+    this.updateGiftNoticeSuspension()
+    this.updateWelcomeSuspension()
+    this.giftNotices.attach()
+    this.welcomes.attach()
+  }
+
+  detach(): void {
+    if (!this.isViewAttached) return
+    this.isViewAttached = false
+    this.store.setViewAttached(false)
+    this.giftNotices.detach()
+    this.welcomes.detach()
+  }
+
+  bindGiftBarrage(): void {
+    this.store.bindGiftBarrage()
+  }
+
+  unbindGiftBarrage(): void {
+    this.store.unbindGiftBarrage()
+  }
+
+  setSuspended(suspended: boolean): void {
+    this.isPresentationSuspended = suspended
+    this.store.setGiftBarrageSuspended(suspended)
+    this.updateGiftNoticeSuspension()
+    this.updateWelcomeSuspension()
+  }
+
+  setLandscapeMode(landscape: boolean): void {
+    if (this.isLandscapeMode === landscape) return
+    this.isLandscapeMode = landscape
+    this.updateGiftNoticeSuspension()
+    this.updateWelcomeSuspension()
+  }
+
+  updatePusherState(state: PusherState): void {
+    if (this.scene !== BarrageScene.pusher || !this.showsSystemAnnouncementOnConnect ||
+      this.hasConnectedForSystemAnnouncement || state.pusherInfo.liveID !== this.store.state.liveID ||
+      state.networkState !== PusherConnectState.CONNECTED) {
+      return
+    }
+    this.hasConnectedForSystemAnnouncement = true
+    this.showSystemAnnouncement()
+  }
+
+  sendComment(text: string): void {
+    this.store.sendComment(text)
+  }
+
+  private get isGiftNoticeSuspended(): boolean {
+    return this.isPresentationSuspended || !this.isViewAttached ||
+      (this.isLandscapeMode && !GiftDisplayConfig.isLandscapeGiftAnimationEnabled)
+  }
+
+  private get isWelcomeSuspended(): boolean {
+    return this.isPresentationSuspended || this.isLandscapeMode || !this.isViewAttached
+  }
+
+  private updateWelcomeSuspension(): void {
+    this.welcomes.setSuspended(this.isWelcomeSuspended)
+  }
+
+  private updateGiftNoticeSuspension(): void {
+    this.giftNotices.setSuspended(this.isGiftNoticeSuspended)
+  }
+
+  private reset(keepingMessages: boolean): void {
+    this.giftNotices.onLayoutChanged = undefined
+    this.showsAnnouncement = false
+    this.hasConnectedForSystemAnnouncement = false
+    this.contentBeforeEditing = undefined
+    this.welcomeVisible = false
+    if (!keepingMessages) {
+      this.messages = []
+      this.contentHeight = 0
+    }
+    this.layoutStream()
+  }
+
+  private showSystemAnnouncement(): void {
+    if (this.showsAnnouncement || this.store.state.liveID.length === 0) return
+    this.showsAnnouncement = true
+    this.renderComments(this.store.state.comments)
+  }
+
+  private renderComments(comments: Comment[]): void {
+    const previous = new Map<string, Message>()
+    this.messages.forEach((message: Message) => previous.set(message.id, message))
+    const messages = comments.map((comment: Comment) => {
+      const message = previous.get(comment.id)
+      if (message !== undefined && message.userName === comment.senderName && message.content === comment.text &&
+        message.level === comment.level && message.isHost === comment.isHost &&
+        this.sameGift(message.gift, comment.gift)) {
+        return message
+      }
+      const gift = comment.gift
+      const snapshot = gift === undefined ? undefined : new LiveGiftBarrage(gift.giftID, gift.giftName,
+        gift.giftIconURL, gift.count, gift.senderID, gift.senderName, gift.senderLevel, gift.id,
+        gift.receiverID, gift.receiverName, gift.receivedAt)
+      const row = new Message(comment.id, comment.senderName, comment.text, comment.level, comment.isHost, snapshot)
+      row.revision = (message?.revision ?? 0) + 1
+      return row
+    })
+    if (this.showsAnnouncement) {
+      const role = this.scene === BarrageScene.pusher ? 'pusher' : 'player'
+      const id = `${role}-system-${this.store.state.liveID}`
+      messages.unshift(previous.get(id) ?? new Message(id, '',
+        LiveKitResources.localizedString(`tuilivekit.${role}.system_announcement`), 0, false, undefined, true))
+    }
+    if (messages.length !== this.messages.length ||
+      messages.some((message: Message, index: number) => message !== this.messages[index])) {
+      this.messages = messages
+    }
+  }
+
+  private sameGift(left: LiveGiftBarrage | undefined, right: LiveGiftBarrage | undefined): boolean {
+    if (left === undefined || right === undefined) {
+      return left === right
+    }
+    return left.id === right.id && left.giftID === right.giftID && left.giftName === right.giftName &&
+      left.giftIconURL === right.giftIconURL && left.count === right.count && left.senderID === right.senderID &&
+      left.senderName === right.senderName && left.senderLevel === right.senderLevel &&
+      left.receiverID === right.receiverID && left.receiverName === right.receiverName &&
+      left.receivedAt === right.receivedAt
+  }
+
+  updateBounds(area: Area, safeBottom: number, toolbarHeight: number): void {
+    this.width = Number(area.width)
+    this.height = Number(area.height)
+    this.originX = Number(area.globalPosition.x)
+    this.originY = Number(area.globalPosition.y)
+    this.toolbarHeight = toolbarHeight
+    this.updateSafeBottom(safeBottom)
+  }
+
+  updateSafeBottom(value: number): void {
+    this.safeBottom = value
+    this.layoutStream()
+  }
+
+  updateSeatRegions(regions: Area[], smallWindows: Area[] = []): void {
+    this.seatRegions = regions
+    this.smallWindows = smallWindows
+    this.layoutStream()
+  }
+
+  updateGiftPanelHeight(height: number): void {
+    this.giftPanelHeight = height
+    this.layoutStream()
+  }
+
+  updateWelcomeVisibility(visible: boolean): void {
+    this.welcomeVisible = visible
+    this.layoutStream()
+  }
+
+  updateContentHeight(height: number): void {
+    this.contentHeight = height
+    this.layoutStream()
+  }
+
+  setComposerPresented(presented: boolean): void {
+    if (presented === (this.contentBeforeEditing !== undefined)) return
+    this.heightBeforeEditing = this.visibleHeight < 0 ? this.listHeight : Math.min(this.visibleHeight, this.listHeight)
+    this.contentBeforeEditing = presented ? this.contentHeight : undefined
+    this.layoutStream()
+  }
+
+  updateComposerBottom(bottom: number): void {
+    this.composerBottom = bottom
+    if (this.contentBeforeEditing !== undefined) this.layoutStream()
+  }
+
+  private seatBoundary(normalBottom: number): number | undefined {
+    let edge: number | undefined
+    this.seatRegions.forEach((area: Area) => {
+      const top = Number(area.globalPosition.y) - this.originY
+      const left = Number(area.globalPosition.x) - this.originX
+      const bottom = top + Number(area.height)
+      if (Number(area.height) > 0 && Number(area.width) > 0 && top < this.height && bottom > 0 &&
+        left < this.width && left + Number(area.width) > 0) edge = Math.max(edge ?? 0, bottom)
+    })
+    if (edge === undefined) {
+      return this.scene === BarrageScene.pusher && this.store.isGridActive ? this.height : undefined
+    }
+    const top = Math.min(this.height, edge + 8)
+    return this.scene === BarrageScene.pusher || normalBottom - top >= 184 ? top : undefined
+  }
+
+  private layoutStream(): void {
+    if (this.scene === BarrageScene.playerLandscape || this.height <= 0 || this.width <= 0) return
+    const safe = this.height - this.safeBottom
+    const normalBottom = safe - this.toolbarHeight - 14
+    const boundary = this.seatBoundary(normalBottom)
+    const bottom = this.giftPanelHeight > 0 ?
+      Math.max(0, Math.min(normalBottom, safe - this.giftPanelHeight - 4)) : normalBottom
+    const layout = new LiveInteractionLayout(boundary, bottom, this.contentBeforeEditing ?? this.contentHeight,
+      this.welcomeVisible, this.giftNotices.reservedHeight, safe)
+    const editing = this.contentBeforeEditing !== undefined
+    this.topBoundary = boundary ?? 0
+    this.listBottom = editing ? this.composerBottom + 6 : this.height - bottom
+    this.listHeight = editing ? this.heightBeforeEditing : layout.commentHeight
+    this.visibleHeight = editing ? -1 : layout.visibleCommentHeight
+    this.welcomeTop = layout.welcomeTop
+    this.giftTop = layout.giftNoticeBottom - 92
+
+    const viewportBottom = this.originY + this.height - this.listBottom
+    let width = Math.min(this.width * defaultWidthRatio, this.width - 24)
+    this.smallWindows.forEach((area: Area) => {
+      const y = Number(area.globalPosition.y)
+      if (y < viewportBottom && y + Number(area.height) > viewportBottom - this.listHeight) {
+        width = Math.min(width, Number(area.globalPosition.x) - this.originX - 12 - 8)
+      }
+    })
+    this.listWidth = Math.max(17, width)
+  }
+}
+
 @Component
 export struct BarrageStreamView {
+  @ObjectLink controller: BarrageStreamController
+  @ObjectLink @Watch('onPusherStateChanged') pusherState: PusherState
+  @StorageProp(LiveKitSafeArea.bottomKey) @Watch('onSafeBottomChanged') safeBottom: number = 0
+  @Prop toolbarHeight: number = 0
+  @Prop controlsVisible: boolean = true
+  @Prop cleanScreenProgress: number = 0
+
+  aboutToAppear(): void {
+    this.controller.attach()
+    this.onPusherStateChanged()
+  }
+
+  aboutToDisappear(): void {
+    this.controller.detach()
+  }
+
+  private onPusherStateChanged(): void {
+    this.controller.updatePusherState(this.pusherState)
+  }
+
+  private onSafeBottomChanged(): void {
+    this.controller.updateSafeBottom(this.safeBottom)
+  }
+
+  private noticeClip(top: number, height: number): RectShape {
+    const clipped = Math.min(height, Math.max(0, this.controller.topBoundary - top))
+    return new RectShape({ width: this.controller.width, height: height - clipped }).offset({ x: 0, y: clipped })
+  }
+
+  build() {
+    if (this.controller.scene === BarrageScene.playerLandscape) {
+      BarrageList({ messages: this.controller.messages })
+        .visibility(this.controller.isBarrageEnabled ? Visibility.Visible : Visibility.Hidden)
+    } else {
+      Stack({ alignContent: Alignment.TopStart }) {
+        Stack({ alignContent: Alignment.TopStart }) {
+          BarrageList({
+            messages: this.controller.messages,
+            maximumVisibleHeight: this.controller.visibleHeight,
+            onContentHeightChanged: (height: number) => this.controller.updateContentHeight(height),
+          })
+            .width(this.controller.listWidth)
+            .height(this.controller.listHeight)
+            .position({ left: 12, bottom: this.controller.listBottom })
+          AudienceWelcomeView({
+            controller: this.controller.welcomes,
+            onVisibilityChanged: (visible: boolean) => this.controller.updateWelcomeVisibility(visible),
+          })
+            .width('100%')
+            .height(28)
+            .clipShape(this.noticeClip(this.controller.welcomeTop, 28))
+            .position({ left: 0, top: this.controller.welcomeTop })
+        }
+        .width('100%')
+        .height('100%')
+        .visibility(this.controlsVisible ? Visibility.Visible : Visibility.Hidden)
+        .hitTestBehavior(HitTestMode.Transparent)
+        .enabled(this.cleanScreenProgress === 0)
+        .opacity(1 - this.cleanScreenProgress)
+        .translate({ x: this.controller.width * this.cleanScreenProgress })
+        BarrageGiftNoticeView({ controller: this.controller.giftNotices })
+          .height(92)
+          .padding({ left: 12, right: 12 })
+          .clipShape(this.noticeClip(this.controller.giftTop, 92))
+          .position({ left: 0, top: this.controller.giftTop })
+      }
+      .width('100%')
+      .height('100%')
+      .hitTestBehavior(HitTestMode.Transparent)
+      .onAreaChange((_: Area, area: Area) => this.controller.updateBounds(area, this.safeBottom, this.toolbarHeight))
+    }
+  }
+}
+
+@Component
+struct BarrageList {
   @Prop @Watch('onMessagesChanged') messages: Message[] = []
-  onVisibleContentHeightChanged?: (height: number) => void
   onContentHeightChanged?: (height: number) => void
   @Prop @Watch('onViewportChanged') maximumVisibleHeight: number = -1
   @State private viewportWidth: number = 0
@@ -340,7 +772,6 @@ export struct BarrageStreamView {
   private scrollRequest: number = 0
   private scrollTasks: number[] = []
   private contentHeight: number = 0
-  private lastVisibleContentHeight: number = -1
   private scroller: Scroller = new Scroller()
   private badgeCache: CommentBadgeCache = new CommentBadgeCache()
 
@@ -363,7 +794,11 @@ export struct BarrageStreamView {
   private onMessagesChanged(): void {
     const next = this.messages.slice(-maximumMessageCount)
     if (next.length === this.rows.length && next.every((message: Message, index: number) =>
-    JSON.stringify(message) === JSON.stringify(this.rows[index]))) {
+      message.id === this.rows[index].id && message.revision === this.rows[index].revision)) {
+      return
+    }
+    if (next.length === 0) {
+      this.prepareForReuse()
       return
     }
     const wasEmpty = this.rows.length === 0
@@ -386,7 +821,7 @@ export struct BarrageStreamView {
     }
   }
 
-  prepareForReuse(): void {
+  private prepareForReuse(): void {
     this.cancelScrollTasks()
     this.rows = []
     this.rowAreas.clear()
@@ -395,8 +830,7 @@ export struct BarrageStreamView {
     this.unreadCount = 0
     this.isFollowingLatest = true
     this.isUserScrolling = false
-    this.lastVisibleContentHeight = -1
-    this.scroller.scrollTo({ xOffset: 0, yOffset: 0 })
+    this.contentHeight = 0
   }
 
   private numberOfNewMessages(previous: Message[], next: Message[]): number {
@@ -461,18 +895,12 @@ export struct BarrageStreamView {
     }
   }
 
-  private notifyVisibleContentHeightIfNeeded(): void {
+  private notifyContentHeightIfNeeded(): void {
     const rawHeight = Math.max(0, this.contentHeight - topFadeHeight)
     if (Math.abs(rawHeight - this.lastContentHeight) > 0.5) {
       this.lastContentHeight = rawHeight
       this.onContentHeightChanged?.(rawHeight)
     }
-    const visibleContentHeight = Math.min(this.visibleHeight(), rawHeight)
-    if (Math.abs(visibleContentHeight - this.lastVisibleContentHeight) <= 0.5) {
-      return
-    }
-    this.lastVisibleContentHeight = visibleContentHeight
-    this.onVisibleContentHeightChanged?.(visibleContentHeight)
   }
 
   build() {
@@ -484,13 +912,13 @@ export struct BarrageStreamView {
               ForEach(this.rows, (message: Message) => {
                 CommentContentView({ message: message, cache: this.badgeCache })
                   .onAreaChange((_: Area, area: Area) => { this.rowAreas.set(message.id, area); this.scheduleLayoutCommit() })
-              }, (message: Message) => message.id)
+              }, (message: Message) => message.id + '-' + message.revision)
             }
             .width('100%')
             .alignItems(HorizontalAlign.Start)
             .onAreaChange((_: Area, area: Area) => {
               this.contentHeight = (area.height as number) + topFadeHeight
-              this.notifyVisibleContentHeightIfNeeded()
+              this.notifyContentHeightIfNeeded()
               this.scheduleLayoutCommit()
             })
           }
@@ -543,7 +971,7 @@ export struct BarrageStreamView {
         this.captureReadingAnchor(this.rows)
         this.viewportWidth = area.width as number
         this.viewportHeight = area.height as number
-        this.notifyVisibleContentHeightIfNeeded()
+        this.notifyContentHeightIfNeeded()
         if (this.isFollowingLatest && this.rows.length > 0) {
           this.scheduleScrollToLatest(false)
         }

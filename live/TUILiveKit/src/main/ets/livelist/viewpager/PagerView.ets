@@ -15,9 +15,7 @@ const loadMoreThreshold: number = 2
 export struct PagerView {
   initialLiveID: string = ''
   autoEnterRoom: boolean = false
-  floatingRestoreID: string = ''
   @Prop isPageActive: boolean = true
-  canEnterFloating?: () => boolean
   @Prop @Watch('setData') liveList: LiveInfo[] = []
   onClose?: () => void
   onLoadMore?: () => void
@@ -31,13 +29,14 @@ export struct PagerView {
   private swipeBehavior: SwipeBehavior = SwipeBehavior.previewOnly
   private swipeDisabledByJoin: boolean = false
   private swipeDisabledByCoGuest: boolean = false
+  private swipeDisabledByLandscape: boolean = false
   private stopObservingStatus?: () => void
+  private stopObservingOrientation?: () => void
   private currentPageCell?: PageCell
   private slidingInPageCell?: PageCell
   private slidingOutPageCell?: PageCell
   private isMounted: boolean = false
   private initialTask: number = -1
-  private swipeDisabledByFloating: boolean = false
 
   aboutToAppear(): void {
     this.isMounted = true
@@ -77,7 +76,7 @@ export struct PagerView {
     this.pageCache.forEach((pageCell: PageCell) => pageCell.stopAndLeaveChannel())
     this.pageCache.clear()
     this.currentItemID = undefined
-    this.swipeDisabledByFloating = false
+    this.swipeDisabledByLandscape = false
     this.currentPageCell = undefined
     this.slidingInPageCell = undefined
     this.slidingOutPageCell = undefined
@@ -97,15 +96,7 @@ export struct PagerView {
     const pageCell = new PageCell(liveInfo, () => this.swipeBehavior, () => this.handleCloseClicked(),
       () => this.handleJoinClicked(), (cell: PageCell) => this.handleDidSlideIn(cell),
       (cell: PageCell) => this.handleDidSlideOut(cell), () => this.handleJoinChannelStart(),
-      (cell: PageCell, info?: LiveInfo) => this.handleJoinChannelResult(cell, info),
-      liveInfo.liveID === this.initialLiveID ? this.floatingRestoreID : '',
-      () => this.isMounted && this.isPageActive && (this.canEnterFloating?.() ?? true) &&
-        this.currentItemID === liveInfo.liveID && !this.didEmitWillSlideOut,
-      (pending: boolean) => {
-        if (!this.isMounted) return
-        this.swipeDisabledByFloating = pending
-        this.updateSwipeEnabled()
-      })
+      (cell: PageCell, info?: LiveInfo) => this.handleJoinChannelResult(cell, info))
     this.logFeed('onCreatePlayerView', pageCell)
     return pageCell
   }
@@ -203,10 +194,16 @@ export struct PagerView {
 
   private observeCurrentPlayerStatus(pageCell: PageCell): void {
     this.stopObservingStatus?.()
+    this.stopObservingOrientation?.()
     this.swipeDisabledByCoGuest = false
+    this.swipeDisabledByLandscape = false
     this.updateSwipeEnabled()
     this.stopObservingStatus = pageCell.playerView.status((status: PlayerStatus) => {
       this.swipeDisabledByCoGuest = status === PlayerStatus.coGuest
+      this.updateSwipeEnabled()
+    })
+    this.stopObservingOrientation = pageCell.playerView.isLandscape((isLandscape: boolean) => {
+      this.swipeDisabledByLandscape = isLandscape
       this.updateSwipeEnabled()
     })
   }
@@ -214,12 +211,16 @@ export struct PagerView {
   private stopObservingCurrentPlayerStatus(): void {
     this.stopObservingStatus?.()
     this.stopObservingStatus = undefined
+    this.stopObservingOrientation?.()
+    this.stopObservingOrientation = undefined
     this.swipeDisabledByCoGuest = false
+    this.swipeDisabledByLandscape = false
     this.updateSwipeEnabled()
   }
 
   private updateSwipeEnabled(): void {
-    this.isUserInputEnabled = !(this.swipeDisabledByJoin || this.swipeDisabledByCoGuest || this.swipeDisabledByFloating)
+    this.isUserInputEnabled = !(this.swipeDisabledByJoin || this.swipeDisabledByCoGuest ||
+      this.swipeDisabledByLandscape)
   }
 
   private handleDidSlideIn(pageCell: PageCell): void {

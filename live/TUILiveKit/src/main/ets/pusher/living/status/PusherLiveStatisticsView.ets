@@ -1,4 +1,4 @@
-import { LiveSummaryData } from '@tencentcloud/atomicxcore'
+import { LikeState, LiveSummaryData } from '@tencentcloud/atomicxcore'
 import { LiveKitResources } from '../../../common/LiveKitResources'
 import { LiveText } from '../../../common/theme/LiveText'
 import { LiveTheme, white } from '../../../common/theme/LiveTheme'
@@ -20,7 +20,7 @@ class StatisticDescriptor {
 export struct PusherLiveStatisticsView {
   @Prop data: LiveSummaryData = new LiveSummaryData()
   @Prop onlineCount: number = 0
-  @Prop likeCount: number = 0
+  @ObjectLink likeState: LikeState
 
   private descriptors(): StatisticDescriptor[] {
     return [
@@ -28,7 +28,7 @@ export struct PusherLiveStatisticsView {
       new StatisticDescriptor('metric.gift_senders', 'unit.people', this.data.totalGiftUniqueSenders),
       new StatisticDescriptor('metric.gifts', 'unit.count', this.data.totalGiftsSent),
       new StatisticDescriptor('metric.online', 'unit.people', Math.max(0, this.onlineCount)),
-      new StatisticDescriptor('metric.likes', 'unit.times', Math.max(0, this.likeCount)),
+      new StatisticDescriptor('metric.likes', 'unit.times', Math.max(0, this.likeState.totalLikeCount)),
       new StatisticDescriptor('metric.messages', 'unit.messages', this.data.totalMessageSent),
     ]
   }

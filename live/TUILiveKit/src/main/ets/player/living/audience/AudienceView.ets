@@ -5,7 +5,6 @@ import {
   LiveUserInfo,
   LoginStore,
 } from '@tencentcloud/atomicxcore'
-import { AudienceWelcome } from '../../../common/audience/AudienceWelcomeView'
 import { LiveKitDataObserver, LiveKitResources } from '../../../common/LiveKitResources'
 import { LiveVideoOverlayStyle } from '../../../common/theme/LiveTheme'
 
@@ -30,7 +29,6 @@ export struct AudienceView {
   @Prop travelDistance: number = 0
   onToast?: (message: string) => void
   onAudience?: () => void
-  onAudienceEntered?: (welcome: AudienceWelcome) => void
   @State private audienceState: LiveAudienceState = new LiveAudienceState()
   @State private items: AudienceAvatarItem[] = []
   private unobserve?: () => void
@@ -62,12 +60,6 @@ export struct AudienceView {
       if (this.liveID === subscribedLiveID && audience.userID === LoginStore.shared().state.loginUserInfo?.userID) {
         this.onToast?.(LiveKitResources.localizedString(isDisable ? 'tuilivekit.player.audience.message_disabled' :
           'tuilivekit.player.audience.message_enabled'))
-      }
-    }
-    listener.onAudienceJoined = (audience: LiveUserInfo) => {
-      if (this.liveID === subscribedLiveID && audience.userID.length > 0) {
-        this.onAudienceEntered?.(new AudienceWelcome(audience.userID,
-          audience.userName.length === 0 ? audience.userID : audience.userName, Math.max(0, audience.level)))
       }
     }
     this.listener = listener

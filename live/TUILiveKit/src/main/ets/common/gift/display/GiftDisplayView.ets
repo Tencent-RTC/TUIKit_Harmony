@@ -1,14 +1,7 @@
-import { RectShape } from '@kit.ArkUI'
 import { ApplicationStateChangeCallback } from '@kit.AbilityKit'
-import { util } from '@kit.ArkTS'
 import { Gift, GiftListener, GiftStore, LiveUserInfo } from '@tencentcloud/atomicxcore'
 import { LiveKitResources } from '../../LiveKitResources'
 import { GiftAnimationController, GiftAnimationView } from './GiftAnimationView'
-import { GiftNoticeController, GiftNoticeView } from './GiftNoticeView'
-
-const channelHeight: number = 44
-const channelSpacing: number = 4
-const defaultToolbarAndMessageOffset: number = 86
 
 export class GiftDisplayItem {
   giftID: string
@@ -20,9 +13,11 @@ export class GiftDisplayItem {
   senderID: string
   senderName: string
   senderAvatarURL: string
+  receiverID: string
+  receiverName: string
 
   constructor(giftID: string, name: string, iconURL: string, resourceURL: string, coins: number, count: number,
-    senderID: string, senderName: string, senderAvatarURL: string) {
+    senderID: string, senderName: string, senderAvatarURL: string, receiverID: string = '', receiverName: string = '') {
     this.giftID = giftID
     this.name = name
     this.iconURL = iconURL
@@ -32,240 +27,176 @@ export class GiftDisplayItem {
     this.senderID = senderID
     this.senderName = senderName
     this.senderAvatarURL = senderAvatarURL
+    this.receiverID = receiverID
+    this.receiverName = receiverName
   }
 
   get comboKey(): string {
-    return `${this.senderID}_${this.giftID}`
+    return `${this.senderID}\u0000${this.receiverID}\u0000${this.giftID}`
   }
 
   get isAdvanced(): boolean {
     return this.resourceURL.length > 0
   }
-
-  copy(count: number): GiftDisplayItem {
-    return new GiftDisplayItem(this.giftID, this.name, this.iconURL, this.resourceURL, this.coins, count,
-      this.senderID, this.senderName, this.senderAvatarURL)
-  }
 }
 
-class LocalGiftReservation {
-  id: string = util.generateRandomUUID()
-  comboKey: string
-  gift: GiftDisplayItem
-  presentationID?: number
-  remainingCount: number
-  isDisplayed: boolean = false
+export class GiftDisplayConfig {
+  private static landscapeGiftAnimationEnabled: boolean = false
+  private static listeners: Set<() => void> = new Set()
 
-  constructor(gift: GiftDisplayItem, presentationID: number | undefined) {
-    this.comboKey = gift.comboKey
-    this.gift = gift
-    this.presentationID = presentationID
-    this.remainingCount = gift.count
+  static get isLandscapeGiftAnimationEnabled(): boolean {
+    return GiftDisplayConfig.landscapeGiftAnimationEnabled
+  }
+
+  static set isLandscapeGiftAnimationEnabled(enabled: boolean) {
+    if (GiftDisplayConfig.landscapeGiftAnimationEnabled === enabled) return
+    GiftDisplayConfig.landscapeGiftAnimationEnabled = enabled
+    GiftDisplayConfig.listeners.forEach((listener: () => void) => listener())
+  }
+
+  static addListener(listener: () => void): () => void {
+    GiftDisplayConfig.listeners.add(listener)
+    return () => { GiftDisplayConfig.listeners.delete(listener) }
   }
 }
 
 @Observed
 export class GiftDisplayController {
-  onNoticeContentHeightChanged?: () => void
-  get noticeContentHeight(): number {
-    const count = this.noticeController.activeEntries.length
-    return count === 0 ? 0 : count * 44 + (count - 1) * 4
-  }
-  readonly noticeController: GiftNoticeController = new GiftNoticeController()
-  readonly animationController: GiftAnimationController = new GiftAnimationController()
-  private liveID: string
+  @Track animationController?: GiftAnimationController
+  private liveID: string = ''
   private giftStore?: GiftStore
-  private giftListener?: GiftListener
-  private activatedLiveID?: string
-  private presentationGeneration: number = 0
-  private isPresentationEnabled: boolean = true
-  private isInBackground: boolean = false
-  private isActive: boolean = true
-  private isAttached: boolean = false
-  private localGiftReservations: LocalGiftReservation[] = []
+  private listener?: GiftListener
+  private generation: number = 0
+  private lifecycleGeneration: number = 0
+  private viewCount: number = 0
+  private viewPresentationSuspended: boolean = false
+  private suspended: boolean = true
+  private landscape: boolean = false
+  private isApplicationActive: boolean = true
+  private unsubscribe?: () => void
   private applicationStateCallback?: ApplicationStateChangeCallback
 
-  constructor(liveID: string) {
-    this.liveID = liveID
-    this.noticeController.onContentHeightChanged = () => this.onNoticeContentHeightChanged?.()
-  }
-
   attach(): void {
-    this.isAttached = true
-    const callback: ApplicationStateChangeCallback = {
-      onApplicationForeground: () => {
-        if (this.isInBackground) {
-          this.isInBackground = false
-          this.resetPresentation()
-        }
-      },
-      onApplicationBackground: () => {
-        this.isInBackground = true
-        this.resetPresentation()
-      },
-    }
-    this.applicationStateCallback = callback
-    getContext().getApplicationContext().on('applicationStateChange', callback)
-    this.activate()
+    this.viewCount++
+    if (this.viewCount === 1) this.viewPresentationSuspended = false
+    this.updatePresentation()
   }
 
   detach(): void {
-    this.isAttached = false
+    if (this.viewCount === 0) return
+    this.viewCount--
+    if (this.viewCount > 0) return
+    this.viewPresentationSuspended = true
+    this.updatePresentation()
+  }
+
+  bind(liveID: string, suspended: boolean, applicationActive: boolean = true): void {
+    if (liveID.length === 0) {
+      this.unbind()
+      return
+    }
+    const isNewBinding = this.liveID.length === 0
+    if (this.liveID !== liveID) {
+      this.stopPresentation()
+      this.animationController = undefined
+      this.liveID = liveID
+    }
+    this.suspended = suspended
+    if (isNewBinding) {
+      this.isApplicationActive = applicationActive
+      // A binding may precede its first view and startPush; only an actual last-view detach suspends it.
+      this.viewPresentationSuspended = false
+      this.startLifecycle()
+    }
+    this.updatePresentation()
+  }
+
+  unbind(): void {
+    this.liveID = ''
+    this.suspended = true
+    this.lifecycleGeneration++
+    this.unsubscribe?.()
+    this.unsubscribe = undefined
     if (this.applicationStateCallback !== undefined) {
       getContext().getApplicationContext().off('applicationStateChange', this.applicationStateCallback)
       this.applicationStateCallback = undefined
     }
-    this.deactivate()
+    this.stopPresentation()
+    this.animationController = undefined
   }
 
-  setActive(active: boolean): void {
-    this.isActive = active
-    active && this.isAttached ? this.activate() : this.deactivate()
+  private startLifecycle(): void {
+    if (this.unsubscribe === undefined) {
+      this.unsubscribe = GiftDisplayConfig.addListener(() => this.updatePresentation())
+    }
+    if (this.applicationStateCallback === undefined) {
+      const lifecycleGeneration = this.lifecycleGeneration
+      const callback: ApplicationStateChangeCallback = {
+        onApplicationForeground: () => {
+          if (lifecycleGeneration === this.lifecycleGeneration) this.setApplicationActive(true)
+        },
+        onApplicationBackground: () => {
+          if (lifecycleGeneration === this.lifecycleGeneration) this.setApplicationActive(false)
+        },
+      }
+      this.applicationStateCallback = callback
+      getContext().getApplicationContext().on('applicationStateChange', callback)
+    }
   }
 
-  setPresentationEnabled(enabled: boolean): void {
-    if (this.isPresentationEnabled === enabled) {
+  setSuspended(suspended: boolean): void {
+    if (this.suspended === suspended) return
+    this.suspended = suspended
+    this.updatePresentation()
+  }
+
+  setLandscapeMode(landscape: boolean): void {
+    if (this.landscape === landscape) return
+    this.landscape = landscape
+    this.updatePresentation()
+  }
+
+  private setApplicationActive(active: boolean): void {
+    if (this.isApplicationActive === active) return
+    this.isApplicationActive = active
+    this.updatePresentation()
+  }
+
+  private updatePresentation(): void {
+    if (this.unsubscribe === undefined || this.liveID.length === 0 || this.viewPresentationSuspended || this.suspended ||
+      !this.isApplicationActive || (this.landscape && !GiftDisplayConfig.isLandscapeGiftAnimationEnabled)) {
+      this.stopPresentation()
       return
     }
-    this.isPresentationEnabled = enabled
-    this.resetPresentation()
-  }
-
-  private get canPresent(): boolean {
-    return this.isActive && this.activatedLiveID !== undefined && this.isAttached && this.isPresentationEnabled &&
-      !this.isInBackground
-  }
-
-  show(gift: GiftDisplayItem): void {
-    if (!this.canPresent) {
-      return
-    }
-    this.noticeController.enqueue(gift)
-    if (gift.isAdvanced) {
-      this.animationController.enqueue(gift.resourceURL)
-    }
-  }
-
-  reserveLocalGift(gift: GiftDisplayItem): string | undefined {
-    if (!this.isActive || this.activatedLiveID === undefined || gift.count <= 0) {
-      return undefined
-    }
-    const reservation = new LocalGiftReservation(gift, this.canPresent ? this.presentationGeneration : undefined)
-    this.localGiftReservations.push(reservation)
-    return reservation.id
-  }
-
-  confirmLocalGift(id: string): void {
-    const reservation = this.localGiftReservations.find((item: LocalGiftReservation) => item.id === id)
-    if (reservation === undefined || reservation.isDisplayed || reservation.remainingCount <= 0) {
-      return
-    }
-    reservation.isDisplayed = true
-    if (reservation.presentationID === this.presentationGeneration) {
-      this.show(reservation.gift.copy(reservation.remainingCount))
-    }
-  }
-
-  cancelLocalGift(id: string): void {
-    this.localGiftReservations = this.localGiftReservations.filter((item: LocalGiftReservation) => item.id !== id)
-  }
-
-  resetNotices(): void {
-    this.noticeController.reset()
-  }
-
-  resetPresentation(): void {
-    this.presentationGeneration++
-    this.resetNotices()
-    this.animationController.reset()
-  }
-
-  private activate(): void {
-    if (!this.isActive || this.liveID.length === 0 || this.activatedLiveID === this.liveID) {
-      return
-    }
-    this.deactivate()
-    this.activatedLiveID = this.liveID
-    const giftStore = GiftStore.create(this.liveID)
-    this.giftStore = giftStore
-    giftStore.setLanguage(LiveKitResources.giftLanguageCode)
+    if (this.listener !== undefined) return
+    const generation = ++this.generation
+    const store = GiftStore.create(this.liveID)
+    store.setLanguage(LiveKitResources.giftLanguageCode)
     const listener = new GiftListener()
     listener.onReceiveGift = (liveID: string, gift: Gift, count: number, sender: LiveUserInfo) => {
-      if (this.giftListener === listener) {
-        this.receive(liveID, gift, count, sender, this.presentationGeneration)
-      }
+      if (generation !== this.generation || liveID !== this.liveID || count <= 0 || gift.resourceURL.length === 0) return
+      const item = new GiftDisplayItem(gift.giftID, gift.name, gift.iconURL, gift.resourceURL, gift.coins, count,
+        sender.userID, sender.userName, sender.avatarURL)
+      if (this.animationController === undefined) this.animationController = new GiftAnimationController()
+      this.animationController.enqueue(item.resourceURL)
     }
-    this.giftListener = listener
-    giftStore.addGiftListener(listener)
+    this.giftStore = store
+    this.listener = listener
+    store.addGiftListener(listener)
   }
 
-  private deactivate(): void {
-    if (this.giftListener !== undefined) {
-      this.giftStore?.removeGiftListener(this.giftListener)
-      this.giftListener = undefined
-    }
+  private stopPresentation(): void {
+    this.generation++
+    if (this.listener !== undefined) this.giftStore?.removeGiftListener(this.listener)
+    this.listener = undefined
     this.giftStore = undefined
-    this.activatedLiveID = undefined
-    this.localGiftReservations = []
-    this.resetPresentation()
-  }
-
-  private receive(eventLiveID: string, gift: Gift, count: number, sender: LiveUserInfo, presentationID: number): void {
-    if (eventLiveID !== this.activatedLiveID || count <= 0) {
-      return
-    }
-    const receivedGift = new GiftDisplayItem(gift.giftID, gift.name, gift.iconURL, gift.resourceURL, gift.coins, count,
-      sender.userID, sender.userName, sender.avatarURL)
-    const visibleCounts = this.consumeLocalGiftReservations(receivedGift.comboKey, receivedGift.count)
-    if (presentationID !== this.presentationGeneration) {
-      return
-    }
-    visibleCounts.forEach((visibleCount: number) => this.show(receivedGift.copy(visibleCount)))
-  }
-
-  private consumeLocalGiftReservations(comboKey: string, count: number): number[] {
-    let unconsumedCount = count
-    const visibleCounts: number[] = []
-    let index = 0
-    while (index < this.localGiftReservations.length && unconsumedCount > 0) {
-      const reservation = this.localGiftReservations[index]
-      if (reservation.comboKey !== comboKey) {
-        index += 1
-        continue
-      }
-      const consumed = Math.min(unconsumedCount, reservation.remainingCount)
-      if (!reservation.isDisplayed && reservation.presentationID === this.presentationGeneration && consumed > 0) {
-        visibleCounts.push(consumed)
-      }
-      unconsumedCount -= consumed
-      reservation.remainingCount -= consumed
-      if (reservation.remainingCount === 0) {
-        this.localGiftReservations.splice(index, 1)
-      } else {
-        index += 1
-      }
-    }
-    if (unconsumedCount > 0) {
-      visibleCounts.push(unconsumedCount)
-    }
-    return visibleCounts
+    this.animationController?.reset()
   }
 }
 
 @Component
 export struct GiftDisplayView {
   @ObjectLink controller: GiftDisplayController
-  @Prop safeAreaBottom: number = 0
-  @Prop noticeBottom: number = -1
-  @Prop noticeTopBoundary: number = -1
-  @State private hostHeight: number = 0
-  @State private hostWidth: number = 0
-  private clipTop(): number {
-    return this.noticeTopBoundary < 0 ? 0 : Math.max(0, this.noticeTopBoundary - (this.hostHeight - this.resolvedBottom() - 92))
-  }
-  private resolvedBottom(): number {
-    return this.noticeBottom < 0 ? this.safeAreaBottom + defaultToolbarAndMessageOffset : this.noticeBottom
-  }
 
   aboutToAppear(): void {
     this.controller.attach()
@@ -276,17 +207,13 @@ export struct GiftDisplayView {
   }
 
   build() {
-    Stack({ alignContent: Alignment.Bottom }) {
-      GiftNoticeView({ controller: this.controller.noticeController })
-        .height(channelHeight * 2 + channelSpacing)
-        .padding({ left: 12, right: 12 })
-        .clipShape(new RectShape({ width: this.hostWidth, height: Math.max(0, 92 - this.clipTop()) }).offset({ x: 0, y: this.clipTop() }))
-        .margin({ bottom: this.resolvedBottom() })
-      GiftAnimationView({ controller: this.controller.animationController })
+    Stack() {
+      if (this.controller.animationController !== undefined) {
+        GiftAnimationView({ controller: this.controller.animationController })
+      }
     }
     .width('100%')
     .height('100%')
     .hitTestBehavior(HitTestMode.None)
-    .onAreaChange((_: Area, area: Area) => { this.hostHeight = area.height as number; this.hostWidth = area.width as number })
   }
 }

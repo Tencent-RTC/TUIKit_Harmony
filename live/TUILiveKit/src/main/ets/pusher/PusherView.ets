@@ -33,7 +33,7 @@ import { LiveKitDataObserver, LiveKitResources, LiveKitSafeArea, LiveScreenAwake
 import { LiveKitLog } from '../common/log/LiveKitLog'
 import { LiveToast } from '../common/theme/LiveToastView'
 import { black } from '../common/theme/LiveTheme'
-import { PusherCoGuestStore, State as CoGuestState } from './living/coguest/PusherCoGuestStore'
+import { PusherCoGuestStore, State as CoGuestState, User as CoGuestUser } from './living/coguest/PusherCoGuestStore'
 import { PusherLivingView, PusherLivingViewController } from './living/PusherLivingView'
 import { PusherDeviceStatusState, TemperatureStatus } from './living/status/PusherDeviceStatusView'
 import { PusherPrepareView } from './prepare/PusherPrepareView'
@@ -119,6 +119,7 @@ export struct PusherView {
   private coHostStore?: PusherCoHostStore
   private coGuestStore?: PusherCoGuestStore
   private connectedGuestCount: number = 0
+  private isCoHostConnected: boolean = false
   private coGuestLayout: CoGuestLayoutTemplate = CoGuestLayoutTemplate.dynamicLayout
   private liveStartTime?: Date
   private liveEndTime?: Date
@@ -139,6 +140,7 @@ export struct PusherView {
   private unmuteOperationID?: number
   private didInitializeAudioSettings: boolean = false
   private didInitializePreviewSettings: boolean = false
+  private frontCameraMirrorEnabled?: boolean
   private didStartPreview: boolean = false
   private isPreviewStarting: boolean = false
   private backgroundDevices?: BackgroundDevices
@@ -168,7 +170,8 @@ export struct PusherView {
     this.coGuestStore = new PusherCoGuestStore(this.liveID, seatStore)
     this.livingController = new PusherLivingViewController(this.liveID)
     this.updateHostProfile(LoginStore.shared().state.loginUserInfo)
-    DeviceStore.shared().updateVideoQuality(VideoQuality.quality720P)
+    DeviceStore.shared().updateVideoQuality(VideoQuality.quality1080P)
+    AtomicPusher.shared().enableAdvancedFeature('enableMultiVideoQuality', true)
     this.presentationState.settings = this.makeSettingsState()
     this.presentationState.deviceStatus = this.makeDeviceStatusState(DeviceStore.shared().state as DeviceState)
     this.bindActions()
@@ -209,7 +212,7 @@ export struct PusherView {
     living.coGuestActionHandler = this.coGuestStore
     living.coGuestGridRegions = () => this.videoController.coGuestGridRegions()
     living.coGuestSmallWindowRegions = () => this.videoController.coGuestSmallWindowRegions()
-    this.videoController.onCoGuestGeometryChanged = () => living.updateCommentWidth()
+    this.videoController.onCoGuestGeometryChanged = () => living.updateInteractionLayout()
     living.onCoGuestStageTap = (x: number, y: number) => {
       const userID = this.videoController.coGuestUserID(x, y)
       if (userID === undefined) {
@@ -221,24 +224,44 @@ export struct PusherView {
   }
 
   private bindState(): void {
-    this.coHostStore!.onToast = (message: string) => {
+    const coHostStore = this.coHostStore!
+    const coGuestStore = this.coGuestStore!
+    coHostStore.onToast = (message: string) => {
       if (this.phase === Phase.living && !this.didReleaseSession) LiveToast.show(message)
     }
-    this.coHostStore!.onStateChanged = (state: CoHostState) => {
+    coHostStore.onApplicantReceived = () => {
+      if (this.phase !== Phase.living || this.coGuestStore?.state.connected.length === 0) return
+      coHostStore.rejectInvitation()
+    }
+    coHostStore.onStateChanged = (state: CoHostState) => {
+      if (this.isCoHostConnected !== state.isConnected) {
+        this.isCoHostConnected = state.isConnected
+        if (state.isConnected) {
+          const userIDs = coGuestStore.state.applicants.map((user: CoGuestUser) => user.userID)
+          coGuestStore.rejectApplications(userIDs)
+        }
+      }
       this.videoController.isCoHostConnected = state.isConnected
       this.updateCoGuestPresentation()
       this.livingController.updateCoHost(state)
     }
-    const coGuestStore = this.coGuestStore!
     coGuestStore.onToast = (message: string) => {
       if (this.phase === Phase.living && !this.isEndingLive && !this.didReleaseSession) {
         LiveToast.show(message)
       }
     }
+    coGuestStore.onApplicationReceived = (userID: string) => {
+      if (this.phase !== Phase.living || this.coHostStore?.state.isConnected !== true) return
+      coGuestStore.rejectApplications([userID])
+    }
     coGuestStore.onStateChanged = (state: CoGuestState) => {
+      const wasCoGuestConnected = this.connectedGuestCount > 0
       if (this.connectedGuestCount !== state.connected.length ||
         this.coGuestLayout.templateId !== state.layout.templateId) {
         this.connectedGuestCount = state.connected.length
+        if (!wasCoGuestConnected && this.connectedGuestCount > 0) {
+          this.coHostStore?.rejectInvitation()
+        }
         this.coGuestLayout = state.layout
         this.updateCoGuestPresentation()
       }
@@ -258,9 +281,6 @@ export struct PusherView {
     this.updateKeepScreenOn()
     this.isBeautyPresented = false
     this.updateCoGuestPresentation()
-    if (this.phase !== Phase.living) {
-      this.livingController.resetAudienceWelcomes()
-    }
     if (this.phase === Phase.living) {
       this.livingController.updateHost(this.presentationState.hostName, this.presentationState.hostAvatarURL)
       this.livingController.updateElapsedSeconds(this.elapsedSeconds)
@@ -353,10 +373,10 @@ export struct PusherView {
       }
       const isFront = this.backgroundDevices?.isFront ??
         (this.didInitializePreviewSettings ? DeviceStore.shared().state.isFrontCamera : true)
-      if (!this.didInitializePreviewSettings) {
+      if (!this.didInitializePreviewSettings || this.frontCameraMirrorEnabled == null) {
         this.didInitializePreviewSettings = true
         DeviceStore.shared().switchMirror(MirrorType.auto)
-        this.presentationState.settings.isMirrorEnabled = true
+        this.presentationState.settings.isMirrorEnabled = isFront
         this.updateSettings()
       }
       BeautyPreferences.restore()
@@ -450,6 +470,7 @@ export struct PusherView {
 
   private stopPreview(closeMicrophone: boolean = false): void {
     this.previewOperationID = undefined
+    this.frontCameraMirrorEnabled = undefined
     if (this.needsDeviceCleanup) {
       DeviceStore.shared().closeLocalCamera()
       if (closeMicrophone) {
@@ -465,7 +486,8 @@ export struct PusherView {
 
   private switchCamera(): void {
     const isFront = !DeviceStore.shared().state.isFrontCamera
-    DeviceStore.shared().switchMirror(isFront ? MirrorType.enable : MirrorType.disable)
+    const mirrorEnabled = isFront ? (this.frontCameraMirrorEnabled ?? true) : false
+    DeviceStore.shared().switchMirror(mirrorEnabled ? MirrorType.enable : MirrorType.disable)
     DeviceStore.shared().switchCamera(isFront)
   }
 
@@ -481,6 +503,7 @@ export struct PusherView {
       return
     }
     const enabled = this.isMirrorEnabled(deviceState)
+    this.frontCameraMirrorEnabled = !enabled
     DeviceStore.shared().switchMirror(enabled ? MirrorType.disable : MirrorType.enable)
     this.presentationState.settings.isMirrorEnabled = !enabled
     this.updateSettings()
@@ -545,7 +568,7 @@ export struct PusherView {
   private enterLivingPhase(): void {
     this.livingController.activateAudience()
     this.livingController.activateLikes()
-    this.livingController.activateComments()
+    this.livingController.activateComments(this.isApplicationActive)
     this.livingController.activateMusic()
     this.coGuestStore?.activate()
     this.coHostStore?.activate()
@@ -615,7 +638,6 @@ export struct PusherView {
     }
     if (state.networkState === PusherConnectState.CONNECTED && !this.hasConnected) {
       this.hasConnected = true
-      this.livingController.showSystemAnnouncement()
       const sessionID = this.pushSessionID
       this.seatStore?.setSeatMode(SeatMode.APPLY).catch((error: Error) => {
         if (this.pushSessionID === sessionID && this.phase === Phase.living && !this.isEndingLive &&
@@ -761,7 +783,6 @@ export struct PusherView {
     this.livingController.updateCoHostElapsed()
     this.backgroundDevices = undefined
     this.pausedSeconds = 0
-    this.livingController.pauseComments()
     this.stopPreview()
     this.livingController.updatePause(this.isPaused, this.pausedSeconds)
     this.pauseTimer = setInterval(() => {
@@ -777,7 +798,6 @@ export struct PusherView {
       return
     }
     this.finishPause()
-    this.livingController.resumeComments()
     this.startPreviewIfNeeded()
     this.livingController.updatePause(this.isPaused, this.pausedSeconds)
   }
@@ -860,6 +880,7 @@ export struct PusherView {
     } catch (error) {
     }
     this.stopPreview(true)
+    DeviceStore.shared().switchMirror(MirrorType.auto)
     this.releasePusher()
     this.videoController.unitAdapter.release()
     this.invalidateLifecycle()
@@ -1054,7 +1075,7 @@ export struct PusherView {
         })
       }
       if (this.phase === Phase.living) {
-        PusherLivingView({ controller: this.livingController })
+        PusherLivingView({ controller: this.livingController, pusherState: this.pushState })
       }
       if (this.phase === Phase.summary) {
         PusherSummaryView({

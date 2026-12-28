@@ -34,6 +34,19 @@ export class GiftAnimationController {
   private currentEffect?: Effect
   private hasStartedPlayback: boolean = false
   private timeout: number = -1
+  private isMounted: boolean = false
+  private generation: number = 0
+
+  attach(): void {
+    if (this.isMounted) return
+    this.isMounted = true
+    this.playNextIfNeeded()
+  }
+
+  detach(): void {
+    this.isMounted = false
+    this.reset()
+  }
 
   enqueue(resourceURL: string): void {
     this.queue.push(new Effect(resourceURL))
@@ -42,6 +55,7 @@ export class GiftAnimationController {
   }
 
   reset(): void {
+    this.generation++
     const pending = this.queue
     this.queue = []
     pending.forEach((effect: Effect) => effect.dispose())
@@ -49,7 +63,7 @@ export class GiftAnimationController {
   }
 
   private playNextIfNeeded(): void {
-    if (this.currentEffect !== undefined || this.queue.length === 0) {
+    if (!this.isMounted || this.currentEffect !== undefined || this.queue.length === 0) {
       return
     }
     const effect = this.queue.shift()!
@@ -73,7 +87,12 @@ export class GiftAnimationController {
     if (effect.task !== undefined || effect.result !== undefined) {
       return
     }
+    const generation = this.generation
     effect.task = this.giftPlayer.prepare(effect.resourceURL, (result: TCGiftPreparationResult) => {
+      if (generation !== this.generation || (this.currentEffect !== effect && !this.queue.includes(effect))) {
+        result.resource?.release()
+        return
+      }
       effect.task = undefined
       effect.result = result
       this.consumePreparation(effect)
@@ -139,12 +158,18 @@ export struct GiftAnimationView {
   @ObjectLink controller: GiftAnimationController
 
   aboutToDisappear(): void {
-    this.controller.reset()
+    this.controller.detach()
   }
 
   build() {
     Stack() {
       TCGiftPlayerView({ player: this.controller.giftPlayer })
+        .width('100%')
+        .height('100%')
+        .onAreaChange((_: Area, area: Area) => {
+          // A cached preparation may complete before the newly created canvas mounts.
+          if (Number(area.width) > 0 && Number(area.height) > 0) this.controller.attach()
+        })
     }
     .width('100%')
     .height('100%')

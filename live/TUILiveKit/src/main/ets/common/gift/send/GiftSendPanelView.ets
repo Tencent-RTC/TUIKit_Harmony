@@ -1,3 +1,5 @@
+import { ApplicationStateChangeCallback } from '@kit.AbilityKit'
+import { BarrageStreamController } from '../../barrage/BarrageStreamView'
 import { Gift, GiftCategory, GiftStore } from '@tencentcloud/atomicxcore'
 import { LiveKitDataObserver, LiveKitResources, LiveKitSafeArea } from '../../LiveKitResources'
 import { LiveKitLog } from '../../log/LiveKitLog'
@@ -51,12 +53,43 @@ export class GiftPanelStyle {
   }
 }
 
+// Each Living owner keeps a separate panel. A hidden drawer may still have a running combo.
+export class GiftSendPanelController {
+  private liveID: string = ''
+  private present?: (liveID: string) => void
+  private close?: () => void
+
+  attach(present: (liveID: string) => void, close: () => void): void {
+    this.present = present
+    this.close = close
+    if (this.liveID.length > 0) present(this.liveID)
+  }
+
+  detach(): void {
+    this.present = undefined
+    this.close = undefined
+    this.liveID = ''
+  }
+
+  show(liveID: string): void {
+    if (liveID.length === 0) return
+    this.liveID = liveID
+    this.present?.(liveID)
+  }
+
+  dismiss(): void {
+    if (this.liveID.length === 0) return
+    this.liveID = ''
+    this.close?.()
+  }
+}
+
 @Component
 export struct GiftSendPanelView {
-  @Prop @Watch('onPresentedChanged') isPresented: boolean = false
-  @Prop @Watch('onLiveIDChanged') liveID: string = ''
-  onDismiss?: () => void
-  onPresentationChanged?: (isPresented: boolean, heightAboveSafeArea: number) => void
+  controller: GiftSendPanelController = new GiftSendPanelController()
+  stream?: BarrageStreamController
+  @Prop landscape: boolean = false
+  onVisibilityChanged?: (shown: boolean) => void
   @StorageProp(LiveKitSafeArea.bottomKey) safeBottom: number = 0
   @State @Watch('onCategoriesChanged') private categories: GiftCategoryGroup[] = []
   @State private isLoading: boolean = false
@@ -76,30 +109,45 @@ export struct GiftSendPanelView {
   private unobserve?: () => void
   private activationID: number = 0
 
+  private animationID: number = 0
+  @State private isHiding: boolean = false
+  private removeLifecycle?: () => void
+
+  aboutToAppear(): void {
+    this.controller.attach((liveID: string) => this.present(liveID), () => this.dismiss())
+  }
+
   aboutToDisappear(): void {
-    this.deactivate()
+    this.controller.detach()
+    this.animationID++
+    this.unbind()
+    this.finishHiding()
   }
 
-  private onLiveIDChanged(): void {
-    this.deactivate()
-    if (this.isShowing) {
-      this.activate()
-    }
-  }
-
-  private activate(): void {
-    if (this.liveID.length === 0 || this.giftStore !== undefined) {
-      return
-    }
+  private bind(liveID: string): void {
     const activationID = ++this.activationID
     this.categories = []
     this.isLoading = true
-    const store = GiftStore.create(this.liveID)
+    const lifecycle: ApplicationStateChangeCallback = {
+      onApplicationForeground: () => {},
+      onApplicationBackground: () => {
+        if (activationID === this.activationID) this.controller.dismiss()
+      },
+    }
+    const context = this.getUIContext().getHostContext()?.getApplicationContext()
+    if (context !== undefined) {
+      context.on('applicationStateChange', lifecycle)
+      this.removeLifecycle = () => context.off('applicationStateChange', lifecycle)
+    }
+    const store = GiftStore.create(liveID)
     this.giftStore = store
     store.setLanguage(LiveKitResources.giftLanguageCode)
-    this.unobserve = LiveKitDataObserver.observe(store.giftState.usableGifts, () => this.applyGiftState())
+    this.unobserve = LiveKitDataObserver.observe(store.giftState.usableGifts, () => {
+      if (activationID === this.activationID) this.applyGiftState()
+    })
     this.applyGiftState()
     store.refreshUsableGifts().catch(() => {
+      if (activationID === this.activationID) LiveKitLog.warn('Gift catalog refresh failed')
     }).finally(() => {
       if (this.activationID === activationID) {
         this.isLoading = false
@@ -107,8 +155,12 @@ export struct GiftSendPanelView {
     })
   }
 
-  private deactivate(): void {
+  private unbind(): void {
     this.activationID++
+    this.removeLifecycle?.()
+    this.removeLifecycle = undefined
+    this.floatingComboID++
+    this.comboGiftID = ''
     this.unobserve?.()
     this.unobserve = undefined
     this.giftStore = undefined
@@ -129,7 +181,9 @@ export struct GiftSendPanelView {
     if (store === undefined) {
       return
     }
+    const activationID = this.activationID
     store.sendGift(id, Math.max(1, count), '').catch((error: Error) => {
+      if (activationID !== this.activationID) return
       LiveKitLog.error(`Gift send failed: gift=${id}, error=${error.message}`)
     })
   }
@@ -140,9 +194,7 @@ export struct GiftSendPanelView {
   }
 
   private endFloatingCombo(comboID: number): void {
-    if (this.floatingComboID === comboID) {
-      this.floatingCombo = undefined
-    }
+    if (this.floatingComboID === comboID) this.controller.dismiss()
   }
 
   private panelHeight(): number {
@@ -162,19 +214,19 @@ export struct GiftSendPanelView {
     }
   }
 
-  private onPresentedChanged(): void {
-    this.isPresented ? this.present() : this.dismiss()
-  }
-
-  private present(): void {
-    if (this.isShowing) {
-      return
+  private present(liveID: string): void {
+    this.animationID++
+    this.isHiding = false
+    this.unbind()
+    this.selectedGiftID = ''
+    this.bind(liveID)
+    if (!this.isShowing) {
+      this.isShowing = true
+      this.stream?.updateGiftPanelHeight(contentHeightAboveSafeArea)
+      this.onVisibilityChanged?.(true)
+      this.offsetY = this.panelHeight()
+      this.dimmingOpacity = 0
     }
-    this.activate()
-    this.isShowing = true
-    this.onPresentationChanged?.(true, contentHeightAboveSafeArea)
-    this.offsetY = this.panelHeight()
-    this.dimmingOpacity = 0
     this.getUIContext().animateTo({ duration: 250, curve: Curve.EaseOut }, () => {
       this.dimmingOpacity = 1
       this.offsetY = 0
@@ -182,21 +234,33 @@ export struct GiftSendPanelView {
   }
 
   private dismiss(): void {
-    if (!this.isShowing) {
-      return
-    }
+    this.unbind()
+    this.hidePanel()
+  }
+
+  private hidePanel(): void {
+    if (!this.isShowing || this.isHiding) return
+    this.isHiding = true
+    const animationID = ++this.animationID
     this.getUIContext().animateTo({
       duration: 200, curve: Curve.EaseIn, onFinish: () => {
-        this.isShowing = false
-        this.offsetY = 0
-        this.selectedGiftID = ''
-        this.comboGiftID = ''
-        this.onPresentationChanged?.(false, contentHeightAboveSafeArea)
-      }
+        if (this.animationID === animationID) this.finishHiding()
+      },
     }, () => {
       this.dimmingOpacity = 0
       this.offsetY = this.panelHeight()
     })
+  }
+
+  private finishHiding(): void {
+    if (!this.isShowing) return
+    this.isShowing = false
+    this.isHiding = false
+    this.offsetY = 0
+    this.selectedGiftID = ''
+    this.comboGiftID = ''
+    this.stream?.updateGiftPanelHeight(0)
+    this.onVisibilityChanged?.(false)
   }
 
   private selectCategory(index: number): void {
@@ -212,6 +276,7 @@ export struct GiftSendPanelView {
   }
 
   private handleCellTapped(gift: GiftItem): void {
+    if (this.isHiding || this.giftStore === undefined) return
     this.comboGiftID = ''
     if (this.selectedGiftID !== gift.id) {
       this.selectedGiftID = gift.id
@@ -220,7 +285,7 @@ export struct GiftSendPanelView {
     this.selectedGiftID = ''
     if (gift.resourceURL.length > 0) {
       this.beginFloatingCombo(gift)
-      this.onDismiss?.()
+      this.hidePanel()
     } else {
       this.comboGiftID = gift.id
     }
@@ -291,12 +356,16 @@ export struct GiftSendPanelView {
             GiftSendComboButton({
               giftID: this.floatingCombo!.id,
               iconURL: this.floatingCombo!.iconURL,
-              onSendOnce: () => this.sendGift(this.floatingCombo!.id, 1),
+              onSendOnce: () => {
+                if (comboID === this.floatingComboID && this.floatingCombo !== undefined) {
+                  this.sendGift(this.floatingCombo.id)
+                }
+              },
               onExpired: () => this.endFloatingCombo(comboID),
             })
               .width(72)
               .height(96)
-              .position({ right: 16, bottom: this.safeBottom + 42 })
+              .position({ right: 16, bottom: this.safeBottom + 72 })
           }, (comboID: number) => `${comboID}`)
         }
         if (this.isShowing) {
@@ -306,7 +375,7 @@ export struct GiftSendPanelView {
               .height('100%')
               .backgroundColor(LiveTheme.Color.sheetScrim)
               .opacity(this.dimmingOpacity)
-              .onClick(() => this.onDismiss?.())
+              .onClick(() => this.controller.dismiss())
             Stack({ alignContent: Alignment.Top }) {
               BottomSheetBackgroundView()
               Column() {
@@ -363,7 +432,9 @@ export struct GiftSendPanelView {
               .height('100%')
             }
             .width('100%')
-            .height(this.panelHeight())
+            .height(this.landscape ? '100%' : this.panelHeight())
+            .constraintSize({ maxHeight: '100%' })
+            .enabled(!this.isHiding)
             .translate({ y: this.offsetY })
           }
           .width('100%')

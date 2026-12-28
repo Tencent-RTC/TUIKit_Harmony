@@ -1,24 +1,19 @@
 import { ApplicationStateChangeCallback, common } from '@kit.AbilityKit'
 import { util } from '@kit.ArkTS'
 import { LiveInfo, LiveListStore, LoginStore } from '@tencentcloud/atomicxcore'
-import { LiveKitErrorText } from '../../common/LiveKitErrorText'
-import { LiveScreenAwake } from '../../common/LiveKitResources'
-import { LiveKitLog } from '../../common/log/LiveKitLog'
-import { LiveTheme } from '../../common/theme/LiveTheme'
-import { LiveToast } from '../../common/theme/LiveToastView'
-import { LiveListView } from '../../livelist/LiveListView'
-import { FloatingPlayerManager, PlayerPageRoute } from './FloatingPlayerManager'
+import { LiveKitErrorText, LiveScreenAwake, LiveKitLog, LiveTheme, LiveToast, LiveListView } from 'tuilivekit'
 
 @Component
-export struct PlayerPage {
-  @Prop @Watch('onRouteChanged') route: PlayerPageRoute = new PlayerPageRoute()
+export struct PlayerViewController {
+  liveID: string = ''
+  autoEnterRoom: boolean = true
+  onExit: () => void = () => {}
   onLoginRequired?: () => void
   @State private liveList: LiveInfo[] = []
   @State private isContentEnabled: boolean = false
   private readonly screenOwner: string = util.generateRandomUUID(true)
   private readonly store: LiveListStore = LiveListStore.shared()
   private isMounted: boolean = false
-  @State private isVisible: boolean = false
   private isAppActive: boolean = true
   private isLoading: boolean = false
   private hasFirstData: boolean = false
@@ -28,41 +23,15 @@ export struct PlayerPage {
   private loginHandled: boolean = false
   private applicationCallback?: ApplicationStateChangeCallback
   private toast?: LiveToast
-  private activeRouteID: string = ''
-  private activeRestoreID: string = ''
-
-  private onRouteChanged(): void {
-    if (!this.isMounted || this.activeRouteID === this.route.pageID) return
-    FloatingPlayerManager.releaseUnclaimed(this.activeRestoreID)
-    this.initializeRoute()
-    this.fetchData(true)
-    if (this.isVisible) this.onShown()
-  }
-
-  private initializeRoute(): void {
-    this.requestID++
-    this.isLoading = false
-    this.hasFirstData = false
-    this.loadMorePending = false
-    this.loginHandled = false
-    this.toast?.dismiss()
-    this.toast = undefined
-    this.activeRouteID = this.route.pageID
-    this.activeRestoreID = this.route.restoreID
-    this.liveList = []
-    this.userID = LoginStore.shared().state.loginUserInfo?.userID ?? ''
-    this.isContentEnabled = this.userID.length > 0 && this.route.liveID.length > 0
-    if (this.isContentEnabled) this.mergeData(this.store.liveState.liveList.getAllData())
-  }
 
   aboutToAppear(): void {
     this.isMounted = true
-    this.initializeRoute()
+    this.initializeContent()
     const callback: ApplicationStateChangeCallback = {
       onApplicationForeground: () => {
         this.getUIContext().runScopedTask(() => {
           this.isAppActive = true
-          if (this.isVisible) this.ensureLoggedIn()
+          this.ensureLoggedIn()
           this.updateScreenAwake()
         })
       },
@@ -74,12 +43,18 @@ export struct PlayerPage {
     this.applicationCallback = callback
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext
     context.getApplicationContext().on('applicationStateChange', callback)
+    if (!this.ensureLoggedIn()) { return }
+    if (this.liveID.length === 0) {
+      this.isContentEnabled = false
+      this.onExit()
+      return
+    }
     this.fetchData(true)
+    this.updateScreenAwake()
   }
 
   aboutToDisappear(): void {
     this.isMounted = false
-    this.isVisible = false
     this.requestID++
     this.loadMorePending = false
     this.updateScreenAwake()
@@ -90,7 +65,20 @@ export struct PlayerPage {
     }
     this.toast?.dismiss()
     this.toast = undefined
-    FloatingPlayerManager.releaseUnclaimed(this.route.restoreID)
+  }
+
+  private initializeContent(): void {
+    this.requestID++
+    this.isLoading = false
+    this.hasFirstData = false
+    this.loadMorePending = false
+    this.loginHandled = false
+    this.toast?.dismiss()
+    this.toast = undefined
+    this.liveList = []
+    this.userID = LoginStore.shared().state.loginUserInfo?.userID ?? ''
+    this.isContentEnabled = this.userID.length > 0 && this.liveID.length > 0
+    if (this.isContentEnabled) this.mergeData(this.store.liveState.liveList.getAllData())
   }
 
   private ensureLoggedIn(): boolean {
@@ -100,25 +88,15 @@ export struct PlayerPage {
     this.loginHandled = true
     this.isContentEnabled = false
     this.requestID++
-    FloatingPlayerManager.releaseUnclaimed(this.route.restoreID)
-    FloatingPlayerManager.closePlayerPage(this.route)
+    this.onExit()
     this.onLoginRequired?.()
     return false
-  }
-
-  private onShown(): void {
-    this.isVisible = true
-    if (this.ensureLoggedIn() && this.route.liveID.length === 0) {
-      this.isContentEnabled = false
-      FloatingPlayerManager.closePlayerPage(this.route)
-    }
-    this.updateScreenAwake()
   }
 
   private updateScreenAwake(): void {
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext
     LiveScreenAwake.setEnabled(this.screenOwner,
-      this.isMounted && this.isVisible && this.isAppActive && this.isContentEnabled, context)
+      this.isMounted && this.isAppActive && this.isContentEnabled, context)
   }
 
   private fetchData(refresh: boolean = false): void {
@@ -157,11 +135,9 @@ export struct PlayerPage {
         this.isLoading = false
         this.loadMorePending = false
         if (!this.ensureLoggedIn()) return
-        LiveKitLog.error(`[PlayerPage] fetchLiveList: ${LiveKitErrorText.message(error)}`)
-        if (this.isVisible) {
-          this.toast?.dismiss()
-          this.toast = LiveToast.show(LiveKitErrorText.message(error))
-        }
+        LiveKitLog.error(`[PlayerViewController] fetchLiveList: ${LiveKitErrorText.message(error)}`)
+        this.toast?.dismiss()
+        this.toast = LiveToast.show(LiveKitErrorText.message(error))
       })
     })
   }
@@ -178,33 +154,17 @@ export struct PlayerPage {
   }
 
   build() {
-    NavDestination() {
+    Stack() {
       if (this.isContentEnabled) {
-        ForEach([this.route], (route: PlayerPageRoute) => {
-          LiveListView({
-            liveID: route.liveID,
-            autoEnterRoom: route.autoEnterRoom,
-            floatingRestoreID: route.restoreID,
-            isPageActive: this.isVisible,
-            canEnterFloating: () => this.isVisible && FloatingPlayerManager.isPageCurrent(route),
-            liveList: this.liveList,
-            onLoadMore: () => this.fetchData(),
-            onClose: () => FloatingPlayerManager.closePlayerPage(route),
-          })
-        }, (route: PlayerPageRoute) => route.pageID)
+        LiveListView({
+          liveID: this.liveID,
+          autoEnterRoom: this.autoEnterRoom,
+          isPageActive: true,
+          liveList: this.liveList,
+          onLoadMore: () => this.fetchData(),
+          onClose: () => this.onExit(),
+        })
       }
-    }
-    .hideTitleBar(true)
-    .backgroundColor(LiveTheme.Color.canvasBackground)
-    .onShown(() => this.onShown())
-    .onHidden(() => {
-      this.isVisible = false
-      this.updateScreenAwake()
-      this.toast?.dismiss()
-    })
-    .onBackPressed(() => {
-      FloatingPlayerManager.closePlayerPage(this.route)
-      return true
-    })
+    }.width('100%').height('100%').backgroundColor(LiveTheme.Color.canvasBackground)
   }
 }

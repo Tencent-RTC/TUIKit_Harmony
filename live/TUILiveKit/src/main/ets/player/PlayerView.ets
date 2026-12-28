@@ -23,6 +23,10 @@ export class PlayerViewController {
     return this.impl.addStatusListener(listener)
   }
 
+  isLandscape(listener: (isLandscape: boolean) => void): () => void {
+    return this.impl.addOrientationListener(listener)
+  }
+
   setLiveInfo(liveInfo: LiveInfo): void {
     this.impl.setLiveInfo(liveInfo)
   }
@@ -78,6 +82,8 @@ export struct PlayerView {
   @Prop isPageActive: boolean = true
 
   build() {
-    PlayerViewImpl({ controller: this.controller.impl, isPageActive: this.isPageActive })
+    PlayerViewImpl({ controller: this.controller.impl, livingView: this.controller.impl.livingView,
+      coGuest: this.controller.impl.livingView.coGuest, playerState: this.controller.impl.playerState,
+      isPageActive: this.isPageActive })
   }
 }

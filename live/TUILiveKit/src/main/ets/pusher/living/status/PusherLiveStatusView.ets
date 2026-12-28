@@ -1,4 +1,4 @@
-import { LiveSummaryData, LiveSummaryState, LiveSummaryStore } from '@tencentcloud/atomicxcore'
+import { LikeState, LiveSummaryData, LiveSummaryState, LiveSummaryStore } from '@tencentcloud/atomicxcore'
 import { LiveKitResources, LiveKitSafeArea } from '../../../common/LiveKitResources'
 import { BottomSheetView } from '../../../common/theme/BottomSheetView'
 import { LiveText } from '../../../common/theme/LiveText'
@@ -30,7 +30,7 @@ export struct PusherLiveStatusView {
   @Prop liveID: string = ''
   @Prop elapsedSeconds: number = 0
   @Prop onlineCount: number = 0
-  @Prop likeCount: number = 0
+  @ObjectLink likeState: LikeState
   @Prop devicePresentation: Presentation = new Presentation()
   onDismiss?: () => void
   onSetCaptureVolume?: (volume: number) => void
@@ -136,7 +136,7 @@ export struct PusherLiveStatusView {
           Scroll() {
             if (this.category === ContentCategory.realtimeStatistics) {
               PusherLiveStatisticsView(
-                { data: this.summaryData, onlineCount: this.onlineCount, likeCount: this.likeCount })
+                { data: this.summaryData, onlineCount: this.onlineCount, likeState: this.likeState })
                 .constraintSize({ minHeight: 515 })
                 .align(Alignment.Top)
             } else {

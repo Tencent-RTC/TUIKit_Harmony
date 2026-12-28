@@ -1,3 +1,5 @@
+import { BarrageScene, BarrageStreamController } from './BarrageStreamView'
+import { LiveToast } from '../theme/LiveToastView'
 import { LiveKitResources, LiveKitSafeArea } from '../LiveKitResources'
 import { LiveKitLog } from '../log/LiveKitLog'
 import { LiveTheme, rgba } from '../theme/LiveTheme'
@@ -26,16 +28,23 @@ class BarrageEditorSpan {
   }
 }
 
+export function canOpenComposer(stream: BarrageStreamController): boolean {
+  if (stream.scene !== BarrageScene.playerPortrait) return true
+  const error = stream.selfMessageBanError
+  if (error === undefined) return true
+  LiveToast.show(error)
+  return false
+}
+
 @Component
 export struct BarrageInputView {
+  @ObjectLink stream: BarrageStreamController
   @Prop @Watch('onPresentedChanged') isPresented: boolean = false
   @Prop @Watch('onReset') resetToken: number = 0
   @Prop initialEmojiMode: boolean = false
+  @Prop focusKey: string = 'live-barrage-input'
   @Prop @Watch('onModeRequested') modeRequestToken: number = 0
-  onSend: (text: string) => void = () => {}
   onDismiss: () => void = () => {}
-  onHeightChanged: (height: number, bottomOffset: number) => void = () => {}
-  onPresentationChanged: (isPresented: boolean) => void = () => {}
   @StorageProp(LiveKitSafeArea.keyboardKey) @Watch('onKeyboardChanged') private keyboardHeight: number = 0
   @StorageProp(LiveKitSafeArea.bottomKey) private safeBottom: number = 0
   @State private inputMode: BarrageInputMode = BarrageInputMode.Keyboard
@@ -69,6 +78,7 @@ export struct BarrageInputView {
 
   aboutToDisappear(): void {
     this.isMounted = false
+    this.stream.setComposerPresented(false)
     this.dismissalRevision++
     this.cancelFocusRequest()
     this.releaseFocus()
@@ -108,7 +118,7 @@ export struct BarrageInputView {
         Column() {
           Row() {
             RichEditor({ controller: this.editorController })
-              .id('live-barrage-input')
+              .id(this.focusKey)
               .layoutWeight(1)
               .constraintSize({ minHeight: 20, maxHeight: 100 })
               .padding({ left: 0, right: 8, top: 6, bottom: 6 })
@@ -198,7 +208,7 @@ export struct BarrageInputView {
   }
 
   private onPresentedChanged(): void {
-    this.onPresentationChanged(this.isPresented)
+    this.stream.setComposerPresented(this.isPresented)
     if (this.isPresented) {
       const mode = this.initialEmojiMode ? BarrageInputMode.Emoji : BarrageInputMode.Keyboard
       if (!this.wasPresented) {
@@ -295,7 +305,11 @@ export struct BarrageInputView {
     this.focusTask = setTimeout(() => {
       this.focusTask = -1
       if (this.isPresented && this.inputMode === BarrageInputMode.Keyboard && this.isMounted) {
-        this.getUIContext().getFocusController().requestFocus('live-barrage-input')
+        try {
+          this.getUIContext().getFocusController().requestFocus(this.focusKey)
+        } catch (e) {
+          LiveKitLog.warn(`BarrageInputView requestFocus failed: ${this.focusKey}`)
+        }
       }
     }, 0)
   }
@@ -357,7 +371,7 @@ export struct BarrageInputView {
     if (height > 0) {
       this.inputBarHeight = height
     }
-    this.onHeightChanged(this.inputBarHeight, this.inputBarBottomOffset())
+    this.stream.updateComposerBottom(this.inputBarHeight + this.inputBarBottomOffset())
   }
 
   private inputBarBottomOffset(): number {
@@ -728,7 +742,7 @@ export struct BarrageInputView {
       this.enforceCharacterLimit()
       return
     }
-    this.onSend(text)
+    this.stream.sendComment(text)
     this.clearEditor()
     this.dismissWithAnimation()
   }

@@ -3,7 +3,7 @@ import { getTRTCShareInstance } from '@tencentcloud/liteavsdk_professional'
 import { BeautyPanel, BeautyPreferences } from '../../../common/beauty/BeautyPanel'
 import { DebouncedClick } from '../../../common/DebouncedClick'
 import { LiveKitResources, LiveKitSafeArea } from '../../../common/LiveKitResources'
-import { BottomSheetView } from '../../../common/theme/BottomSheetView'
+import { BottomSheetView, dismissAllBottomSheets } from '../../../common/theme/BottomSheetView'
 import { rgba, white } from '../../../common/theme/LiveTheme'
 
 export enum Mode {
@@ -26,6 +26,8 @@ export struct SettingsPanel {
   @State private isBeautyPresented: boolean = false
   @State private isCameraTestActive: boolean = false
   private readonly debouncedClick: DebouncedClick = new DebouncedClick()
+  private isHandingOffToBeauty: boolean = false
+  private frontMirrorBeforeFlip?: MirrorType
 
   aboutToDisappear(): void {
     this.stopPreview()
@@ -46,6 +48,7 @@ export struct SettingsPanel {
       return
     }
     BeautyPreferences.restore()
+    this.frontMirrorBeforeFlip = undefined
     DeviceStore.shared().switchCamera(true)
     DeviceStore.shared().switchMirror(MirrorType.enable)
     this.isCameraTestActive = true
@@ -57,6 +60,23 @@ export struct SettingsPanel {
     }
     this.isCameraTestActive = false
     getTRTCShareInstance().stopLocalPreview()
+  }
+
+  private sheetDidDismiss(): void {
+    if (this.isHandingOffToBeauty) {
+      this.isHandingOffToBeauty = false
+      return
+    }
+    this.onDidDismiss?.()
+  }
+
+  private presentBeauty(): void {
+    if (this.mode === Mode.connected) {
+      this.isHandingOffToBeauty = true
+      this.onDismiss?.()
+      dismissAllBottomSheets()
+    }
+    this.isBeautyPresented = true
   }
 
   @Builder
@@ -89,8 +109,16 @@ export struct SettingsPanel {
 
   private flipCamera(): void {
     const nextFront = !this.deviceState.isFrontCamera
-    if (!nextFront && this.deviceState.localMirrorType !== MirrorType.disable) {
-      DeviceStore.shared().switchMirror(MirrorType.disable)
+    if (!nextFront) {
+      this.frontMirrorBeforeFlip = this.deviceState.localMirrorType
+      if (this.deviceState.localMirrorType !== MirrorType.disable) {
+        DeviceStore.shared().switchMirror(MirrorType.disable)
+      }
+    } else {
+      if (this.frontMirrorBeforeFlip !== undefined) {
+        DeviceStore.shared().switchMirror(this.frontMirrorBeforeFlip)
+      }
+      this.frontMirrorBeforeFlip = undefined
     }
     DeviceStore.shared().switchCamera(nextFront)
   }
@@ -101,8 +129,9 @@ export struct SettingsPanel {
         isPresented: this.isPresented,
         sheetHeight: this.sheetHeight(),
         onDismiss: () => this.onDismiss?.(),
+        sheetWillPresent: () => this.isHandingOffToBeauty = false,
         sheetWillDismiss: () => this.stopPreview(),
-        sheetDidDismiss: () => this.onDidDismiss?.(),
+        sheetDidDismiss: () => this.sheetDidDismiss(),
       }) {
         Column() {
           Row() {
@@ -148,7 +177,7 @@ export struct SettingsPanel {
           }
           Row() {
             this.settingCap('livekit_living_setting_beauty', 18.05, 16.3,
-              LiveKitResources.localizedString('tuilivekit.pusher.beautify'), false, () => this.isBeautyPresented = true)
+              LiveKitResources.localizedString('tuilivekit.pusher.beautify'), false, () => this.presentBeauty())
             this.settingCap(this.deviceState.localMirrorType !== MirrorType.disable ? 'livekit_settings_mirror_on' :
               'livekit_settings_mirror_off', 21, 22, LiveKitResources.localizedString('tuilivekit.pusher.mirror'),
               true, () => this.toggleMirror())

@@ -1,10 +1,12 @@
+import { ApplicationStateChangeCallback } from '@kit.AbilityKit'
 import { curves } from '@kit.ArkUI'
+import { LiveAudienceListener, LiveAudienceStore, LiveUserInfo } from '@tencentcloud/atomicxcore'
 import { LiveKitResources } from '../LiveKitResources'
 import { LevelBadgeView } from '../theme/LevelBadgeView'
 import { LiveText } from '../theme/LiveText'
 import { LiveTheme, rgba } from '../theme/LiveTheme'
 
-export class AudienceWelcome {
+class AudienceWelcome {
   userID: string
   userName: string
   level: number
@@ -40,10 +42,134 @@ class AudienceWelcomeTier {
   }
 }
 
+export class AudienceWelcomeController {
+  private pending: AudienceWelcome[] = []
+  onEnqueue?: (welcome: AudienceWelcome) => void
+  onReset?: () => void
+  private liveID: string = ''
+  private canPresent?: () => boolean
+  private store?: LiveAudienceStore
+  private listener?: LiveAudienceListener
+  private collectionID: number = 0
+  private activationID: number = 0
+  private applicationStateCallback?: ApplicationStateChangeCallback
+  private isApplicationActive: boolean = false
+  private isSuspended: boolean = false
+  private isViewAttached: boolean = true
+
+  bind(liveID: string, canPresent: () => boolean, applicationActive: boolean = true,
+    suspended: boolean = false): void {
+    if (liveID.length === 0) {
+      this.unbind()
+      return
+    }
+    if (this.liveID === liveID) {
+      this.canPresent = canPresent
+      this.setSuspended(suspended)
+      return
+    }
+    this.unbind()
+    this.liveID = liveID
+    this.canPresent = canPresent
+    this.isApplicationActive = applicationActive
+    this.isSuspended = suspended
+    const activationID = ++this.activationID
+    const callback: ApplicationStateChangeCallback = {
+      onApplicationForeground: () => this.setApplicationActive(true, activationID),
+      onApplicationBackground: () => this.setApplicationActive(false, activationID),
+    }
+    this.applicationStateCallback = callback
+    getContext().getApplicationContext().on('applicationStateChange', callback)
+    this.updateCollection()
+  }
+
+  unbind(): void {
+    this.collectionID++
+    this.activationID++
+    if (this.applicationStateCallback !== undefined) {
+      getContext().getApplicationContext().off('applicationStateChange', this.applicationStateCallback)
+      this.applicationStateCallback = undefined
+    }
+    this.isApplicationActive = false
+    if (this.listener !== undefined) {
+      this.store?.removeLiveAudienceListener(this.listener)
+      this.listener = undefined
+    }
+    this.store = undefined
+    this.liveID = ''
+    this.canPresent = undefined
+    this.isSuspended = false
+    this.reset()
+  }
+
+  attach(): void {
+    if (this.isViewAttached) return
+    this.isViewAttached = true
+    this.updateCollection(false)
+  }
+
+  detach(): void {
+    if (!this.isViewAttached) return
+    this.isViewAttached = false
+    this.updateCollection()
+  }
+
+  setSuspended(suspended: boolean): void {
+    if (this.liveID.length === 0 || this.isSuspended === suspended) return
+    this.isSuspended = suspended
+    this.updateCollection()
+  }
+
+  flush(): void {
+    this.pending.forEach((welcome: AudienceWelcome) => this.onEnqueue?.(welcome))
+    this.pending = []
+  }
+
+  reset(): void {
+    this.pending = []
+    this.onReset?.()
+  }
+
+  private setApplicationActive(active: boolean, activationID?: number): void {
+    if ((activationID !== undefined && this.activationID !== activationID) || this.isApplicationActive === active) return
+    this.isApplicationActive = active
+    this.updateCollection()
+  }
+
+  private updateCollection(resetPresentation: boolean = true): void {
+    this.collectionID++
+    if (this.listener !== undefined) {
+      this.store?.removeLiveAudienceListener(this.listener)
+      this.listener = undefined
+    }
+    this.store = undefined
+    if (resetPresentation) this.reset()
+    if (this.liveID.length === 0 || this.isSuspended || !this.isApplicationActive || !this.isViewAttached) return
+    const store = LiveAudienceStore.create(this.liveID)
+    const collectionID = this.collectionID
+    const listener = new LiveAudienceListener()
+    listener.onAudienceJoined = (audience: LiveUserInfo) => {
+      if (collectionID !== this.collectionID || this.isSuspended || !this.isApplicationActive ||
+        audience.userID.length === 0 || this.canPresent?.() !== true) {
+        return
+      }
+      this.enqueue(new AudienceWelcome(audience.userID,
+        audience.userName.length === 0 ? audience.userID : audience.userName, Math.max(0, audience.level)))
+    }
+    this.store = store
+    this.listener = listener
+    store.addLiveAudienceListener(listener)
+  }
+
+  private enqueue(welcome: AudienceWelcome): void {
+    if (this.onEnqueue !== undefined) this.onEnqueue(welcome)
+    else this.pending.push(welcome)
+  }
+}
+
 @Component
 export struct AudienceWelcomeView {
-  @Prop @Watch('onWelcomeChanged') welcome: AudienceWelcome | undefined = undefined
-  @Prop @Watch('reset') resetToken: number = 0
+  controller: AudienceWelcomeController = new AudienceWelcomeController()
   onVisibilityChanged?: (isVisible: boolean) => void
   @State private current: AudienceWelcome | undefined = undefined
   @State private bannerOpacity: number = 0
@@ -58,23 +184,22 @@ export struct AudienceWelcomeView {
 
   aboutToAppear(): void {
     this.isMounted = true
-    this.onWelcomeChanged()
+    this.controller.onEnqueue = (welcome: AudienceWelcome) => this.enqueue(welcome)
+    this.controller.onReset = () => this.reset()
+    this.controller.attach()
+    this.controller.flush()
   }
 
   aboutToDisappear(): void {
+    this.controller.detach()
+    this.controller.onEnqueue = undefined
+    this.controller.onReset = undefined
     this.isMounted = false
     this.isBannerMounted = false
-    this.reset()
   }
 
   private tier(): AudienceWelcomeTier {
     return new AudienceWelcomeTier(this.current?.level ?? 0)
-  }
-
-  private onWelcomeChanged(): void {
-    if (this.welcome !== undefined) {
-      this.enqueue(this.welcome)
-    }
   }
 
   enqueue(welcome: AudienceWelcome): void {

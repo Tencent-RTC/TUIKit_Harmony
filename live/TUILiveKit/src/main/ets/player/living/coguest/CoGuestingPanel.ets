@@ -7,30 +7,43 @@ import { LiveToast } from '../../../common/theme/LiveToastView'
 
 const buttonSize: number = 48
 const iconSize: number = 22
+const labelWidth: number = 72
 
 @Component
 struct CoGuestControlButton {
   @Prop imageName: string = ''
   @Prop fillColor: string = ''
+  @Prop label: string = ''
   @Prop isEnabled: boolean = true
   @Prop isDanger: boolean = false
   onTap?: () => void
 
   build() {
-    Stack() {
-      Image(LiveKitResources.image(this.imageName))
-        .width(iconSize)
-        .height(iconSize)
-        .objectFit(ImageFit.Contain)
+    Column({ space: 8 }) {
+      Stack() {
+        Image(LiveKitResources.image(this.imageName))
+          .width(iconSize)
+          .height(iconSize)
+          .objectFit(ImageFit.Contain)
+      }
+      .width(buttonSize)
+      .height(buttonSize)
+      .borderRadius(buttonSize / 2)
+      .backgroundColor(this.fillColor)
+      .shadow(this.isDanger ? { radius: 9, color: rgba(1, 0.216, 0.263, 0.25), offsetY: 7 } :
+        { radius: 0, color: 'rgba(0,0,0,0)' })
+      .enabled(this.isEnabled)
+      .onClick(() => this.onTap?.())
+
+      Text(this.label)
+        .fontSize(11)
+        .fontColor(this.isDanger ? rgba(1, 0.455, 0.478, 0.92) : white(0.75))
+        .textAlign(TextAlign.Center)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .width(labelWidth)
     }
-    .width(buttonSize)
-    .height(buttonSize)
-    .borderRadius(buttonSize / 2)
-    .backgroundColor(this.fillColor)
-    .shadow(this.isDanger ? { radius: 9, color: rgba(1, 0.216, 0.263, 0.25), offsetY: 7 } :
-      { radius: 0, color: 'rgba(0,0,0,0)' })
-    .enabled(this.isEnabled)
-    .onClick(() => this.onTap?.())
+    .alignItems(HorizontalAlign.Center)
   }
 }
 
@@ -175,6 +188,8 @@ export struct CoGuestingPanel {
           imageName: this.microphoneStatus === DeviceStatus.on ? 'livekit_player_connected_mic_on' :
             'livekit_player_connected_mic_off',
           fillColor: white(this.microphoneStatus === DeviceStatus.on ? 0.09 : 0.96),
+          label: LiveKitResources.localizedString(this.microphoneStatus === DeviceStatus.on ?
+            'tuilivekit.player.coguest.control.mute' : 'tuilivekit.player.coguest.control.unmute'),
           onTap: () => this.toggleMic(),
         })
         if (this.openCameraAfterAccept) {
@@ -182,14 +197,18 @@ export struct CoGuestingPanel {
             imageName: this.cameraStatus === DeviceStatus.on ? 'livekit_player_connected_camera_on' :
               'livekit_player_connected_camera_off',
             fillColor: white(this.cameraStatus === DeviceStatus.on ? 0.09 : 0.96),
+            label: LiveKitResources.localizedString(this.cameraStatus === DeviceStatus.on ?
+              'tuilivekit.player.coguest.control.close_video' : 'tuilivekit.player.coguest.control.open_video'),
             onTap: () => this.toggleCamera(),
           })
           CoGuestControlButton({ imageName: 'livekit_player_connected_adjust', fillColor: white(0.09),
+            label: LiveKitResources.localizedString('tuilivekit.player.coguest.control.video_details'),
             onTap: () => this.onShowSettings?.() })
         }
         CoGuestControlButton({
           imageName: 'livekit_player_connected_disconnect',
           fillColor: rgba(1, 0.318, 0.345),
+          label: LiveKitResources.localizedString('tuilivekit.player.coguest.control.end_connection'),
           isEnabled: !this.isBusy,
           isDanger: true,
           onTap: () => this.disconnect(),

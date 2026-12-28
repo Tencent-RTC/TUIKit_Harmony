@@ -32,6 +32,10 @@ export class CoGuestIconController {
   isSettingsPanelPresented: boolean = false
   settingsMode: Mode = Mode.preview
   isAttached: boolean = false
+
+  get hasPresentedPanel(): boolean {
+    return this.isApplyPanelPresented || this.isConnectedPanelPresented || this.isSettingsPanelPresented
+  }
   readonly connectedPanel: CoGuestingPanelController = new CoGuestingPanelController()
   private subscribedLiveID?: string
   private connected: SeatUserInfo[] = []

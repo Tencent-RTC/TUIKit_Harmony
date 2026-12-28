@@ -1,5 +1,4 @@
 import {
-  LiveAudienceListener,
   LiveAudienceState,
   LiveAudienceStore,
   LiveUserInfo,
@@ -9,7 +8,6 @@ import {
   V2TIMManager,
   V2TIMUserFullInfo,
 } from '@tencentcloud/atomicxcore'
-import { AudienceWelcome } from '../../../common/audience/AudienceWelcomeView'
 import { LiveKitDataObserver } from '../../../common/LiveKitResources'
 
 function isFollowed(followType: number): boolean {
@@ -85,7 +83,6 @@ export class State {
 }
 
 export class PusherAudienceStore {
-  onAudienceEntered?: (welcome: AudienceWelcome) => void
   onActionCompleted?: (userID: string, action: Action, succeeded: boolean) => void
   state: State = new State()
   private stateChanged?: (state: State) => void
@@ -96,7 +93,6 @@ export class PusherAudienceStore {
   private followQueryIDs: Map<string, number> = new Map()
   private refreshID?: number
   private activationID?: number
-  private audienceListener?: LiveAudienceListener
   private friendshipListener?: V2TIMFriendshipListener
 
   constructor(liveID: string) {
@@ -130,15 +126,6 @@ export class PusherAudienceStore {
     const sdkState = this.sdkStore.liveAudienceState
     this.unobservers = [LiveKitDataObserver.observe(sdkState.audienceList, applySDK),
       LiveKitDataObserver.observe(sdkState.messageBannedUserList, applySDK)]
-    const audienceListener = new LiveAudienceListener()
-    audienceListener.onAudienceJoined = (audience: LiveUserInfo) => {
-      if (this.activationID === activationID) {
-        this.onAudienceEntered?.(new AudienceWelcome(audience.userID,
-          audience.userName.length === 0 ? audience.userID : audience.userName, Math.max(0, audience.level)))
-      }
-    }
-    this.audienceListener = audienceListener
-    this.sdkStore.addLiveAudienceListener(audienceListener)
     const friendshipListener: V2TIMFriendshipListener = {
       onMyFollowingListChanged: (userInfoList: V2TIMUserFullInfo[], isAdd: boolean) => {
         const userIDs = userInfoList.map((info: V2TIMUserFullInfo) => info.userID ?? '')
@@ -157,10 +144,6 @@ export class PusherAudienceStore {
     this.activationID = undefined
     this.unobservers.forEach((unobserve: () => void) => unobserve())
     this.unobservers = []
-    if (this.audienceListener !== undefined) {
-      this.sdkStore.removeLiveAudienceListener(this.audienceListener)
-      this.audienceListener = undefined
-    }
     if (this.friendshipListener !== undefined) {
       V2TIMManager.getFriendshipManager().removeFriendListener(this.friendshipListener)
       this.friendshipListener = undefined

@@ -59,7 +59,7 @@ export struct PreviewView {
   @Prop liveInfo: LiveInfo
   @Prop isEnabled: boolean = true
   @Prop isShowing: boolean = false
-  onTapEnter?: () => void
+  onClickJoinChanged?: () => void
   @StorageProp(LiveKitSafeArea.bottomKey) safeBottom: number = 0
 
   build() {
@@ -79,7 +79,7 @@ export struct PreviewView {
       .backgroundColor(white(0.14))
       .margin({ left: 24, right: 24, bottom: this.safeBottom + 234 })
       .enabled(this.isEnabled)
-      .onClick(() => this.onTapEnter?.())
+      .onClick(() => this.onClickJoinChanged?.())
       Column({ space: 5 }) {
         Text(this.liveInfo.liveName.length === 0 ? this.liveInfo.liveID : this.liveInfo.liveName)
           .fontSize(20)

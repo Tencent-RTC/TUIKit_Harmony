@@ -5,10 +5,6 @@
       "value": "Mini player"
     },
     {
-      "name": "tuilivekit_player_floating_failed",
-      "value": "Unable to start mini player. Please try again when watching without co-guesting on a supported device."
-    },
-    {
       "name": "live_loading",
       "value": "Loading…"
     },
@@ -245,6 +241,26 @@
       "value": "Quality"
     },
     {
+      "name": "tuilivekit_player_more_resolution",
+      "value": "Resolution"
+    },
+    {
+      "name": "tuilivekit_player_more_quality_fhd",
+      "value": "Full HD"
+    },
+    {
+      "name": "tuilivekit_player_more_quality_hd",
+      "value": "HD"
+    },
+    {
+      "name": "tuilivekit_player_more_quality_sd",
+      "value": "SD"
+    },
+    {
+      "name": "tuilivekit_stay_tuned",
+      "value": "Stay tuned"
+    },
+    {
       "name": "tuilivekit_player_more_super_resolution",
       "value": "Premium Quality"
     },
@@ -317,6 +333,10 @@
       "value": "This live room does not support co-guest"
     },
     {
+      "name": "tuilivekit_player_coguest_error_host_linking",
+      "value": "The host is in a link. Co-guest is not supported."
+    },
+    {
       "name": "tuilivekit_player_coguest_error_apply_failed",
       "value": "Failed to request co-guest"
     },
@@ -347,6 +367,30 @@
     {
       "name": "tuilivekit_player_coguest_settings_subtitle",
       "value": "Viewers see changes in real time"
+    },
+    {
+      "name": "tuilivekit_player_coguest_control_mute",
+      "value": "Mute"
+    },
+    {
+      "name": "tuilivekit_player_coguest_control_unmute",
+      "value": "Unmute"
+    },
+    {
+      "name": "tuilivekit_player_coguest_control_close_video",
+      "value": "Turn Video Off"
+    },
+    {
+      "name": "tuilivekit_player_coguest_control_open_video",
+      "value": "Turn Video On"
+    },
+    {
+      "name": "tuilivekit_player_coguest_control_video_details",
+      "value": "Video Adjustments"
+    },
+    {
+      "name": "tuilivekit_player_coguest_control_end_connection",
+      "value": "End Co-hosting"
     },
     {
       "name": "tuilivekit_player_live_ended",
@@ -1299,6 +1343,14 @@
     {
       "name": "tuilivekit_pusher_cohost_end",
       "value": "End connection"
+    },
+    {
+      "name": "tuilivekit_pusher_cohost_end_before_coguest",
+      "value": "Please end the host connection first"
+    },
+    {
+      "name": "tuilivekit_pusher_coguest_end_before_cohost",
+      "value": "Please end co-guest first"
     },
     {
       "name": "tuilivekit_pusher_cohost_invite_more",
